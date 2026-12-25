@@ -23,6 +23,7 @@ struct TabThemeState {
     blur: BlurIntent,
     prepared: Option<PreparedTheme>,
     environment: Option<Environment>,
+    dark_lightness_bits: Option<u32>,
     targets: BTreeMap<String, TabTarget>,
     tab: String,
     shown: Option<Surfaces>,
@@ -101,8 +102,11 @@ pub(crate) fn prepare_tabs(
 impl TabThemeState {
     fn publish(&mut self, tab: &str, now: f64) -> (PublishedTab, TabAccent, bool) {
         let environment = Environment::current();
-        if self.environment != Some(environment) {
+        let lightness = tanit_theme::dark_lightness();
+        let l_bits = lightness.to_bits();
+        if self.environment != Some(environment) || self.dark_lightness_bits != Some(l_bits) {
             self.environment = Some(environment);
+            self.dark_lightness_bits = Some(l_bits);
             self.targets.clear();
             self.shown = None;
             self.fade = None;
@@ -118,7 +122,11 @@ impl TabThemeState {
                 self.resolutions += 1;
             }
             let window = if let Some(prepared) = &self.prepared {
-                environment.window(crate::theme_files::resolve_for_tab(&prepared.file, &prepared.values, Some(tab)))
+                let mut resolved = environment.window(crate::theme_files::resolve_for_tab(&prepared.file, &prepared.values, Some(tab)));
+                if environment.dark {
+                    resolved = resolved.with_dark_lightness(lightness);
+                }
+                resolved
             } else {
                 Tokens::themed(environment.dark, environment.vision)
             };

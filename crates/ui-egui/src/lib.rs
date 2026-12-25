@@ -217,6 +217,7 @@ pub(crate) mod model_notes;
 pub(crate) mod model_weld_symbols;
 pub(crate) mod motion;
 pub(crate) mod motion_study_job;
+pub mod notes;
 pub mod occurrence_drag;
 pub mod occurrence_rotate;
 #[cfg(test)]
@@ -1076,6 +1077,7 @@ pub struct SolveApp {
     pub messages: messages::Messages,
     /// Recent log output, for the Log window.
     pub log_window: log_window::LogWindow,
+    pub notes: notes::NotesState,
     /// An editable local issue draft and optional captured app frame.
     pub issue_report: issue_report::ReportState,
     /// Review pins over the view (`view.review`); window state, never saved in the design.
@@ -1589,6 +1591,7 @@ impl SolveApp {
             help: help::HelpState::default(),
             messages: messages::Messages::default(),
             log_window: log_window::LogWindow::default(),
+            notes: notes::NotesState::default(),
             issue_report: issue_report::ReportState::default(),
             review: review_pins::State::default(),
             tickets: tickets::Tickets::new(),
@@ -6084,6 +6087,7 @@ impl SolveApp {
         tanit_theme::set_viewport_background(self.preferences.viewport_background_colours());
         if !self.styled || tanit_theme::is_dark() != self.ui.dark || tanit_theme::vision() != self.preferences.color_vision {
             tanit_theme::set_dark(self.ui.dark);
+            tanit_theme::set_dark_lightness(self.preferences.dark_lightness);
             tanit_theme::set_vision(self.preferences.color_vision);
             tanit_theme::apply(ctx);
             self.styled = true;
@@ -6286,6 +6290,7 @@ impl SolveApp {
                 // New Drawing File's question about a drawing file already there, asked from the File view too.
                 new_linked::show(self, ui.ctx());
                 file_load::show_refusal(self, ui.ctx());
+                notes::show_home_fab(self, ui);
                 return;
             }
         }

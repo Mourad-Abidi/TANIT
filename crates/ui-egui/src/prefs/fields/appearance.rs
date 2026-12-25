@@ -14,6 +14,8 @@ macro_rules! appearance_preferences {
             background_image: String = String::new(), PAGE_APPEARANCE;
             /// Colour vision mode (#778): `off`, `protan`, `deutan` or `tritan`.
             color_vision: tanit_theme::ColorVision = tanit_theme::ColorVision::Off, PAGE_APPEARANCE;
+            /// Dark theme surface lightness percent (`0.0..=50.0`, default `11.0` matching `#161b22`).
+            dark_lightness: f32 = 11.0, PAGE_APPEARANCE, accept(0.0..=50.0);
             /// How wide the edge under the pointer is drawn, in points (#22042): 0.3, the default; up to 6.
             hover_edge_width: f32 = 0.3, PAGE_APPEARANCE, accept(HOVER_EDGE_WIDTH) => slider("prefs.hover_edge_width", HOVER_EDGE_WIDTH, 0.1, |v| format!("{v:.1} pt"), "prefs:hover_edge_width");
             /// Hover edge color ("#2EA043" = Green, "#1F2328" = Dark, "#0969DA" = Blue, "#CF222E" = Red, "#BF8700" = Amber).

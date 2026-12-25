@@ -248,6 +248,8 @@ move	false
 nav_settings	false
 new	false
 normal	false
+notes	false
+notes_active	false
 offset	false
 offset_face	false
 open	false
