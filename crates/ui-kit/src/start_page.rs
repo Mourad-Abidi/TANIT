@@ -2000,6 +2000,7 @@ mod landing {
         pub description: &'s str,
         pub glyph: Glyph,
         pub color: Color32,
+        pub planned: bool,
         pub buttons: Vec<BtnOwned<'s>>,
     }
 
@@ -2114,6 +2115,12 @@ mod landing {
             }
             let mut cy = thumb.bottom() + 10.0;
             l.put(pos2(thumb.left(), cy), &titles[i]);
+            if m.planned {
+                let tagg = l.line(copy.planned_label, regular(11.0), l.pal.muted);
+                let tr = Rect::from_min_size(pos2(thumb.left() + titles[i].size().x + 6.0, cy + 1.0), vec2(tagg.size().x + 18.0, tagg.size().y + 4.0));
+                l.outline(tr, 99.0, 1.0, l.pal.border);
+                l.put(pos2(tr.left() + 9.0, tr.top() + 2.0), &tagg);
+            }
             cy += title_h + 10.0;
             l.put(pos2(thumb.left(), cy), &descs[i]);
             let by = card.bottom() - 15.0 - btn_h;
@@ -2928,6 +2935,7 @@ mod landing {
                     description: &mechanical_description,
                     glyph: Glyph::Mechanical,
                     color: pal.info,
+                    planned: false,
                     buttons: vec![
                         BtnOwned {
                             label: &part_title,
@@ -2950,6 +2958,7 @@ mod landing {
                     description: &electronics_description,
                     glyph: Glyph::Electronics,
                     color: pal.warning,
+                    planned: true,
                     buttons: (0..2)
                         .map(|i| BtnOwned {
                             label: &electronics_actions[i],
@@ -2965,6 +2974,7 @@ mod landing {
                     description: &simulation_description,
                     glyph: Glyph::Simulation,
                     color: pal.accent,
+                    planned: true,
                     buttons: (0..2)
                         .map(|i| BtnOwned {
                             label: &simulation_actions[i],
@@ -3336,7 +3346,11 @@ pub mod bar {
                 painter.rect_stroke(rect, 6.0, Stroke::new(1.0, pal.border), StrokeKind::Inside);
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
             }
-            icon(&painter, which, Rect::from_center_size(rect.center(), vec2(17.0, 17.0)), if hot { pal.text } else { pal.text2 });
+            match which {
+                Icon::Sun => crate::icons::paint_icon(&painter, Rect::from_center_size(rect.center(), vec2(18.0, 18.0)), "theme_sun", 1.0),
+                Icon::Moon => crate::icons::paint_icon(&painter, Rect::from_center_size(rect.center(), vec2(18.0, 18.0)), "theme_moon", 1.0),
+                _ => icon(&painter, which, Rect::from_center_size(rect.center(), vec2(17.0, 17.0)), if hot { pal.text } else { pal.text2 }),
+            }
             publish(name, &response);
             response.clicked()
         };
