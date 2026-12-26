@@ -44,6 +44,7 @@ pub fn samples() -> Vec<Sample> {
     Vec::new()
 }
 
+#[expect(dead_code)]
 fn bracket() -> Value {
     json!({"commands": [
         {"command": "sheet.manage_rules", "params": {"name": "Steel 2mm", "thickness": "2 mm", "bend_radius": "Thickness", "active": true}},
@@ -57,6 +58,7 @@ fn bracket() -> Value {
     ]})
 }
 
+#[cfg(test)]
 fn hinge() -> Value {
     let mut cmds = Vec::new();
     for name in ["Leaf A", "Leaf B"] {
@@ -78,6 +80,7 @@ fn hinge() -> Value {
     json!({ "commands": cmds })
 }
 
+#[expect(dead_code)]
 fn enclosure() -> Value {
     json!({"commands": [
         {"command": "solid.box", "params": {"length": 80, "width": 50, "height": 30, "body_name": "Enclosure"}},
@@ -90,6 +93,7 @@ fn enclosure() -> Value {
     ]})
 }
 
+#[cfg(test)]
 fn flange() -> Value {
     json!({"commands": [
         {"command": "parameters.change", "params": {"name": "bolts", "expression": "6", "unit": "", "comment": "number of bolt holes"}},
@@ -114,6 +118,7 @@ fn flange() -> Value {
     ]})
 }
 
+#[cfg(test)]
 fn vents() -> Value {
     json!({"commands": [
         {"command": "parameters.change", "params": {"name": "cols", "expression": "6", "unit": ""}},

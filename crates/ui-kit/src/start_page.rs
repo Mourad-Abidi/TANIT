@@ -2117,7 +2117,8 @@ mod landing {
             l.put(pos2(thumb.left(), cy), &titles[i]);
             if m.planned {
                 let tagg = l.line(copy.planned_label, regular(11.0), l.pal.muted);
-                let tr = Rect::from_min_size(pos2(thumb.left() + titles[i].size().x + 6.0, cy + 1.0), vec2(tagg.size().x + 18.0, tagg.size().y + 4.0));
+                let tr =
+                    Rect::from_min_size(pos2(thumb.left() + titles[i].size().x + 6.0, cy + 1.0), vec2(tagg.size().x + 18.0, tagg.size().y + 4.0));
                 l.outline(tr, 99.0, 1.0, l.pal.border);
                 l.put(pos2(tr.left() + 9.0, tr.top() + 2.0), &tagg);
             }

@@ -577,14 +577,8 @@ fn start_recent_search(app: &mut SolveApp, ui: &mut egui::Ui, tabs: Rect) {
     );
 
     let query = app.home.recent_search.trim().to_lowercase();
-    let matches: Vec<String> = app
-        .home
-        .recent
-        .iter()
-        .filter(|path| query.is_empty() || path.to_lowercase().contains(&query))
-        .take(8)
-        .cloned()
-        .collect();
+    let matches: Vec<String> =
+        app.home.recent.iter().filter(|path| query.is_empty() || path.to_lowercase().contains(&query)).take(8).cloned().collect();
 
     if edit_resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
         app.home.recent_search.clear();
@@ -607,52 +601,53 @@ fn start_recent_search(app: &mut SolveApp, ui: &mut egui::Ui, tabs: Rect) {
 
     let ctx = ui.ctx().clone();
     let mut open_path: Option<String> = None;
-    let area_resp = egui::Area::new(egui::Id::unique("sc_start_search_dropdown"))
+    let area_resp = crate::ui_kit::Container::new(&ctx, crate::ui_kit::Surface::Popup)
+        .area(egui::Id::unique("sc_start_search_dropdown"))
         .order(egui::Order::Foreground)
         .fixed_pos(pos2(rect.left(), rect.bottom() + 4.0))
         .show(&ctx, |ui| {
-            egui::Frame::new()
+            let frame = crate::ui_kit::Container::popup_frame(ui.style())
                 .fill(t.panel)
                 .stroke(Stroke::new(1.0, t.border))
                 .corner_radius(egui::CornerRadius::same(t.radius_md))
-                .inner_margin(egui::Margin::same(6))
-                .shadow(ui.ctx().global_style().visuals.popup_shadow)
-                .show(ui, |ui| {
-                    ui.set_min_width(width - 12.0);
-                    ui.set_max_width(width - 12.0);
-                    if matches.is_empty() {
-                        ui.add_space(4.0);
-                        ui.label(egui::RichText::new(tr!(app, "ui.browser_search_none")).color(t.text_dim).size(t.font_small));
-                        ui.add_space(4.0);
-                    } else {
-                        for path in &matches {
-                            let p = std::path::Path::new(path);
-                            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or(path.as_str());
-                            let dir = p.parent().and_then(|d| d.to_str()).unwrap_or("");
-                            let row_h = 38.0;
-                            let (row_rect, row_resp) = ui.allocate_exact_size(vec2(ui.available_width(), row_h), Sense::click());
-                            if row_resp.hovered() {
-                                ui.painter().rect_filled(row_rect, t.radius_sm, t.hover);
-                                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                            }
-                            let text_x = row_rect.left() + 10.0;
-                            let name_galley = ui.painter().layout_no_wrap(name.to_string(), egui::FontId::proportional(t.font_body), t.text);
-                            ui.painter().galley(pos2(text_x, row_rect.top() + 5.0), name_galley, egui::Color32::PLACEHOLDER);
-                            if !dir.is_empty() {
-                                let mut job = egui::text::LayoutJob::simple_singleline(dir.to_string(), egui::FontId::proportional(t.font_small), t.text_dim);
-                                job.wrap.max_width = (row_rect.width() - 20.0).max(40.0);
-                                job.wrap.max_rows = 1;
-                                job.wrap.break_anywhere = true;
-                                job.wrap.overflow_character = Some('…');
-                                let dir_galley = ui.painter().layout_job(job);
-                                ui.painter().galley(pos2(text_x, row_rect.top() + 21.0), dir_galley, egui::Color32::PLACEHOLDER);
-                            }
-                            if row_resp.clicked() {
-                                open_path = Some(path.clone());
-                            }
+                .inner_margin(egui::Margin::same(6));
+            crate::ui_kit::Container::show_backing(ui, frame, |ui| {
+                ui.set_min_width(width - 12.0);
+                ui.set_max_width(width - 12.0);
+                if matches.is_empty() {
+                    ui.add_space(4.0);
+                    ui.label(egui::RichText::new(tr!(app, "ui.browser_search_none")).color(t.text_dim).size(t.font_small));
+                    ui.add_space(4.0);
+                } else {
+                    for path in &matches {
+                        let p = std::path::Path::new(path);
+                        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or(path.as_str());
+                        let dir = p.parent().and_then(|d| d.to_str()).unwrap_or("");
+                        let row_h = 38.0;
+                        let (row_rect, row_resp) = ui.allocate_exact_size(vec2(ui.available_width(), row_h), Sense::click());
+                        if row_resp.hovered() {
+                            ui.painter().rect_filled(row_rect, t.radius_sm, t.hover);
+                            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                        }
+                        let text_x = row_rect.left() + 10.0;
+                        let name_galley = ui.painter().layout_no_wrap(name.to_string(), egui::FontId::proportional(t.font_body), t.text);
+                        ui.painter().galley(pos2(text_x, row_rect.top() + 5.0), name_galley, egui::Color32::PLACEHOLDER);
+                        if !dir.is_empty() {
+                            let mut job =
+                                egui::text::LayoutJob::simple_singleline(dir.to_string(), egui::FontId::proportional(t.font_small), t.text_dim);
+                            job.wrap.max_width = (row_rect.width() - 20.0).max(40.0);
+                            job.wrap.max_rows = 1;
+                            job.wrap.break_anywhere = true;
+                            job.wrap.overflow_character = Some('…');
+                            let dir_galley = ui.painter().layout_job(job);
+                            ui.painter().galley(pos2(text_x, row_rect.top() + 21.0), dir_galley, egui::Color32::PLACEHOLDER);
+                        }
+                        if row_resp.clicked() {
+                            open_path = Some(path.clone());
                         }
                     }
-                });
+                }
+            });
         });
 
     if let Some(path) = open_path {
@@ -4050,25 +4045,28 @@ fn shortcuts_focused(app: &mut SolveApp, ctx: &egui::Context) {
                         && app.project.active_document().map(|d| d.environment).unwrap_or(tanit_engine::doc::project_model::EnvironmentKind::Cad)
                             == tanit_engine::doc::project_model::EnvironmentKind::Cad =>
                 {
-                    let workspace = match k {
-                        Key::Num1 => "design",
-                        Key::Num2 => "assembly",
-                        Key::Num3 => "drawing",
-                        Key::Num4 => "render",
-                        Key::Num5 => "animation",
-                        _ => unreachable!(),
-                    };
-                    let key = crate::keymap::key_name(k, mods);
-                    if crate::keymap::commands_for(app, &key).is_empty() {
-                        if let Err(error) = crate::workspace::enter(app, workspace) {
-                            app.set_status(error, true);
+                    if let Some(workspace) = match k {
+                        Key::Num1 => Some("design"),
+                        Key::Num2 => Some("assembly"),
+                        Key::Num3 => Some("drawing"),
+                        Key::Num4 => Some("render"),
+                        Key::Num5 => Some("animation"),
+                        _ => None,
+                    } {
+                        let key = crate::keymap::key_name(k, mods);
+                        if crate::keymap::commands_for(app, &key).is_empty() {
+                            if let Err(error) = crate::workspace::enter(app, workspace) {
+                                app.set_status(error, true);
+                            }
+                            ran.push(index);
+                        } else {
+                            ran.push(index);
+                            crate::keymap::press(app, &key, repeat);
                         }
-                        ran.push(index);
+                        true
                     } else {
-                        ran.push(index);
-                        crate::keymap::press(app, &key, repeat);
+                        false
                     }
-                    true
                 }
                 _ => false,
             };
@@ -4646,10 +4644,7 @@ mod header_report_tests {
         FileAction::Save.run(&mut h.app);
         h.frames(3);
         h.settle();
-        assert_eq!(
-            offered.borrow().last().map(|(n, e)| (n.as_str(), e.clone())),
-            Some(("Bracket.tn", ["tn"].map(String::from).to_vec()))
-        );
+        assert_eq!(offered.borrow().last().map(|(n, e)| (n.as_str(), e.clone())), Some(("Bracket.tn", ["tn"].map(String::from).to_vec())));
         assert!(h.dir.join("Bracket.tn").is_file(), "a new design is saved as .tn");
 
         // A design from an earlier release opens, and Save prompts Save As .tn without overwriting.

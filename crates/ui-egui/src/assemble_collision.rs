@@ -98,7 +98,6 @@ pub fn play_warning() {
     #[cfg(test)]
     {
         SOUND_TRIGGERS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        return;
     }
     #[cfg(all(not(test), not(target_arch = "wasm32")))]
     {
@@ -189,8 +188,7 @@ mod tests {
     #[test]
     fn warning_triggers_on_rising_edge_without_spam() {
         let before = sound_trigger_count();
-        let mut state = State::default();
-        state.enabled = true;
+        let mut state = State { enabled: true, ..Default::default() };
         state.mark_blocked("Base".into(), None);
         state.mark_blocked("Base".into(), None);
         state.mark_blocked("Base".into(), None);
