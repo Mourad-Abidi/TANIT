@@ -278,25 +278,26 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                         .hint_text("Filter timestamp, target, or message…")
                         .desired_width(search_width),
                 );
-                if !app.log_window.search_query.is_empty()
-                    && ui.small_button("×").backing_on_hover_text("Clear search").clicked()
-                {
+                if !app.log_window.search_query.is_empty() && ui.small_button("×").backing_on_hover_text("Clear search").clicked() {
                     app.log_window.search_query.clear();
                 }
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    egui::ComboBox::from_id_salt("log_level_filter").width(84.0).selected_text(app.log_window.level_filter.name()).show_ui(ui, |ui| {
-                        for filter in [
-                            LogLevelFilter::All,
-                            LogLevelFilter::Trace,
-                            LogLevelFilter::Debug,
-                            LogLevelFilter::Info,
-                            LogLevelFilter::Warn,
-                            LogLevelFilter::Error,
-                        ] {
-                            ui.selectable_value(&mut app.log_window.level_filter, filter, filter.name());
-                        }
-                    });
+                    egui::ComboBox::from_id_salt("log_level_filter").width(84.0).selected_text(app.log_window.level_filter.name()).show_ui(
+                        ui,
+                        |ui| {
+                            for filter in [
+                                LogLevelFilter::All,
+                                LogLevelFilter::Trace,
+                                LogLevelFilter::Debug,
+                                LogLevelFilter::Info,
+                                LogLevelFilter::Warn,
+                                LogLevelFilter::Error,
+                            ] {
+                                ui.selectable_value(&mut app.log_window.level_filter, filter, filter.name());
+                            }
+                        },
+                    );
                     ui.label(RichText::new("Level").color(t.text_dim));
                 });
             });
@@ -346,41 +347,30 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                             Color32::TRANSPARENT
                         };
 
-                        egui::Frame::NONE
-                            .fill(row_bg)
-                            .corner_radius(t.radius_sm)
-                            .inner_margin(egui::Margin::symmetric(6, 3))
-                            .show(ui, |ui| {
-                                ui.horizontal_top(|ui| {
-                                    ui.spacing_mut().item_spacing.x = 6.0;
+                        egui::Frame::NONE.fill(row_bg).corner_radius(t.radius_sm).inner_margin(egui::Margin::symmetric(6, 3)).show(ui, |ui| {
+                            ui.horizontal_top(|ui| {
+                                ui.spacing_mut().item_spacing.x = 6.0;
 
-                                    if !entry.timestamp.is_empty() {
-                                        let ts = short_timestamp(&entry.timestamp);
-                                        ui.add(egui::Label::new(RichText::new(ts).monospace().small().color(t.text_dim)));
+                                if !entry.timestamp.is_empty() {
+                                    let ts = short_timestamp(&entry.timestamp);
+                                    ui.add(egui::Label::new(RichText::new(ts).monospace().small().color(t.text_dim)));
+                                }
+
+                                let badge_bg = level_color.linear_multiply(0.14);
+                                egui::Frame::NONE.fill(badge_bg).corner_radius(3.0).inner_margin(egui::Margin::symmetric(4, 0)).show(ui, |ui| {
+                                    ui.label(RichText::new(level_tag).monospace().small().strong().color(level_color));
+                                });
+
+                                let msg_color = if is_error || is_warn { level_color } else { t.text };
+                                ui.vertical(|ui| {
+                                    ui.spacing_mut().item_spacing.y = 1.0;
+                                    if !entry.target.is_empty() {
+                                        ui.add(egui::Label::new(RichText::new(&entry.target).monospace().small().color(t.text_dim)).selectable(true));
                                     }
-
-                                    let badge_bg = level_color.linear_multiply(0.14);
-                                    egui::Frame::NONE
-                                        .fill(badge_bg)
-                                        .corner_radius(3.0)
-                                        .inner_margin(egui::Margin::symmetric(4, 0))
-                                        .show(ui, |ui| {
-                                            ui.label(RichText::new(level_tag).monospace().small().strong().color(level_color));
-                                        });
-
-                                    let msg_color = if is_error || is_warn { level_color } else { t.text };
-                                    ui.vertical(|ui| {
-                                        ui.spacing_mut().item_spacing.y = 1.0;
-                                        if !entry.target.is_empty() {
-                                            ui.add(
-                                                egui::Label::new(RichText::new(&entry.target).monospace().small().color(t.text_dim))
-                                                    .selectable(true),
-                                            );
-                                        }
-                                        ui.add(egui::Label::new(RichText::new(&entry.message).color(msg_color)).wrap().selectable(true));
-                                    });
+                                    ui.add(egui::Label::new(RichText::new(&entry.message).color(msg_color)).wrap().selectable(true));
                                 });
                             });
+                        });
                     }
                 });
 
@@ -392,7 +382,10 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                     let p = ui.painter();
                     for offset in [0.0, 4.0, 8.0] {
                         p.line_segment(
-                            [egui::pos2(grip_rect.right() - 2.0 - offset, grip_rect.bottom() - 1.0), egui::pos2(grip_rect.right() - 1.0, grip_rect.bottom() - 2.0 - offset)],
+                            [
+                                egui::pos2(grip_rect.right() - 2.0 - offset, grip_rect.bottom() - 1.0),
+                                egui::pos2(grip_rect.right() - 1.0, grip_rect.bottom() - 2.0 - offset),
+                            ],
                             egui::Stroke::new(1.2, grip_color),
                         );
                     }

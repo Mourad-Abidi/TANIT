@@ -285,8 +285,11 @@ fn components_toggle(app: &mut SolveApp, ui: &mut egui::Ui, p: &Painter, x: f32,
     let resp = ui.interact(br, ui.scope_id().with("tl_components"), Sense::click());
     p.rect(br, 3.0, if resp.hovered() { t.hover } else { t.timeline_item }, egui::Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
     let rise = egui::galley_cap_ink_rise(p, &galley);
-    p.with_clip_rect(br.shrink2(vec2(2.0, 0.0)).intersect(p.clip_rect()))
-        .galley(br.left_center() + vec2(7.0, -galley.size().y * 0.5 - rise), galley, t.text);
+    p.with_clip_rect(br.shrink2(vec2(2.0, 0.0)).intersect(p.clip_rect())).galley(
+        br.left_center() + vec2(7.0, -galley.size().y * 0.5 - rise),
+        galley,
+        t.text,
+    );
     let tip = if show_all {
         "Showing every component's features. Click to show only the active or picked component's"
     } else if only.is_some() {

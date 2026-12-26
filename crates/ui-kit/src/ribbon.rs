@@ -628,16 +628,13 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                                     let two_line = lines.len() > 1;
                                     let icon_cy = if two_line { main_rect.top() + 20.0 } else { main_rect.top() + 24.0 };
                                     let icon_draw_size = if two_line { icon_size.min(32.0) } else { icon_size };
-                                    let icon_rect =
-                                        Rect::from_center_size(pos2(main_rect.center().x, icon_cy), vec2(icon_draw_size, icon_draw_size));
+                                    let icon_rect = Rect::from_center_size(pos2(main_rect.center().x, icon_cy), vec2(icon_draw_size, icon_draw_size));
                                     let icon_name = b_opt.map_or("sketch", |b| b.icon);
                                     crate::tint::icon(&painter, icon_rect, icon_name, if is_disabled { 0.35 } else { 1.0 });
 
                                     let mut job = egui::text::LayoutJob::simple(lines.join("\n"), font.clone(), text_color, f32::INFINITY);
                                     job.halign = egui::Align::Center;
-                                    if two_line
-                                        && let Some(section) = job.sections.first_mut()
-                                    {
+                                    if two_line && let Some(section) = job.sections.first_mut() {
                                         section.format.line_height = Some(font.size + 1.0);
                                     }
                                     let galley = painter.layout_job(job);

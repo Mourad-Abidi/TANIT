@@ -1426,8 +1426,18 @@ fn paint_shading_icon(painter: &egui::Painter, rect: Rect, mode: &str, color: Co
             let green = Color32::from_rgb(0x22, 0xc5, 0x5e);
             crate::icons::paint_ink(painter, icon_rect, mode, green);
         }
-        "select_faces_edges" | "select_bodies" | "select_features" | "select_parts" | "select_components" | "select_sketch"
-        | "select_faces_edges_on" | "select_bodies_on" | "select_features_on" | "select_parts_on" | "select_components_on" | "select_sketch_on" => {
+        "select_faces_edges"
+        | "select_bodies"
+        | "select_features"
+        | "select_parts"
+        | "select_components"
+        | "select_sketch"
+        | "select_faces_edges_on"
+        | "select_bodies_on"
+        | "select_features_on"
+        | "select_parts_on"
+        | "select_components_on"
+        | "select_sketch_on" => {
             let icon_rect = Rect::from_center_size(c, egui::Vec2::splat(16.0_f32.min(rect.width()).min(rect.height())));
             crate::icons::paint_icon(painter, icon_rect, mode, 1.0);
         }
