@@ -17,7 +17,7 @@ use web_time::{Duration, Instant};
 
 /// Embedded warning WAV played when movement or rotation is blocked by collision.
 /// Replace `assets/sounds/collision.wav` to change the built-in sound.
-pub const COLLISION_WAV: &[u8] = include_bytes!("../../../assets/sounds/collision.wav");
+pub const COLLISION_WAV: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/package-inputs/assets/sounds/collision.wav"));
 
 /// Minimum interval between consecutive warning sounds so continuous dragging never spams audio.
 pub const SOUND_COOLDOWN: Duration = Duration::from_millis(350);
