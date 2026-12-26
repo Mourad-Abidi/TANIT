@@ -1029,7 +1029,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         if notes_bg != Color32::TRANSPARENT {
             ui.painter().rect_filled(notes_rect, f32::from(t.control_radius) * s, notes_bg);
         }
-        let notes_icon_name = if notes_open || notes_resp.hovered() { "notes_active" } else { "notes" };
+        let notes_icon_name = if notes_open || notes_resp.hovered() || crate::notes::has_content(app) { "notes_active" } else { "notes" };
         let notes_icon_rect = Rect::from_center_size(notes_rect.center(), vec2(15.0 * s, 15.0 * s));
         crate::icons::paint_icon(ui.painter(), notes_icon_rect, notes_icon_name, 1.0);
         let notes_resp = notes_resp.backing_on_hover_text(tr!(app, "notes.title"));

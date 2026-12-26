@@ -428,8 +428,12 @@ pub mod application {
         if m.leading.is_some() {
             slots.push(Item::new("leading", Zone::Start, &[ICON_WIDTH], 85));
         }
-        slots.push(Item::new("home", Zone::Start, &[ICON_WIDTH], 85));
-        slots.push(Item::new("file", Zone::Start, &[clean(m.file).max(ICON_WIDTH)], 255).never_overflow());
+        if m.file > 0.0 || action_count > 0 || quick_count > 0 {
+            slots.push(Item::new("home", Zone::Start, &[ICON_WIDTH], 85));
+        }
+        if m.file > 0.0 {
+            slots.push(Item::new("file", Zone::Start, &[clean(m.file).max(ICON_WIDTH)], 255).never_overflow());
+        }
         for (i, wide) in m.actions.iter().take(action_count).enumerate() {
             slots.push(Item::new(&format!("action:{i}"), Zone::Start, &[ICON_WIDTH], if *wide { 80 } else { 90 }));
         }
@@ -456,7 +460,7 @@ pub mod application {
             slots.push(Item::new("version", Zone::End, &[clean(w) + VERSION_PADDING * 2.0], 10));
         }
 
-        let mut items = vec![Item::new("logo", Zone::Start, &[ICON_WIDTH + if name > 0.0 { GAP + name } else { 0.0 }, ICON_WIDTH], 0).locked()];
+        let mut items = vec![Item::new("logo", Zone::Start, &[ICON_WIDTH + if name > 0.0 { GAP + name + 10.0 } else { 0.0 }, ICON_WIDTH], 0).locked()];
         if let Some((saved, actions, quick, pills)) = saved {
             let defaults = Layout::default_for(quick.iter().copied());
             let mut saved = saved.clone();
@@ -498,7 +502,9 @@ pub mod application {
             if let Some(at) = items.iter().position(|s| s.id == "file") {
                 items.insert(at, Item::new("separator:1", Zone::Start, &[SEPARATOR_WIDTH], 0));
             }
-            items.push(Item::new("separator:2", Zone::Start, &[SEPARATOR_WIDTH], 0));
+            if m.file > 0.0 || action_count > 0 || quick_count > 0 {
+                items.push(Item::new("separator:2", Zone::Start, &[SEPARATOR_WIDTH], 0));
+            }
             items.extend(slots.iter().filter(|s| s.zone == Zone::End).cloned());
         }
         items.push(Item::new("tabs", Zone::Centre, &[TABS_MIN], 255).locked().flexible());

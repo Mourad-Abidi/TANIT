@@ -277,6 +277,7 @@ for appex in "$APP"/Contents/PlugIns/*.appex; do
   done
   sign_code "$appex" "$MACOS_BUNDLE_ID.$ext_id" "$SCRIPT_DIR/quicklook-entitlements.plist" always
 done
+sign_code "$APP/Contents/MacOS/TANIT" "$MACOS_BUNDLE_ID" "$SCRIPT_DIR/entitlements.plist"
 sign_code "$APP" "" "$SCRIPT_DIR/entitlements.plist"
 
 echo "==> verifying code signatures"
@@ -383,6 +384,14 @@ echo "==> building $APP_TARBALL"
 tar -C "$WORK" -czf "$APP_TARBALL" "TANIT.app"
 cp "$APP_TARBALL" "$DIST/tanit-macos-$ARCH.app.tar.gz" 2>/dev/null || true
 echo "wrote $APP_TARBALL"
+
+# ---- .app.zip Archive --------------------------------------------------------------------------
+APP_ZIP="$DIST/tanit-$VERSION-macos-$ARCH.zip"
+echo "==> building $APP_ZIP"
+rm -f "$APP_ZIP"
+ditto -c -k --keepParent "$APP" "$APP_ZIP"
+cp "$APP_ZIP" "$DIST/tanit-macos-$ARCH.zip" 2>/dev/null || true
+echo "wrote $APP_ZIP"
 
 # ---- PKG Installer -----------------------------------------------------------------------------
 PKG="$DIST/tanit-$VERSION-macos-$ARCH.pkg"

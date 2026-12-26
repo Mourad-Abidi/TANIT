@@ -25,9 +25,10 @@ pub(crate) fn new_part(app: &mut SolveApp) {
     new_with_extension(app, tanit_engine::io::PART_EXT);
 }
 
-/// File › New Assembly: a design saved as `.scasm`.
+/// File › New Assembly: a design saved as `.scasm`, opened in the Assembly workspace.
 pub(crate) fn new_assembly(app: &mut SolveApp) {
     new_with_extension(app, tanit_engine::io::ASSEMBLY_EXT);
+    let _ = crate::workspace::enter(app, "assembly");
 }
 
 /// File › New Drawing File: pick the part or assembly file to draw, then make its drawing file.

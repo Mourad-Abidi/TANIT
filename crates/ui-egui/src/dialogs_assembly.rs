@@ -4599,33 +4599,43 @@ pub(crate) fn joint_chips(app: &mut SolveApp, ui: &mut egui::Ui, p: &egui::Paint
     // each hit-tested, painted and given a tooltip and a menu at every frame, the History bar's
     // scroll area showing a few dozen. A chip out of view keeps its place and its handle.
     let shown = ui.clip_rect();
+    let (chip_top, chip_side) = if r.height() < 36.0 {
+        let room = r.height().min(shown.height());
+        let side = (room - 2.0).clamp(16.0, 28.0);
+        (r.center().y - side / 2.0, side)
+    } else {
+        (r.top() + 6.0, 28.0)
+    };
+    let step = chip_side + 4.0;
     for j in joints {
-        let br = egui::Rect::from_min_size(egui::pos2(x, r.top() + 6.0), vec2(28.0, 28.0));
+        let br = egui::Rect::from_min_size(egui::pos2(x, chip_top), vec2(chip_side, chip_side));
         crate::scenario::publish_handle(&format!("timeline-joint:{}", j.name), br.center());
         if !br.intersects(shown) {
-            x += 32.0;
+            x += step;
             continue;
         }
         let (id, name, kind, suppressed) = (j.id, j.name.as_str(), j.kind, j.suppressed);
         let resp = ui.interact(br, ui.scope_id().with(("joint", id)), egui::Sense::click());
         let status = joint_status(app, id, suppressed);
-        // In error, it is filled and edged as a failed feature's chip is.
         let error = status == Some(crate::ui_kit::Status::Error);
-        let bg = if error {
-            t.form_error_fill
-        } else if app.tree.picked_joints.contains(&id) {
-            t.accent_soft
-        } else if resp.hovered() {
-            t.hover
-        } else {
-            t.timeline_item
-        };
-        let edge = if error { Stroke::new(1.0, t.form_error) } else { t.control_border_stroke(t.border) };
-        p.rect(br, t.radius_sm.saturating_sub(1), bg, edge, egui::StrokeKind::Inside);
-        crate::icons::paint_icon(p, br.shrink(4.0), "joint", f32::from((if suppressed { t.border } else { t.icon }).a()) / 255.0);
-        if suppressed {
-            p.line_segment([br.left_bottom() + vec2(4.0, -4.0), br.right_top() + vec2(-4.0, 4.0)], Stroke::new(1.5, t.text_dim));
+        let warning = status == Some(crate::ui_kit::Status::Warning);
+        let selected = app.tree.picked_joints.contains(&id);
+        let accent = crate::workspace::tab_accent(&t, &app.ui.tab);
+        crate::ui_kit::HistoryChip {
+            icon: "joint",
+            name,
+            icon_accent: None,
+            selected,
+            hovered: resp.hovered(),
+            dim: false,
+            suppressed,
+            error,
+            warning,
+            reference: false,
+            ink: None,
+            accent,
         }
+        .paint(p, br, crate::ui_kit::HistoryStyle::Bottom);
         if let Some(status) = status {
             paint_joint_status(p, br, status, false, &format!("timeline-joint:{name}"));
         }
@@ -4653,7 +4663,7 @@ pub(crate) fn joint_chips(app: &mut SolveApp, ui: &mut egui::Ui, p: &egui::Paint
                 }
             }
         }
-        x += 32.0;
+        x += step;
     }
     if let Some((c, prm)) = run {
         if c == "selection.delete" {

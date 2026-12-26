@@ -488,6 +488,9 @@ doc_certify_geometry	false
 doc_parameters	false
 design_properties	false
 named_views	false
+theme_moon	false
+theme_sun	false
+document_browser	false
 sample_plate	false
 bodies	false
 features	false

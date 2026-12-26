@@ -268,7 +268,7 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
     let preview_layout = crate::app_bar_custom::preview(app, ui.ctx());
     let customizing = app.toolbar_custom.app_bar_customizing;
     let start_landing = app.home.open && app.home.showing_start();
-    let bar_height = if start_landing && !customizing { crate::start_page::bar::HEIGHT } else { crate::app_bar::height(customizing) };
+    let bar_height = crate::app_bar::height(customizing);
     crate::plugin_slots::set_context(app, ui.ctx());
     crate::plugin_slots::refresh(app);
     let t = Tokens::get();
@@ -286,15 +286,6 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
             hide_caption_buttons: !app.preferences.show_window_controls,
         };
         let action = chrome.show(ui, r, |ui, content| {
-            if start_landing && !customizing {
-                start_landing_bar(app, ui, r, content);
-                return;
-            }
-            if start_landing {
-                let inset = r.shrink2(vec2(10.0, 7.0));
-                ui.painter().rect_filled(inset, t.radius_xl, t.file_surface);
-                ui.painter().rect_stroke(inset, t.radius_xl, Stroke::new(1.0, t.file_border), egui::StrokeKind::Inside);
-            }
             // While a file loads the design waits: no menus or commands from the bar.
             let idle = !app.file_load_holds();
             // Save, Undo and Redo use the same actions as the File menu and shortcuts.
@@ -317,19 +308,18 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
                 app.toolbar_custom.quick_access.iter().filter(|id| tanit_engine::find_command(id).is_some()).map(String::as_str).collect();
             let action = |id, icon, tip, enabled, wide_only| app_bar::BarButton { id, icon, tip, enabled, narrow: true, wide_only };
             let palette_shortcut = crate::keymap::display_for(app, "ui.palette");
-            let start_new_tip = tr!(app, "home.new_mm");
             // Narrow windows retain Save; Undo and Redo remain available from their shortcuts and menus.
             let bar = app_bar::AppBar {
                 items: (!start_landing).then_some(&preview_layout),
-                quick_ids: &quick_ids,
+                quick_ids: if start_landing { &[] } else { &quick_ids },
                 mark: &|painter, at| tanit_look::glyphs::brand_mark(painter, at),
                 name: "TANIT",
-                leading: crate::parts_library::available(app).then_some(vec2(app_bar::ITEM_HEIGHT, app_bar::ITEM_HEIGHT)),
+                leading: (!start_landing && crate::parts_library::available(app)).then_some(vec2(app_bar::ITEM_HEIGHT, app_bar::ITEM_HEIGHT)),
                 home: app_bar::BarButton { id: "home", icon: "home", tip: tr!(app, "ui.start_page"), enabled: idle, narrow: false, wide_only: false },
-                file: tr!(app, "ui.file"),
-                file_open,
+                file: if start_landing { "" } else { tr!(app, "ui.file") },
+                file_open: !start_landing && file_open,
                 actions: if start_landing {
-                    vec![action("start_new", "new", start_new_tip, idle, false)]
+                    Vec::new()
                 } else {
                     vec![
                         action("save", "save", &save_tip, shown, false),
@@ -337,7 +327,7 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
                         action("redo", "redo", &redo_tip, shown, true),
                     ]
                 },
-                quick: quick_ids.len(),
+                quick: if start_landing { 0 } else { quick_ids.len() },
                 help: app_bar::BarButton { id: "help", icon: "help", tip: tr!(app, "ui.help"), enabled: true, narrow: false, wide_only: false },
                 settings: app_bar::BarButton { id: "settings", icon: "settings", tip: &prefs_tip, enabled: true, narrow: false, wide_only: false },
                 report: app_bar::Report {
@@ -349,11 +339,20 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
                     },
                     icon_only: app.header.report == ReportButton::Icon,
                 },
-                pills: crate::links::pills(app, true).into_iter().map(|p| app_bar::Pill { hide_tip: tr!(app, "app_bar.hide_tip"), ..p }).collect(),
+                pills: crate::links::pills_in(app, true, start_landing)
+                    .into_iter()
+                    .map(|p| {
+                        if start_landing {
+                            app_bar::Pill { hide_tip: "", hide_name: "", ..p }
+                        } else {
+                            app_bar::Pill { hide_tip: tr!(app, "app_bar.hide_tip"), ..p }
+                        }
+                    })
+                    .collect(),
                 search: search_in_header(app) && design_shown(app) && !start_landing,
                 search_shortcut: palette_shortcut.as_deref(),
                 assistant: false,
-                version: (!start_landing && app.header.version == VersionPlace::Header).then_some(app_bar::Version { text: version, url: &url }),
+                version: (app.header.version == VersionPlace::Header).then_some(app_bar::Version { text: version, url: &url }),
                 handles: APP_BAR_HANDLES,
             };
             let measure = |text: &str| app_bar::chip_width(ui.ctx(), Some(text));
@@ -399,7 +398,13 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
             }
             for action in &out.actions {
                 match action {
-                    app_bar::BarAction::Home => app.home.show(app.session.revision),
+                    app_bar::BarAction::Home => {
+                        if app.home.open {
+                            app.home.open = false;
+                        } else {
+                            app.home.show(app.session.revision);
+                        }
+                    }
                     app_bar::BarAction::File { .. } => {
                         app.ui.palette_open = false;
                         app.plugin_menu.open = false;
@@ -463,27 +468,9 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
                     ui.painter().rect_filled(theme_rect, t.radius_sm, t.field);
                     ui.painter().rect_stroke(theme_rect, t.radius_sm, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
                 }
-                let icon_col = if hot { t.text } else { t.text_dim };
-                let c = theme_rect.center();
-                if app.ui.dark {
-                    ui.painter().circle_stroke(c, 4.0, Stroke::new(1.8, icon_col));
-                    for k in 0..8 {
-                        let a = k as f32 * std::f32::consts::FRAC_PI_4;
-                        let dir = vec2(a.cos(), a.sin());
-                        ui.painter().line_segment([c + dir * 6.5, c + dir * 8.5], Stroke::new(1.6, icon_col));
-                    }
-                } else {
-                    let mut pts = Vec::with_capacity(18);
-                    for i in 0..=12 {
-                        let a = -0.35 + (i as f32 / 12.0) * 4.4;
-                        pts.push(c + vec2(a.cos(), a.sin()) * 7.0);
-                    }
-                    for i in (0..=8).rev() {
-                        let a = -0.35 + (i as f32 / 8.0) * 4.4;
-                        pts.push(c + vec2(2.6, -2.0) + vec2(a.cos(), a.sin()) * 5.2);
-                    }
-                    ui.painter().add(egui::Shape::closed_line(pts, Stroke::new(1.7, icon_col)));
-                }
+                let theme_icon = if app.ui.dark { "theme_sun" } else { "theme_moon" };
+                let icon_rect = Rect::from_center_size(theme_rect.center(), vec2(app_bar::ITEM_ICON_SIZE, app_bar::ITEM_ICON_SIZE));
+                crate::icons::paint_icon(ui.painter(), icon_rect, theme_icon, 1.0);
                 let tip = if app.ui.dark { "Switch to day mode" } else { "Switch to night mode" };
                 if theme_resp.backing_on_hover_text(tip).clicked() {
                     crate::prefs::toggle_day_night(app);
@@ -524,9 +511,7 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
         if customizing && let Some(captions) = chrome.layout(r).captions {
             ui.painter().rect_filled(captions, 0, t.app_bar.gamma_multiply(0.45));
         }
-        if !start_landing {
-            ui.painter().hline(r.x_range(), r.bottom() - 0.5, Stroke::new(1.0, t.border));
-        }
+        ui.painter().hline(r.x_range(), r.bottom() - 0.5, Stroke::new(1.0, t.border));
         if ui.input(|i| i.pointer.secondary_clicked())
             && let Some(at) = ui.input(|i| i.pointer.interact_pos())
             && ui.rect_contains_pointer(r)
@@ -570,47 +555,6 @@ fn draw_bar_offers(app: &mut SolveApp, ui: &mut egui::Ui, out: &app_bar::BarOut)
     (update, badge)
 }
 
-/// The landing's own title bar (the mock-up's `.st-bar`, drawn by [`crate::start_page::bar`]):
-/// logo, new document, community links, recent search and the workspace, bug, settings and
-/// theme buttons. The window's own buttons keep their places at its ends.
-fn start_landing_bar(app: &mut SolveApp, ui: &mut egui::Ui, r: Rect, content: Rect) {
-    use crate::start_page::bar;
-    let hint = tr!(app, "home.tanit_search_recent").to_string();
-    let new_document = tr!(app, "home.tanit_tip_new_document").to_string();
-    let workspace = tr!(app, "home.tanit_tip_workspace").to_string();
-    let report = tr!(app, "ui.report_a_bug").to_string();
-    let settings = tr!(app, "ui.preferences").to_string();
-    let theme = if app.ui.dark { "Switch to day mode" } else { "Switch to night mode" };
-    let copy = bar::Copy {
-        search_hint: &hint,
-        new_document: &new_document,
-        workspace: &workspace,
-        report: &report,
-        settings: &settings,
-        theme,
-        home: &workspace,
-    };
-    let window = ui.ctx().content_rect();
-    let dark = app.ui.dark;
-    let mut search = std::mem::take(&mut app.home.recent_search);
-    let event = bar::show(ui, r, content, window, dark, true, &mut search, &copy);
-    app.home.recent_search = search;
-    let ctx = ui.ctx().clone();
-    match event {
-        Some(bar::Event::Home | bar::Event::Workspace) => app.home.open = false,
-        Some(bar::Event::NewDocument) => crate::home::start_new(app, &ctx),
-        Some(bar::Event::Social(id)) => {
-            if let Some(link) = crate::links::by_id(id) {
-                crate::help::run(app, &ctx, link.id);
-            }
-        }
-        Some(bar::Event::Report) => crate::help::run(app, &ctx, "report"),
-        Some(bar::Event::Settings) => crate::prefs::open_at(app, 0),
-        Some(bar::Event::Theme) => crate::prefs::toggle_day_night(app),
-        None => {}
-    }
-}
-
 fn start_recent_search(app: &mut SolveApp, ui: &mut egui::Ui, tabs: Rect) {
     let t = Tokens::get();
     let search_hint = format!("⌕  {}", tr!(app, "home.tanit_search_recent"));
@@ -618,7 +562,7 @@ fn start_recent_search(app: &mut SolveApp, ui: &mut egui::Ui, tabs: Rect) {
     if width < 180.0 {
         return;
     }
-    let rect = Rect::from_center_size(tabs.center(), vec2(width, 34.0));
+    let rect = Rect::from_center_size(tabs.center(), vec2(width, 32.0));
     let mut search = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
     search.set_clip_rect(rect.intersect(ui.clip_rect()));
     search.visuals_mut().widgets.inactive.bg_fill = t.field;
@@ -627,10 +571,101 @@ fn start_recent_search(app: &mut SolveApp, ui: &mut egui::Ui, tabs: Rect) {
     search.visuals_mut().widgets.hovered.bg_stroke = Stroke::new(1.0, t.accent);
     search.visuals_mut().widgets.active.bg_fill = t.field;
     search.visuals_mut().widgets.active.bg_stroke = Stroke::new(1.0, t.accent);
-    search.add_sized(
+    let edit_resp = search.add_sized(
         rect.size(),
         egui::TextEdit::singleline(&mut app.home.recent_search).hint_text(search_hint).margin(egui::Margin::symmetric(12, 6)),
     );
+
+    let query = app.home.recent_search.trim().to_lowercase();
+    let matches: Vec<String> = app
+        .home
+        .recent
+        .iter()
+        .filter(|path| query.is_empty() || path.to_lowercase().contains(&query))
+        .take(8)
+        .cloned()
+        .collect();
+
+    if edit_resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        app.home.recent_search.clear();
+        edit_resp.surrender_focus();
+        return;
+    }
+    if edit_resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+        if let Some(first) = matches.first().cloned() {
+            app.home.recent_search.clear();
+            edit_resp.surrender_focus();
+            crate::home::open_recent(app, &first);
+        }
+        return;
+    }
+
+    let dropdown_open = edit_resp.has_focus() || !query.is_empty();
+    if !dropdown_open {
+        return;
+    }
+
+    let ctx = ui.ctx().clone();
+    let mut open_path: Option<String> = None;
+    let area_resp = egui::Area::new(egui::Id::unique("sc_start_search_dropdown"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(pos2(rect.left(), rect.bottom() + 4.0))
+        .show(&ctx, |ui| {
+            egui::Frame::new()
+                .fill(t.panel)
+                .stroke(Stroke::new(1.0, t.border))
+                .corner_radius(egui::CornerRadius::same(t.radius_md))
+                .inner_margin(egui::Margin::same(6))
+                .shadow(ui.ctx().global_style().visuals.popup_shadow)
+                .show(ui, |ui| {
+                    ui.set_min_width(width - 12.0);
+                    ui.set_max_width(width - 12.0);
+                    if matches.is_empty() {
+                        ui.add_space(4.0);
+                        ui.label(egui::RichText::new(tr!(app, "ui.browser_search_none")).color(t.text_dim).size(t.font_small));
+                        ui.add_space(4.0);
+                    } else {
+                        for path in &matches {
+                            let p = std::path::Path::new(path);
+                            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or(path.as_str());
+                            let dir = p.parent().and_then(|d| d.to_str()).unwrap_or("");
+                            let row_h = 38.0;
+                            let (row_rect, row_resp) = ui.allocate_exact_size(vec2(ui.available_width(), row_h), Sense::click());
+                            if row_resp.hovered() {
+                                ui.painter().rect_filled(row_rect, t.radius_sm, t.hover);
+                                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                            }
+                            let text_x = row_rect.left() + 10.0;
+                            let name_galley = ui.painter().layout_no_wrap(name.to_string(), egui::FontId::proportional(t.font_body), t.text);
+                            ui.painter().galley(pos2(text_x, row_rect.top() + 5.0), name_galley, egui::Color32::PLACEHOLDER);
+                            if !dir.is_empty() {
+                                let mut job = egui::text::LayoutJob::simple_singleline(dir.to_string(), egui::FontId::proportional(t.font_small), t.text_dim);
+                                job.wrap.max_width = (row_rect.width() - 20.0).max(40.0);
+                                job.wrap.max_rows = 1;
+                                job.wrap.break_anywhere = true;
+                                job.wrap.overflow_character = Some('…');
+                                let dir_galley = ui.painter().layout_job(job);
+                                ui.painter().galley(pos2(text_x, row_rect.top() + 21.0), dir_galley, egui::Color32::PLACEHOLDER);
+                            }
+                            if row_resp.clicked() {
+                                open_path = Some(path.clone());
+                            }
+                        }
+                    }
+                });
+        });
+
+    if let Some(path) = open_path {
+        app.home.recent_search.clear();
+        edit_resp.surrender_focus();
+        crate::home::open_recent(app, &path);
+    } else if ui.input(|i| i.pointer.any_pressed())
+        && let Some(pos) = ui.input(|i| i.pointer.interact_pos())
+        && !rect.contains(pos)
+        && !area_resp.response.rect.contains(pos)
+    {
+        edit_resp.surrender_focus();
+    }
 }
 
 /// Closed bar search shares item displacement; an open/closing command sheet stays anchored.

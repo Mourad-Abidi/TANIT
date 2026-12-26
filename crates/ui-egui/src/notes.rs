@@ -197,6 +197,10 @@ pub struct NotesState {
     /// Selection snapshot taken when `@` mentioning started, so a new pick from viewport/browser/timeline
     /// inserts that entity as a mention chip automatically.
     mention_selection_snapshot: Option<Vec<Sel>>,
+    /// Bodies kept at 100% opacity while a mention is temporarily focused (others drawn at 20%).
+    pub(crate) mention_focus_bodies: Option<std::collections::HashSet<String>>,
+    /// Prevents clearing `mention_focus_bodies` on the same frame the mention chip was clicked.
+    mention_dim_set_this_frame: bool,
     next_id: u64,
     opened_this_frame: bool,
     last_rendered_pass: Option<u64>,
@@ -224,6 +228,8 @@ impl Default for NotesState {
             typing_style: 0,
             mention_query: None,
             mention_selection_snapshot: None,
+            mention_focus_bodies: None,
+            mention_dim_set_this_frame: false,
             next_id: 2,
             opened_this_frame: false,
             last_rendered_pass: None,
@@ -530,14 +536,44 @@ fn sanitize_mention_tag(name: &str) -> String {
     name.trim().replace(' ', "_")
 }
 
-/// Select, highlight, and Look At / fit a mentioned entity in the viewport.
+/// Select, highlight, dim other bodies to 20%, and Look At / fit a mentioned entity in the viewport.
 fn focus_mention(app: &mut SolveApp, sel: Sel) {
+    let mut kept = std::collections::HashSet::new();
+    match &sel {
+        Sel::Body { name } => {
+            kept.insert(name.clone());
+        }
+        Sel::Face { body, .. } | Sel::Edge { body, .. } => {
+            kept.insert(body.clone());
+        }
+        Sel::Feature { id } => {
+            let st = crate::open_meshing::still_world(app);
+            for b in &st.bodies {
+                if b.feature == *id {
+                    kept.insert(b.name.clone());
+                }
+            }
+        }
+        _ => {}
+    }
+    if !kept.is_empty() {
+        app.notes.mention_focus_bodies = Some(kept);
+        app.notes.mention_dim_set_this_frame = true;
+    }
     let needs_look_at = matches!(sel, Sel::Face { .. } | Sel::Edge { .. });
     app.session.selection = vec![sel];
     if needs_look_at {
         crate::viewport::look_at_selection(app);
     }
     let _ = app.run("view.fit", json!({}));
+}
+
+/// True when either the global TANIT note or the active document's note contains text or mentions.
+pub fn has_content(app: &SolveApp) -> bool {
+    let global_non_empty = app.notes.global_blocks.iter().any(|b| !b.text.trim().is_empty() || !b.mentions.is_empty());
+    let doc_non_empty = app.notes.doc_blocks.iter().any(|b| !b.text.trim().is_empty() || !b.mentions.is_empty());
+    let saved_doc_non_empty = !app.session.doc.app_note.trim().is_empty();
+    global_non_empty || doc_non_empty || saved_doc_non_empty
 }
 
 /// Extract the active `@query` ending at `cursor_char` in `text`, returning `(at_char_idx, query)`.
@@ -563,25 +599,55 @@ fn detect_active_mention(text: &str, cursor_char: usize) -> Option<(usize, Strin
     None
 }
 
-/// Remove the active `@query` from `block.text` and attach `mention` as a clean pill chip.
+/// Replace the active `@query` with inline `@Tag ` so the mention stays on the same line
+/// and typing continues smoothly right after it.
 fn attach_mention_chip(block: &mut NoteBlock, at_char: usize, query_len: usize, mention: MentionRef) -> usize {
     let mut chars: Vec<char> = block.text.chars().collect();
     let mut st = block.styles.clone();
     st.resize(chars.len(), 0);
     let start = at_char.min(chars.len());
     let end = (at_char + 1 + query_len).min(chars.len());
-    chars.drain(start..end);
-    st.drain(start..end);
+    let inline = format!("@{} ", mention.tag);
+    let inline_chars: Vec<char> = inline.chars().collect();
+    let inline_len = inline_chars.len();
+    chars.splice(start..end, inline_chars);
+    st.splice(start..end, std::iter::repeat_n(0, inline_len));
     block.text = chars.into_iter().collect();
     block.styles = st;
     if !block.mentions.iter().any(|m| m.tag.eq_ignore_ascii_case(&mention.tag) && m.kind_label == mention.kind_label) {
         block.mentions.push(mention);
     }
-    start
+    start + inline_len
+}
+
+/// Find the mention whose inline `@Tag` spans `cursor_char` in `text`, if any.
+fn mention_at_cursor<'a>(text: &str, cursor_char: usize, mentions: &'a [MentionRef]) -> Option<&'a MentionRef> {
+    let chars: Vec<char> = text.chars().collect();
+    for m in mentions {
+        let needle: Vec<char> = format!("@{}", m.tag).chars().collect();
+        if needle.is_empty() || needle.len() > chars.len() {
+            continue;
+        }
+        let mut i = 0;
+        while i + needle.len() <= chars.len() {
+            if chars[i..i + needle.len()] == needle[..] {
+                let end = i + needle.len();
+                let next_ok = end == chars.len() || chars[end].is_whitespace() || matches!(chars[end], ',' | '.' | ';' | ':' | ')' | ']');
+                if next_ok && cursor_char >= i && cursor_char <= end {
+                    return Some(m);
+                }
+                i = end;
+            } else {
+                i += 1;
+            }
+        }
+    }
+    None
 }
 
 /// Render the floating Notes button in the bottom-right corner of the Home page.
 pub fn show_home_fab(app: &mut SolveApp, ui: &mut egui::Ui) {
+    app.notes.ensure_global_loaded();
     let t = Tokens::get();
     let screen = ui.ctx().content_rect();
     let rect = Rect::from_min_size(pos2(screen.right() - FAB_MARGIN - FAB_SIZE, screen.bottom() - FAB_MARGIN - FAB_SIZE), vec2(FAB_SIZE, FAB_SIZE));
@@ -610,7 +676,7 @@ pub fn show_home_fab(app: &mut SolveApp, ui: &mut egui::Ui) {
             ui.painter().rect_filled(btn_rect, 12.0, bg);
             ui.painter().rect_stroke(btn_rect, 12.0, Stroke::new(1.0, border), StrokeKind::Inside);
 
-            let icon_name = if is_open || hovered { "notes_active" } else { "notes" };
+            let icon_name = if is_open || hovered || has_content(app) { "notes_active" } else { "notes" };
             let icon_rect = Rect::from_center_size(btn_rect.center(), vec2(24.0, 24.0));
             crate::icons::paint_icon(ui.painter(), icon_rect, icon_name, 1.0);
 
@@ -857,8 +923,13 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                         }
                     }
 
-                    // Detect Backspace pressed OR auto-repeated so holding Backspace deletes continuously across blocks.
+                    // Detect Backspace/Delete pressed OR auto-repeated so holding deletes continuously across blocks.
                     let backspace_event = ui.input(|i| i.events.iter().any(|e| matches!(e, Event::Key { key: Key::Backspace, pressed: true, .. })));
+                    let delete_event = ui.input(|i| i.events.iter().any(|e| matches!(e, Event::Key { key: Key::Delete, pressed: true, .. })));
+                    let arrow_up = ui.input(|i| i.events.iter().any(|e| matches!(e, Event::Key { key: Key::ArrowUp, pressed: true, .. })));
+                    let arrow_down = ui.input(|i| i.events.iter().any(|e| matches!(e, Event::Key { key: Key::ArrowDown, pressed: true, .. })));
+                    let arrow_left = ui.input(|i| i.events.iter().any(|e| matches!(e, Event::Key { key: Key::ArrowLeft, pressed: true, .. })));
+                    let arrow_right = ui.input(|i| i.events.iter().any(|e| matches!(e, Event::Key { key: Key::ArrowRight, pressed: true, .. })));
 
                     let mut next_id = app.notes.next_id;
                     let mut focused_block = app.notes.focused_block;
@@ -942,9 +1013,42 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                                     }
 
                                     let styles_snapshot = blocks[idx].styles.clone();
-                                    let has_chips = is_doc_tab && !blocks[idx].mentions.is_empty();
+                                    let mentions_snapshot = blocks[idx].mentions.clone();
+                                    let has_chips = is_doc_tab && blocks[idx].mentions.iter().any(|m| !blocks[idx].text.contains(&format!("@{}", m.tag)));
                                     let is_focused = ui.memory(|m| m.has_focus(egui_id));
-                                    let hide_empty_text = has_chips && blocks[idx].text.trim().is_empty() && !is_focused;
+                                    let prev_cursor = TextEdit::load_state(ui.ctx(), egui_id).and_then(|s| s.cursor.char_range());
+                                    let text_len = blocks[idx].text.chars().count();
+                                    let cursor_at_start = prev_cursor
+                                        .is_some_and(|r| usize::from(r.primary.index) == 0 && usize::from(r.secondary.index) == 0);
+                                    let cursor_at_end = prev_cursor
+                                        .is_some_and(|r| usize::from(r.primary.index) >= text_len && usize::from(r.secondary.index) >= text_len);
+                                    let cursor_on_first_line = prev_cursor.is_some_and(|r| {
+                                        let pos = usize::from(r.primary.index).min(text_len);
+                                        !blocks[idx].text.chars().take(pos).any(|c| c == '\n')
+                                    });
+                                    let cursor_on_last_line = prev_cursor.is_some_and(|r| {
+                                        let pos = usize::from(r.primary.index).min(text_len);
+                                        !blocks[idx].text.chars().skip(pos).any(|c| c == '\n')
+                                    });
+                                    let hide_empty_text = false;
+
+                                    let mut arrow_handled = false;
+                                    if is_focused && mention_query.is_none() {
+                                        if (arrow_up && cursor_on_first_line) || (arrow_left && cursor_at_start) {
+                                            if idx > 0 {
+                                                let prev_b = &blocks[idx - 1];
+                                                pending_focus = Some((prev_b.id, Some(prev_b.text.chars().count())));
+                                                arrow_handled = true;
+                                            }
+                                        } else if (arrow_down && cursor_on_last_line) || (arrow_right && cursor_at_end) {
+                                            if idx + 1 < blocks.len() {
+                                                pending_focus = Some((blocks[idx + 1].id, Some(0)));
+                                                arrow_handled = true;
+                                            }
+                                        }
+                                    }
+                                    let delete_at_end = is_focused && !arrow_handled && delete_event && cursor_at_end && idx + 1 < blocks.len();
+                                    let backspace_at_start = is_focused && !arrow_handled && backspace_event && idx > 0 && (blocks[idx].text.is_empty() || cursor_at_start);
 
                                     if !hide_empty_text {
                                         match kind {
@@ -956,20 +1060,21 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                                                     ""
                                                 };
                                                 let mut layouter = |ui: &egui::Ui, buf: &dyn egui::TextBuffer, wrap_width: f32| {
-                                                    let job = build_styled_layout_job(buf.as_str(), &styles_snapshot, wrap_width, &t, false);
+                                                    let job = build_styled_layout_job(buf.as_str(), &styles_snapshot, &mentions_snapshot, wrap_width, &t, false);
                                                     ui.fonts_mut(|f| f.layout_job(job))
                                                 };
                                                 let enter_pressed = is_focused && ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift);
-                                                let cursor_at_start = TextEdit::load_state(ui.ctx(), egui_id)
-                                                    .and_then(|s| s.cursor.char_range())
-                                                    .is_some_and(|r| usize::from(r.primary.index) == 0 && usize::from(r.secondary.index) == 0);
-                                                let merge_or_delete =
-                                                    is_focused && backspace_event && idx > 0 && (blocks[idx].text.is_empty() || cursor_at_start);
+                                                let merge_or_delete = backspace_at_start;
 
+                                                let desired_w = if has_chips {
+                                                    (panel_w - 140.0).clamp(60.0, 220.0)
+                                                } else {
+                                                    f32::INFINITY
+                                                };
                                                 let out = TextEdit::multiline(&mut blocks[idx].text)
                                                     .id(egui_id)
                                                     .frame(egui::Frame::NONE)
-                                                    .desired_width(f32::INFINITY)
+                                                    .desired_width(desired_w)
                                                     .desired_rows(1)
                                                     .hint_text(hint)
                                                     .text_color(t.text)
@@ -997,6 +1102,8 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                                                     }
                                                 } else if merge_or_delete {
                                                     structural_op = Some(StructuralOp::MergeIntoPrev { idx });
+                                                } else if delete_at_end {
+                                                    structural_op = Some(StructuralOp::MergeIntoPrev { idx: idx + 1 });
                                                 }
                                                 if out.response.has_focus()
                                                     && let Some((mid, _, _)) = &mention_query
@@ -1004,6 +1111,13 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                                                 {
                                                     mention_query = None;
                                                     app.notes.mention_selection_snapshot = None;
+                                                }
+                                                if is_doc_tab && out.response.clicked()
+                                                    && let Some(cur) = out.cursor_range.map(|r| usize::from(r.primary.index))
+                                                    && let Some(m) = mention_at_cursor(&blocks[idx].text, cur, &blocks[idx].mentions)
+                                                    && let Some(sel) = m.sel.clone()
+                                                {
+                                                    clicked_mention = Some(sel);
                                                 }
                                                 if is_doc_tab && (out.response.has_focus() || out.response.changed()) {
                                                     let cur = out
@@ -1026,7 +1140,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
 
                                                     let old_text = blocks[idx].text.clone();
                                                     let mut layouter = |ui: &egui::Ui, buf: &dyn egui::TextBuffer, wrap_width: f32| {
-                                                        let job = build_styled_layout_job(buf.as_str(), &styles_snapshot, wrap_width, &t, false);
+                                                        let job = build_styled_layout_job(buf.as_str(), &styles_snapshot, &mentions_snapshot, wrap_width, &t, false);
                                                         ui.fonts_mut(|f| f.layout_job(job))
                                                     };
                                                     let enter_pressed = is_focused && ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift);
@@ -1057,6 +1171,10 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                                                         }
                                                     } else if backspace_empty {
                                                         structural_op = Some(StructuralOp::ToParagraph { idx });
+                                                    } else if backspace_at_start {
+                                                        structural_op = Some(StructuralOp::MergeIntoPrev { idx });
+                                                    } else if delete_at_end {
+                                                        structural_op = Some(StructuralOp::MergeIntoPrev { idx: idx + 1 });
                                                     }
                                                     if out.response.has_focus()
                                                         && let Some((mid, _, _)) = &mention_query
@@ -1065,7 +1183,14 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                                                         mention_query = None;
                                                         app.notes.mention_selection_snapshot = None;
                                                     }
-                                                    if is_doc_tab && (out.response.has_focus() || out.response.changed()) {
+                                                    if is_doc_tab && out.response.clicked()
+                                                    && let Some(cur) = out.cursor_range.map(|r| usize::from(r.primary.index))
+                                                    && let Some(m) = mention_at_cursor(&blocks[idx].text, cur, &blocks[idx].mentions)
+                                                    && let Some(sel) = m.sel.clone()
+                                                {
+                                                    clicked_mention = Some(sel);
+                                                }
+                                                if is_doc_tab && (out.response.has_focus() || out.response.changed()) {
                                                         let cur = out
                                                             .cursor_range
                                                             .map(|r| usize::from(r.primary.index))
@@ -1095,7 +1220,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
 
                                                     let old_text = blocks[idx].text.clone();
                                                     let mut layouter = |ui: &egui::Ui, buf: &dyn egui::TextBuffer, wrap_width: f32| {
-                                                        let job = build_styled_layout_job(buf.as_str(), &styles_snapshot, wrap_width, &t, is_checked);
+                                                        let job = build_styled_layout_job(buf.as_str(), &styles_snapshot, &mentions_snapshot, wrap_width, &t, is_checked);
                                                         ui.fonts_mut(|f| f.layout_job(job))
                                                     };
                                                     let enter_pressed = is_focused && ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift);
@@ -1129,6 +1254,10 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                                                         }
                                                     } else if backspace_empty {
                                                         structural_op = Some(StructuralOp::ToParagraph { idx });
+                                                    } else if backspace_at_start {
+                                                        structural_op = Some(StructuralOp::MergeIntoPrev { idx });
+                                                    } else if delete_at_end {
+                                                        structural_op = Some(StructuralOp::MergeIntoPrev { idx: idx + 1 });
                                                     }
                                                     if out.response.has_focus()
                                                         && let Some((mid, _, _)) = &mention_query
@@ -1137,7 +1266,14 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                                                         mention_query = None;
                                                         app.notes.mention_selection_snapshot = None;
                                                     }
-                                                    if is_doc_tab && (out.response.has_focus() || out.response.changed()) {
+                                                    if is_doc_tab && out.response.clicked()
+                                                    && let Some(cur) = out.cursor_range.map(|r| usize::from(r.primary.index))
+                                                    && let Some(m) = mention_at_cursor(&blocks[idx].text, cur, &blocks[idx].mentions)
+                                                    && let Some(sel) = m.sel.clone()
+                                                {
+                                                    clicked_mention = Some(sel);
+                                                }
+                                                if is_doc_tab && (out.response.has_focus() || out.response.changed()) {
                                                         let cur = out
                                                             .cursor_range
                                                             .map(|r| usize::from(r.primary.index))
@@ -1161,7 +1297,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
 
                                                     let old_text = blocks[idx].text.clone();
                                                     let mut layouter = |ui: &egui::Ui, buf: &dyn egui::TextBuffer, wrap_width: f32| {
-                                                        let job = build_styled_layout_job(buf.as_str(), &styles_snapshot, wrap_width, &t, false);
+                                                        let job = build_styled_layout_job(buf.as_str(), &styles_snapshot, &mentions_snapshot, wrap_width, &t, false);
                                                         ui.fonts_mut(|f| f.layout_job(job))
                                                     };
                                                     let enter_pressed = is_focused && ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift);
@@ -1192,6 +1328,10 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                                                         }
                                                     } else if backspace_empty {
                                                         structural_op = Some(StructuralOp::ToParagraph { idx });
+                                                    } else if backspace_at_start {
+                                                        structural_op = Some(StructuralOp::MergeIntoPrev { idx });
+                                                    } else if delete_at_end {
+                                                        structural_op = Some(StructuralOp::MergeIntoPrev { idx: idx + 1 });
                                                     }
                                                     if out.response.has_focus()
                                                         && let Some((mid, _, _)) = &mention_query
@@ -1200,7 +1340,14 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                                                         mention_query = None;
                                                         app.notes.mention_selection_snapshot = None;
                                                     }
-                                                    if is_doc_tab && (out.response.has_focus() || out.response.changed()) {
+                                                    if is_doc_tab && out.response.clicked()
+                                                    && let Some(cur) = out.cursor_range.map(|r| usize::from(r.primary.index))
+                                                    && let Some(m) = mention_at_cursor(&blocks[idx].text, cur, &blocks[idx].mentions)
+                                                    && let Some(sel) = m.sel.clone()
+                                                {
+                                                    clicked_mention = Some(sel);
+                                                }
+                                                if is_doc_tab && (out.response.has_focus() || out.response.changed()) {
                                                         let cur = out
                                                             .cursor_range
                                                             .map(|r| usize::from(r.primary.index))
@@ -1293,6 +1440,10 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                                                         } else {
                                                             structural_op = Some(StructuralOp::ToParagraph { idx });
                                                         }
+                                                    } else if backspace_at_start {
+                                                        structural_op = Some(StructuralOp::MergeIntoPrev { idx });
+                                                    } else if delete_at_end {
+                                                        structural_op = Some(StructuralOp::MergeIntoPrev { idx: idx + 1 });
                                                     }
                                                     if ctrl_enter {
                                                         structural_op = Some(StructuralOp::InsertAfter { idx, kind: BlockKind::Paragraph });
@@ -1302,11 +1453,14 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                                         }
                                     }
 
-                                    // Single non-redundant clickable @mention chips
+                                    // Legacy/orphan @mention chips (mentions not already written inline as @Tag)
                                     if has_chips {
                                         ui.horizontal_wrapped(|ui| {
                                             ui.spacing_mut().item_spacing = vec2(4.0, 3.0);
                                             for (mi, m) in blocks[idx].mentions.iter().enumerate() {
+                                                if blocks[idx].text.contains(&format!("@{}", m.tag)) {
+                                                    continue;
+                                                }
                                                 let chip_label = format!("@{} · {}", m.tag, m.kind_label);
                                                 let chip_frame = egui::Frame::NONE
                                                     .fill(t.accent_soft)
@@ -1579,6 +1733,14 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
         });
 
     tanit_ui_registry::publish_target("notes:panel", area.response.rect);
+
+    if app.notes.mention_focus_bodies.is_some() && !app.notes.mention_dim_set_this_frame {
+        let user_acted = ctx.input(|i| i.pointer.any_pressed() || i.events.iter().any(|e| matches!(e, Event::Key { pressed: true, .. })));
+        if user_acted {
+            app.notes.mention_focus_bodies = None;
+        }
+    }
+    app.notes.mention_dim_set_this_frame = false;
 
     if let Some(sel) = clicked_mention {
         focus_mention(app, sel);
@@ -2220,8 +2382,8 @@ pub fn serialize_markdown(blocks: &[NoteBlock]) -> String {
     lines.join("\n")
 }
 
-/// Build an egui [`LayoutJob`] from plain `text` + per-character `styles`.
-fn build_styled_layout_job(text: &str, styles: &[u8], wrap_width: f32, t: &Tokens, base_strike: bool) -> LayoutJob {
+/// Build an egui [`LayoutJob`] from plain `text`, per-character `styles`, and inline `@Tag` mentions.
+fn build_styled_layout_job(text: &str, styles: &[u8], mentions: &[MentionRef], wrap_width: f32, t: &Tokens, base_strike: bool) -> LayoutJob {
     let mut job = LayoutJob::default();
     job.wrap.max_width = wrap_width;
     let chars: Vec<char> = text.chars().collect();
@@ -2229,14 +2391,46 @@ fn build_styled_layout_job(text: &str, styles: &[u8], wrap_width: f32, t: &Token
         return job;
     }
 
-    let make_fmt = |st: u8| -> TextFormat {
+    let mut is_mention = vec![false; chars.len()];
+    for m in mentions {
+        let needle: Vec<char> = format!("@{}", m.tag).chars().collect();
+        if needle.is_empty() || needle.len() > chars.len() {
+            continue;
+        }
+        let mut i = 0;
+        while i + needle.len() <= chars.len() {
+            if chars[i..i + needle.len()] == needle[..] {
+                let end = i + needle.len();
+                let next_ok = end == chars.len() || chars[end].is_whitespace() || matches!(chars[end], ',' | '.' | ';' | ':' | ')' | ']');
+                if next_ok {
+                    for flag in &mut is_mention[i..end] {
+                        *flag = true;
+                    }
+                }
+                i = end;
+            } else {
+                i += 1;
+            }
+        }
+    }
+
+    let make_fmt = |st: u8, mentioned: bool| -> TextFormat {
         let bold = (st & STYLE_BOLD) != 0;
         let italic = (st & STYLE_ITALIC) != 0;
         let underline = (st & STYLE_UNDERLINE) != 0;
         let strike = base_strike || (st & STYLE_STRIKE) != 0;
-        let color = if base_strike { t.text_dim } else { t.text };
-        let font_id = if bold { crate::ui_kit::type_face::bold(12.5) } else { FontId::proportional(12.5) };
+        let color = if mentioned {
+            t.accent
+        } else if base_strike {
+            t.text_dim
+        } else {
+            t.text
+        };
+        let font_id = if bold || mentioned { crate::ui_kit::type_face::bold(12.5) } else { FontId::proportional(12.5) };
         let mut fmt = TextFormat::simple(font_id, color);
+        if mentioned {
+            fmt.background = t.accent_soft;
+        }
         fmt.italics = italic;
         fmt.underline = if underline { Stroke::new(1.0, color) } else { Stroke::NONE };
         fmt.strikethrough = if strike { Stroke::new(1.0, color) } else { Stroke::NONE };
@@ -2245,18 +2439,21 @@ fn build_styled_layout_job(text: &str, styles: &[u8], wrap_width: f32, t: &Token
 
     let mut run_start = 0;
     let mut run_st = styles.first().copied().unwrap_or(0);
+    let mut run_m = is_mention[0];
 
     for idx in 1..chars.len() {
         let st = styles.get(idx).copied().unwrap_or(0);
-        if st != run_st {
+        let m = is_mention[idx];
+        if st != run_st || m != run_m {
             let seg: String = chars[run_start..idx].iter().collect();
-            job.append(&seg, 0.0, make_fmt(run_st));
+            job.append(&seg, 0.0, make_fmt(run_st, run_m));
             run_start = idx;
             run_st = st;
+            run_m = m;
         }
     }
     let seg: String = chars[run_start..].iter().collect();
-    job.append(&seg, 0.0, make_fmt(run_st));
+    job.append(&seg, 0.0, make_fmt(run_st, run_m));
     job
 }
 

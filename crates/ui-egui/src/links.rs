@@ -115,8 +115,12 @@ pub fn title_bar(app: &SolveApp) -> impl Iterator<Item = &'static Link> + '_ {
 }
 
 /// The title bar's pills, left to right; `wide` gives the named ones their name.
-pub fn pills(app: &SolveApp, wide: bool) -> Vec<tanit_ui_kit::app_bar::Pill<'static>> {
-    title_bar(app)
+/// When `include_hidden` is true (e.g. on the home page), every community link is shown even if
+/// the user hid it from the document title bar.
+pub fn pills_in(app: &SolveApp, wide: bool, include_hidden: bool) -> Vec<tanit_ui_kit::app_bar::Pill<'static>> {
+    LINKS
+        .iter()
+        .filter(|l| include_hidden || (l.shown)(&app.preferences))
         .map(|l| tanit_ui_kit::app_bar::Pill {
             id: l.id,
             icon: l.icon,
@@ -130,6 +134,11 @@ pub fn pills(app: &SolveApp, wide: bool) -> Vec<tanit_ui_kit::app_bar::Pill<'sta
             ink: egui::Color32::WHITE,
         })
         .collect()
+}
+
+/// The title bar's pills, left to right; `wide` gives the named ones their name.
+pub fn pills(app: &SolveApp, wide: bool) -> Vec<tanit_ui_kit::app_bar::Pill<'static>> {
+    pills_in(app, wide, false)
 }
 
 #[cfg(test)]

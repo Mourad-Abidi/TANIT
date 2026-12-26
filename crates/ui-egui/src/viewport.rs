@@ -1409,6 +1409,11 @@ fn base_scene_key_with_names(
     app.session.visibility.hidden_folders.hash(&mut h);
     app.session.visibility.hidden_profiles.hash(&mut h);
     display_opacity_key(app).hash(&mut h);
+    if let Some(kept) = app.notes.mention_focus_bodies.as_ref() {
+        let mut names: Vec<&str> = kept.iter().map(String::as_str).collect();
+        names.sort_unstable();
+        names.hash(&mut h);
+    }
     app.session.active_component.hash(&mut h);
     app.session.active_occurrence_path.hash(&mut h);
     app.preview.effective_replaced().hash(&mut h);
@@ -6265,6 +6270,11 @@ fn pick_cached_with(app: &mut SolveApp, proj: &Proj, pos: Pos2, feedback: Option
     app.session.visibility.shown_sketches.hash(&mut h);
     app.session.visibility.hidden_folders.hash(&mut h);
     display_opacity_key(app).hash(&mut h);
+    if let Some(kept) = app.notes.mention_focus_bodies.as_ref() {
+        let mut names: Vec<&str> = kept.iter().map(String::as_str).collect();
+        names.sort_unstable();
+        names.hash(&mut h);
+    }
     app.session.visibility.disabled_occurrences.hash(&mut h);
     for c in tanit_engine::view::shown_point_clouds(&app.session) {
         c.id.hash(&mut h);
@@ -9110,6 +9120,11 @@ fn highlight_geometry_key_with(app: &SolveApp, model_key: u64, selected: &[Sel])
     app.session.visibility.disabled_occurrences.hash(&mut h);
     app.session.visibility.hidden_folders.hash(&mut h);
     display_opacity_key(app).hash(&mut h);
+    if let Some(kept) = app.notes.mention_focus_bodies.as_ref() {
+        let mut names: Vec<&str> = kept.iter().map(String::as_str).collect();
+        names.sort_unstable();
+        names.hash(&mut h);
+    }
     // How strongly print faces are tinted (Preferences › General › Slicer).
     app.preferences.print_face_highlight.to_bits().hash(&mut h);
     // And whether they are tinted at all: only while Send to Slicer is open, unless kept (#11512).

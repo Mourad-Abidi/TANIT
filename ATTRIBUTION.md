@@ -2522,8 +2522,8 @@ The original adapters in `crates/engine/src/cmd/render/library.rs`, the generate
 | crates/look/icons/tanit/top-bar/save.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
 | crates/look/icons/tanit/top-bar/settings.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
 | crates/look/icons/tanit/top-bar/support-tanit.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
-| crates/look/icons/tanit/top-bar/theme-moon.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
-| crates/look/icons/tanit/top-bar/theme-sun.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
+| crates/look/icons/tanit/top-bar/theme-moon.svg | TANIT | Original TANIT work | MIT OR Apache-2.0 |
+| crates/look/icons/tanit/top-bar/theme-sun.svg | TANIT | Original TANIT work | MIT OR Apache-2.0 |
 | crates/look/icons/tanit/top-bar/undo.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
 | crates/look/icons/tanit/unused/cline.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
 | crates/look/icons/tanit/unused/mesh.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |

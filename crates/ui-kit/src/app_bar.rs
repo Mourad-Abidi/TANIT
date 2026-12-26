@@ -896,13 +896,18 @@ pub fn paint_chip_with_ink(
 fn paint_link_pill(ui: &egui::Ui, rect: Rect, p: &Pill<'_>, lift: f32, veil: f32) {
     let t = Tokens::get();
     let ink = p.ink;
-    let x_rect = pill_close(rect);
+    let closable = !p.hide_tip.is_empty();
     let label = (p.labelled && !p.label.is_empty()).then_some(p.label);
-    paint_chip_with_ink(ui, rect, p.fill, ink, p.icon, label, lift, rect.right() - x_rect.left() + crate::app_bar_layout::application::GAP);
-    if veil > 0.0 {
-        ui.painter().circle_filled(x_rect.center(), PILL_X / 2.0, t.figure_shadow.to_opaque().gamma_multiply(0.38 * veil));
+    if closable {
+        let x_rect = pill_close(rect);
+        paint_chip_with_ink(ui, rect, p.fill, ink, p.icon, label, lift, rect.right() - x_rect.left() + crate::app_bar_layout::application::GAP);
+        if veil > 0.0 {
+            ui.painter().circle_filled(x_rect.center(), PILL_X / 2.0, t.figure_shadow.to_opaque().gamma_multiply(0.38 * veil));
+        }
+        crate::icons::paint_ink(ui.painter(), x_rect, "close", ink);
+    } else {
+        paint_chip_with_ink(ui, rect, p.fill, ink, p.icon, label, lift, 0.0);
     }
-    crate::icons::paint_ink(ui.painter(), x_rect, "close", ink);
 }
 /// The bar as the app describes it this frame.
 pub struct AppBar<'a> {
@@ -1030,7 +1035,11 @@ fn pill_width(ctx: &egui::Context, p: &Pill) -> f32 {
     } else {
         0.0
     };
-    crate::app_bar_layout::application::PILL_MIN + label
+    if p.hide_tip.is_empty() {
+        (crate::app_bar_layout::application::CONTENT_PADDING * 2.0 + PILL_ICON_SIZE + label).max(PILL_HEIGHT)
+    } else {
+        crate::app_bar_layout::application::PILL_MIN + label
+    }
 }
 
 fn pill_close(rect: Rect) -> Rect {
@@ -1053,6 +1062,20 @@ fn pill(ui: &mut egui::Ui, bar: Rect, rect: Rect, p: &Pill, h: &Handles, actions
     let ppp = ui.ctx().pixels_per_point();
     let snap = |v: f32| (v * ppp).round() / ppp;
     let rect = Rect::from_min_size(pos2(rect.left(), snap(bar.center().y - PILL_HEIGHT / 2.0)), vec2(rect.width(), PILL_HEIGHT));
+    let closable = !p.hide_tip.is_empty();
+    let id = if p.id == "kofi" { "donate" } else { p.id };
+    if !closable {
+        let main_resp = ui.interact(rect, ui.scope_id().with(("sc_pill", p.id)), Sense::click_and_drag());
+        main_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, p.name));
+        let hot = main_resp.hovered() || main_resp.has_focus();
+        let lift = ui.ctx().animate_bool_with_time(ui.scope_id().with(("sc_pill_lift", p.id)), hot, 0.1);
+        paint_item(ui, rect, Control::Pill { data: *p, lift, veil: 0.0, focused: false }, &main_resp, item_opacity(ui.ctx(), id), id);
+        tanit_ui_registry::publish_target(&handle(h.pill, p.id), rect);
+        if main_resp.on_hover_cursor(egui::CursorIcon::PointingHand).backing_on_hover_text(p.tip).clicked() {
+            actions.push(BarAction::Pill { id: p.id.to_string() });
+        }
+        return;
+    }
     let x_rect = pill_close(rect);
     let main = Rect::from_min_max(rect.min, pos2(x_rect.left(), rect.bottom()));
     let main_resp = ui.interact(main, ui.scope_id().with(("sc_pill", p.id)), Sense::click_and_drag());
@@ -1062,7 +1085,6 @@ fn pill(ui: &mut egui::Ui, bar: Rect, rect: Rect, p: &Pill, h: &Handles, actions
     let (hot, hot_x) = (main_resp.hovered() || main_resp.has_focus() || x_resp.hovered(), x_resp.hovered() || x_resp.has_focus());
     let lift = ui.ctx().animate_bool_with_time(ui.scope_id().with(("sc_pill_lift", p.id)), hot, 0.1);
     let veil = ui.ctx().animate_bool_with_time(ui.scope_id().with(("sc_pill_veil", p.id)), hot_x, 0.1);
-    let id = if p.id == "kofi" { "donate" } else { p.id };
     paint_item(ui, rect, Control::Pill { data: *p, lift, veil, focused: x_resp.has_focus() }, &main_resp, item_opacity(ui.ctx(), id), id);
     tanit_ui_registry::publish_target(&handle(h.pill, p.id), main);
     tanit_ui_registry::publish_target(&format!("{}{}:hide", h.pill, p.id), x_rect);
@@ -1136,7 +1158,11 @@ pub fn show_with_offers(ui: &mut egui::Ui, data: &AppBar, bar: Rect, content: Re
     let measured = application::Measurements {
         origin: r.left(),
         name: ui.painter().layout_no_wrap(data.name.to_string(), crate::type_face::semibold(t.font_heading), t.app_bar_text).size().x,
-        file: ui.painter().layout_no_wrap(data.file.to_string(), FontId::proportional(t.font_button), t.app_bar_text).size().x + 16.0,
+        file: if data.file.is_empty() {
+            0.0
+        } else {
+            ui.painter().layout_no_wrap(data.file.to_string(), FontId::proportional(t.font_button), t.app_bar_text).size().x + 16.0
+        },
         leading: data.leading.map(|size| size.x),
         actions: data.actions.iter().map(|b| b.wide_only).collect(),
         quick: data.quick,
@@ -1179,19 +1205,23 @@ pub fn show_with_offers(ui: &mut egui::Ui, data: &AppBar, bar: Rect, content: Re
         let pill_left = (r.left() + geometry.mark - ITEM_HEIGHT / 2.0 + 2.0).max(content.left() + 4.0);
         let pill_right =
             if geometry.name_visible { r.left() + geometry.name + measured_name + 10.0 } else { r.left() + geometry.mark + ITEM_HEIGHT / 2.0 - 2.0 };
-        let pill_rect = Rect::from_min_max(pos2(pill_left, r.center().y - 15.0), pos2(pill_right.max(pill_left + 28.0), r.center().y + 15.0));
+        let pill_rect = Rect::from_min_max(pos2(pill_left, r.center().y - 14.0), pos2(pill_right.max(pill_left + 28.0), r.center().y + 14.0));
         let pill_resp = ui.interact(pill_rect, ui.scope_id().with("appbar_logo_pill"), Sense::click());
         let mut painter = ui.painter().clone();
         if editing_active(ui.ctx()) {
             painter.set_opacity(0.55);
         }
         let border_col = if pill_resp.hovered() && !editing_active(ui.ctx()) { t.accent } else { t.border };
-        painter.rect_filled(pill_rect, t.radius_xl, t.field);
-        painter.rect_stroke(pill_rect, t.radius_xl, Stroke::new(1.0, border_col), egui::StrokeKind::Inside);
-        // Paint at the measured logo/name positions inside the TANIT logo pill.
-        (data.mark)(&painter, pos2(r.left() + geometry.mark, r.center().y));
+        painter.rect_filled(pill_rect, t.radius_sm, t.field);
+        painter.rect_stroke(pill_rect, t.radius_sm, Stroke::new(1.0, border_col), egui::StrokeKind::Inside);
+        // Keep the brand mark and label close together and centered inside the rounded rectangle.
+        let mark_w = 20.0;
+        let mark_name_gap = 4.0;
+        let content_w = if geometry.name_visible { mark_w + mark_name_gap + measured_name } else { mark_w };
+        let start_x = pill_rect.center().x - content_w / 2.0;
+        (data.mark)(&painter, pos2(start_x + mark_w / 2.0, pill_rect.center().y));
         if geometry.name_visible {
-            paint_brand_name(&painter, pos2(r.left() + geometry.name, r.center().y), data.name);
+            paint_brand_name(&painter, pos2(start_x + mark_w + mark_name_gap, pill_rect.center().y), data.name);
         }
         if pill_resp.clicked() && data.home.enabled && !editing_active(ui.ctx()) {
             actions.push(BarAction::Home);
