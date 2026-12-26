@@ -277,6 +277,7 @@ for appex in "$APP"/Contents/PlugIns/*.appex; do
   done
   sign_code "$appex" "$MACOS_BUNDLE_ID.$ext_id" "$SCRIPT_DIR/quicklook-entitlements.plist" always
 done
+sign_code "$APP/Contents/MacOS/TANIT" "$MACOS_BUNDLE_ID" "$SCRIPT_DIR/entitlements.plist"
 sign_code "$APP" "" "$SCRIPT_DIR/entitlements.plist"
 
 echo "==> verifying code signatures"

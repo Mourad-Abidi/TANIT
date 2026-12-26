@@ -22,10 +22,33 @@ on:
         type: string
         default: ""
       scope:
-        description: "Build scope (legacy fallback)"
+        description: "Build scope (all or a single OS/target)"
         required: false
         type: choice
-        options: [all, linux, windows, macos, freebsd, web]
+        options: [all, linux, windows, macos, freebsd, web, python]
+        default: all
+      linux_formats:
+        description: "Linux formats: all or subset of tar,appimage,deb,rpm,pkg,snap,flatpak"
+        required: false
+        type: string
+        default: "all"
+      linux_arch:
+        description: "Linux architecture"
+        required: false
+        type: choice
+        options: [all, x86_64, aarch64]
+        default: all
+      windows_arch:
+        description: "Windows architecture"
+        required: false
+        type: choice
+        options: [all, x64, x86, arm64]
+        default: all
+      macos_arch:
+        description: "macOS architecture"
+        required: false
+        type: choice
+        options: [all, universal, aarch64, x86_64]
         default: all
       dry_run:
         description: "Dry run (do not publish release)"
@@ -98,8 +121,17 @@ jobs:
       stable: ${{ steps.v.outputs.stable }}
       label: ${{ steps.v.outputs.status_label }}
       mode: ${{ steps.v.outputs.mode }}
+      partial: ${{ steps.v.outputs.partial }}
       linux_matrix: ${{ steps.v.outputs.linux_matrix }}
       windows_matrix: ${{ steps.v.outputs.windows_matrix }}
+      run_linux: ${{ steps.v.outputs.run_linux }}
+      run_windows: ${{ steps.v.outputs.run_windows }}
+      run_macos_arm64: ${{ steps.v.outputs.run_macos_arm64 }}
+      run_macos_x86_64: ${{ steps.v.outputs.run_macos_x86_64 }}
+      macos_arch: ${{ steps.v.outputs.macos_arch }}
+      run_freebsd: ${{ steps.v.outputs.run_freebsd }}
+      run_web: ${{ steps.v.outputs.run_web }}
+      run_python: ${{ steps.v.outputs.run_python }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -108,30 +140,107 @@ jobs:
         env:
           TAG: ${{ inputs.tag != '' && inputs.tag || (github.ref_type == 'tag' && github.ref_name || '') }}
           MODE: ${{ github.event_name == 'push' && 'full' || (inputs.mode || 'full') }}
+          SCOPE: ${{ github.event_name == 'push' && 'all' || (inputs.scope || 'all') }}
+          LINUX_FORMATS: ${{ github.event_name == 'push' && 'all' || (inputs.linux_formats || 'all') }}
+          LINUX_ARCH: ${{ github.event_name == 'push' && 'all' || (inputs.linux_arch || 'all') }}
+          WINDOWS_ARCH: ${{ github.event_name == 'push' && 'all' || (inputs.windows_arch || 'all') }}
+          MACOS_ARCH: ${{ github.event_name == 'push' && 'all' || (inputs.macos_arch || 'all') }}
         run: |
           python3 .github/scripts/release/version.py ${TAG:+"$TAG"} --github-output "$GITHUB_OUTPUT"
-          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          python3 - <<'PY'
+          import json, os
 
-          if [ "$MODE" = "test" ]; then
-            LINUX_MATRIX='[{"arch": "x86_64", "group": "portable", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "appimage", "required": true}]'
-            WINDOWS_MATRIX='[]'
-          elif [ "$MODE" = "weekly" ]; then
-            LINUX_MATRIX='[{"arch": "x86_64", "group": "portable", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "tar appimage", "required": true}]'
-            WINDOWS_MATRIX='[{"arch": "x64", "target": "x86_64-pc-windows-msvc"}]'
-          else
-            LINUX_MATRIX='[{"arch": "x86_64", "group": "portable", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "tar appimage", "required": true}, {"arch": "x86_64", "group": "deb-rpm", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "deb rpm pkg", "required": true}, {"arch": "x86_64", "group": "snap", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "snap", "required": false}, {"arch": "x86_64", "group": "flatpak", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "flatpak", "required": false}, {"arch": "aarch64", "group": "portable", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "tar appimage", "required": true}, {"arch": "aarch64", "group": "deb-rpm", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "deb rpm pkg", "required": true}, {"arch": "aarch64", "group": "snap", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "snap", "required": false}, {"arch": "aarch64", "group": "flatpak", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "flatpak", "required": false}]'
-            WINDOWS_MATRIX='[{"arch": "x64", "target": "x86_64-pc-windows-msvc"}, {"arch": "x86", "target": "i686-pc-windows-msvc"}, {"arch": "arm64", "target": "aarch64-pc-windows-msvc"}]'
-          fi
+          mode = os.environ.get("MODE", "full")
+          scope = os.environ.get("SCOPE", "all")
+          linux_formats_raw = os.environ.get("LINUX_FORMATS", "all").strip().lower()
+          linux_arch = os.environ.get("LINUX_ARCH", "all")
+          windows_arch = os.environ.get("WINDOWS_ARCH", "all")
+          macos_arch = os.environ.get("MACOS_ARCH", "all")
 
-          {
-            echo "linux_matrix=$LINUX_MATRIX"
-            echo "windows_matrix=$WINDOWS_MATRIX"
-          } >> "$GITHUB_OUTPUT"
+          if mode == "test":
+              linux_all = [{"arch": "x86_64", "group": "portable", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "appimage", "required": True}]
+              windows_all = []
+          elif mode == "weekly":
+              linux_all = [{"arch": "x86_64", "group": "portable", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "tar appimage", "required": True}]
+              windows_all = [{"arch": "x64", "target": "x86_64-pc-windows-msvc"}]
+          else:
+              linux_all = [
+                  {"arch": "x86_64", "group": "portable", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "tar appimage", "required": True},
+                  {"arch": "x86_64", "group": "deb-rpm", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "deb rpm pkg", "required": True},
+                  {"arch": "x86_64", "group": "snap", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "snap", "required": False},
+                  {"arch": "x86_64", "group": "flatpak", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "flatpak", "required": False},
+                  {"arch": "aarch64", "group": "portable", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "tar appimage", "required": True},
+                  {"arch": "aarch64", "group": "deb-rpm", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "deb rpm pkg", "required": True},
+                  {"arch": "aarch64", "group": "snap", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "snap", "required": False},
+                  {"arch": "aarch64", "group": "flatpak", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "flatpak", "required": False},
+              ]
+              windows_all = [
+                  {"arch": "x64", "target": "x86_64-pc-windows-msvc"},
+                  {"arch": "x86", "target": "i686-pc-windows-msvc"},
+                  {"arch": "arm64", "target": "aarch64-pc-windows-msvc"},
+              ]
+
+          want_linux = scope in ("all", "linux")
+          want_windows = scope in ("all", "windows") and mode in ("full", "weekly")
+          want_macos = scope in ("all", "macos") and mode in ("full", "weekly")
+          want_freebsd = scope in ("all", "freebsd") and mode == "full"
+          want_web = scope in ("all", "web") and mode == "full"
+          want_python = scope in ("all", "python") and mode == "full"
+
+          linux_matrix = []
+          if want_linux:
+              selected_formats = None
+              if linux_formats_raw and linux_formats_raw != "all":
+                  selected_formats = {t.strip() for t in linux_formats_raw.replace(",", " ").split() if t.strip()}
+              for row in linux_all:
+                  if linux_arch != "all" and row["arch"] != linux_arch:
+                      continue
+                  if selected_formats is not None:
+                      kept = [f for f in row["formats"].split() if f in selected_formats]
+                      if not kept:
+                          continue
+                      row = dict(row, formats=" ".join(kept))
+                  linux_matrix.append(row)
+
+          windows_matrix = []
+          if want_windows:
+              for row in windows_all:
+                  if windows_arch != "all" and row["arch"] != windows_arch:
+                      continue
+                  windows_matrix.append(row)
+
+          run_macos_arm64 = want_macos and macos_arch in ("all", "universal", "aarch64")
+          run_macos_x86_64 = want_macos and macos_arch in ("all", "universal", "x86_64")
+
+          partial = (
+              mode != "full"
+              or scope != "all"
+              or linux_formats_raw not in ("", "all")
+              or linux_arch != "all"
+              or windows_arch != "all"
+              or macos_arch != "all"
+          )
+
+          out = os.environ["GITHUB_OUTPUT"]
+          with open(out, "a", encoding="utf-8") as f:
+              f.write(f"mode={mode}\n")
+              f.write(f"partial={'true' if partial else 'false'}\n")
+              f.write(f"linux_matrix={json.dumps(linux_matrix)}\n")
+              f.write(f"windows_matrix={json.dumps(windows_matrix)}\n")
+              f.write(f"run_linux={'true' if linux_matrix else 'false'}\n")
+              f.write(f"run_windows={'true' if windows_matrix else 'false'}\n")
+              f.write(f"run_macos_arm64={'true' if run_macos_arm64 else 'false'}\n")
+              f.write(f"run_macos_x86_64={'true' if run_macos_x86_64 else 'false'}\n")
+              f.write(f"macos_arch={macos_arch}\n")
+              f.write(f"run_freebsd={'true' if want_freebsd else 'false'}\n")
+              f.write(f"run_web={'true' if want_web else 'false'}\n")
+              f.write(f"run_python={'true' if want_python else 'false'}\n")
+          PY
 
   linux:
     needs: prepare
     name: Linux ${{ matrix.arch }} (${{ matrix.group }})
-    if: needs.prepare.outputs.mode == 'full' || needs.prepare.outputs.mode == 'weekly' || needs.prepare.outputs.mode == 'test'
+    if: needs.prepare.outputs.run_linux == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -183,7 +292,7 @@ jobs:
   windows:
     needs: prepare
     name: Windows ${{ matrix.arch }}
-    if: needs.prepare.outputs.mode == 'full' || needs.prepare.outputs.mode == 'weekly'
+    if: needs.prepare.outputs.run_windows == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -216,7 +325,7 @@ jobs:
   macos-arm64:
     needs: prepare
     name: macOS arm64 (build)
-    if: needs.prepare.outputs.mode == 'full' || needs.prepare.outputs.mode == 'weekly'
+    if: needs.prepare.outputs.run_macos_arm64 == 'true'
     runs-on: macos-15
     timeout-minutes: 180
     env:
@@ -241,7 +350,7 @@ jobs:
   macos-x86_64:
     needs: prepare
     name: macOS x86_64 (build)
-    if: needs.prepare.outputs.mode == 'full' || needs.prepare.outputs.mode == 'weekly'
+    if: needs.prepare.outputs.run_macos_x86_64 == 'true'
     runs-on: macos-15
     timeout-minutes: 180
     env:
@@ -265,22 +374,32 @@ jobs:
 
   macos-package:
     needs: [prepare, macos-arm64, macos-x86_64]
-    name: macOS (package universal, arm64, x86_64)
-    if: needs.prepare.outputs.mode == 'full' || needs.prepare.outputs.mode == 'weekly'
+    name: macOS (package)
+    if: |
+      always() &&
+      needs.prepare.result == 'success' &&
+      (needs.macos-arm64.result == 'success' || needs.macos-x86_64.result == 'success')
     runs-on: macos-15
     timeout-minutes: 180
     env:
       TANIT_VERSION: ${{ needs.prepare.outputs.cargo }}
       VERSION: ${{ needs.prepare.outputs.cargo }}
+      MACOS_ARCH: ${{ needs.prepare.outputs.macos_arch }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.ref }}
       - uses: actions/download-artifact@v4
+        id: dl-arm64
+        if: needs.macos-arm64.result == 'success'
+        continue-on-error: true
         with:
           name: bin-macos-aarch64
           path: target/aarch64-apple-darwin/release
       - uses: actions/download-artifact@v4
+        id: dl-x86_64
+        if: needs.macos-x86_64.result == 'success'
+        continue-on-error: true
         with:
           name: bin-macos-x86_64
           path: target/x86_64-apple-darwin/release
@@ -292,11 +411,27 @@ jobs:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: bash packaging/macos/signing.sh --setup
-      - name: Package three ways
+      - name: Package selected macOS architectures
         run: |
-          bash packaging/macos/package.sh --arch universal --skip-build
-          bash packaging/macos/package.sh --arch aarch64 --skip-build
-          bash packaging/macos/package.sh --arch x86_64 --skip-build
+          has_arm64=0
+          has_x86_64=0
+          test -s target/aarch64-apple-darwin/release/tanit && has_arm64=1 || true
+          test -s target/x86_64-apple-darwin/release/tanit && has_x86_64=1 || true
+          if [ "$MACOS_ARCH" = "all" ] || [ "$MACOS_ARCH" = "universal" ]; then
+            if [ "$has_arm64" = 1 ] && [ "$has_x86_64" = 1 ]; then
+              bash packaging/macos/package.sh --arch universal --skip-build
+            fi
+          fi
+          if [ "$MACOS_ARCH" = "all" ] || [ "$MACOS_ARCH" = "aarch64" ]; then
+            if [ "$has_arm64" = 1 ]; then
+              bash packaging/macos/package.sh --arch aarch64 --skip-build
+            fi
+          fi
+          if [ "$MACOS_ARCH" = "all" ] || [ "$MACOS_ARCH" = "x86_64" ]; then
+            if [ "$has_x86_64" = 1 ]; then
+              bash packaging/macos/package.sh --arch x86_64 --skip-build
+            fi
+          fi
       - name: Clean up macOS signing
         if: always()
         run: bash packaging/macos/signing.sh --cleanup
@@ -311,7 +446,7 @@ jobs:
   freebsd:
     needs: prepare
     name: FreeBSD x86_64
-    if: needs.prepare.outputs.mode == 'full'
+    if: needs.prepare.outputs.run_freebsd == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     continue-on-error: true
@@ -351,7 +486,7 @@ jobs:
   web-and-python:
     needs: prepare
     name: Web zip and Python wheel
-    if: needs.prepare.outputs.mode == 'full'
+    if: needs.prepare.outputs.run_web == 'true' || needs.prepare.outputs.run_python == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
@@ -364,10 +499,13 @@ jobs:
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        if: needs.prepare.outputs.run_web == 'true'
         with:
           tool: trunk,wasm-bindgen-cli,wasm-opt
-      - run: bash packaging/web/package.sh
+      - if: needs.prepare.outputs.run_web == 'true'
+        run: bash packaging/web/package.sh
       - name: Python wheel
+        if: needs.prepare.outputs.run_python == 'true'
         run: |
           cargo xtask python --release "$VERSION"
           cargo xtask python wheel --platform any --version "${{ needs.prepare.outputs.numeric }}" --out dist/release
@@ -385,7 +523,6 @@ jobs:
     if: |
       always() &&
       needs.prepare.result == 'success' &&
-      !contains(needs.*.result, 'failure') &&
       !contains(needs.*.result, 'cancelled') &&
       github.event_name == 'workflow_dispatch' &&
       needs.prepare.outputs.mode != 'test'
@@ -395,8 +532,8 @@ jobs:
       TAG: ${{ needs.prepare.outputs.tag }}
       CARGO_VERSION: ${{ needs.prepare.outputs.cargo }}
       NUMERIC: ${{ needs.prepare.outputs.numeric }}
-      SCOPE: ${{ inputs.scope }}
-      MODE: ${{ needs.prepare.outputs.mode }}
+      PARTIAL: ${{ needs.prepare.outputs.partial }}
+      HAS_FAILURE: ${{ contains(needs.*.result, 'failure') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -408,7 +545,7 @@ jobs:
       - name: Assemble release files
         run: |
           partial_flag=""
-          if [ "$MODE" != "full" ] || { [ -n "$SCOPE" ] && [ "$SCOPE" != "all" ]; }; then
+          if [ "$PARTIAL" = "true" ] || [ "$HAS_FAILURE" = "true" ]; then
             partial_flag="--allow-partial"
           fi
           python3 .github/scripts/release/release_files.py assemble "$TAG" "$NUMERIC" "$CARGO_VERSION" raw out $partial_flag
@@ -423,7 +560,6 @@ jobs:
     if: |
       always() &&
       needs.prepare.result == 'success' &&
-      !contains(needs.*.result, 'failure') &&
       !contains(needs.*.result, 'cancelled') &&
       needs.prepare.outputs.mode != 'test' &&
       ((github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.dry_run != true))
@@ -445,6 +581,8 @@ jobs:
       STABLE: ${{ needs.prepare.outputs.stable }}
       LABEL: ${{ needs.prepare.outputs.label }}
       MODE: ${{ needs.prepare.outputs.mode }}
+      PARTIAL: ${{ needs.prepare.outputs.partial }}
+      HAS_FAILURE: ${{ contains(needs.*.result, 'failure') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -457,30 +595,42 @@ jobs:
       - name: Rename, checksum and require every file
         run: |
           partial_flag=""
-          if [ "$MODE" != "full" ]; then
+          if [ "$PARTIAL" = "true" ] || [ "$HAS_FAILURE" = "true" ]; then
             partial_flag="--allow-partial"
           fi
           python3 .github/scripts/release/release_files.py assemble "$TAG" "$NUMERIC" "$CARGO_VERSION" raw out $partial_flag
-      - name: Create or reuse draft release
+      - name: Create or reuse release
+        id: rel-state
         run: |
           state=$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null || echo "missing")
           case "$state" in
             missing)
               gh release create "$TAG" --draft --verify-tag --generate-notes --title "TANIT $X ($LABEL)"
+              echo "was_draft=true" >> "$GITHUB_OUTPUT"
               ;;
             true)
               echo "Reusing existing draft release for $TAG"
+              echo "was_draft=true" >> "$GITHUB_OUTPUT"
+              ;;
+            false)
+              echo "Updating existing published release $TAG with newly built assets"
+              echo "was_draft=false" >> "$GITHUB_OUTPUT"
               ;;
             *)
-              echo "::error::Release $TAG is already published!"
+              echo "::error::Unexpected release state for $TAG: $state"
               exit 1
               ;;
           esac
       - name: Upload release assets
         run: |
           gh release upload "$TAG" out/* --clobber
+      - name: Warn about failed jobs
+        if: contains(needs.*.result, 'failure')
+        run: |
+          echo "::warning::One or more build jobs failed; available assets were uploaded. Re-run failed jobs in GitHub Actions to attach the missing packages to $TAG."
+          echo "One or more build jobs failed; available assets were uploaded to $TAG. Re-run failed jobs to attach the missing packages." >> "$GITHUB_STEP_SUMMARY"
       - name: Update notes for pre-release if unstable or weekly
-        if: needs.prepare.outputs.stable != 'true' || needs.prepare.outputs.mode == 'weekly'
+        if: steps.rel-state.outputs.was_draft == 'true' && (needs.prepare.outputs.stable != 'true' || needs.prepare.outputs.mode == 'weekly')
         run: |
           gh release view "$TAG" --json body -q .body > body.md || touch body.md
           { echo "NOT FOR PRODUCTION USE. Experimental weekly / unstable release: expect bugs, crashes and breaking changes."; echo; cat body.md; } > notes.md
@@ -492,10 +642,12 @@ jobs:
       - name: Publish draft release (un-draft)
         id: rel
         run: |
-          gh release edit "$TAG" --draft=false
+          if [ "${{ steps.rel-state.outputs.was_draft }}" = "true" ]; then
+            gh release edit "$TAG" --draft=false
+          fi
           echo "url=https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_OUTPUT"
       - name: Move the stable tag
-        if: needs.prepare.outputs.stable == 'true' && needs.prepare.outputs.mode == 'full'
+        if: needs.prepare.outputs.stable == 'true' && needs.prepare.outputs.mode == 'full' && !contains(needs.*.result, 'failure') && needs.prepare.outputs.partial != 'true'
         run: |
           prev=$(git ls-remote --tags origin 'refs/tags/stable^{}' | cut -f1)
           [ -z "$prev" ] && prev=$(git ls-remote --tags origin 'refs/tags/stable' | cut -f1)
