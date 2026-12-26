@@ -1176,7 +1176,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             ui.painter().rect_stroke(rpt_rect, f32::from(t.control_radius) * s, Stroke::new(1.0, t.border), StrokeKind::Outside);
         }
         let rpt_icon_rect = Rect::from_center_size(pos2(rpt_rect.left() + 10.0 * s, py(rpt_rect.center())), vec2(14.0 * s, 14.0 * s));
-        crate::icons::paint_ink(ui.painter(), rpt_icon_rect, "bug_report", t.text);
+        crate::icons::paint_icon(ui.painter(), rpt_icon_rect, "bug_report", 1.0);
         if !hide_labels {
             let galley = ui.painter().layout_no_wrap(rpt_label.into(), FontId::proportional(t.font_small * s), t.text);
             ui.painter().galley(pos2(rpt_icon_rect.right() + 4.0 * s, py(rpt_rect.center()) - vy(galley.size()) / 2.0), galley, t.text);

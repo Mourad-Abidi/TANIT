@@ -1240,7 +1240,7 @@ pub fn save(app: &mut SolveApp) {
     if app.disk_prompt {
         return;
     }
-    if app.session.path.is_none() || app.session.path.as_deref().is_some_and(tanit_engine::io::is_legacy_sc_path) {
+    if app.session.path.is_none() || app.session.path.as_deref().is_some_and(|p| !tanit_engine::io::is_tn_path(p)) {
         save_as(app);
     } else if app.session.read_only {
         app.set_status(tr!("document.read_only_save"), false);
@@ -1269,17 +1269,9 @@ pub(crate) fn save_as(app: &mut SolveApp) {
     save_as_with_extension(app, own_design_extension(app));
 }
 
-/// The extension Save As offers: the open file's own when it is one a design is saved as today
-/// (`.sc`, `.scprt` or `.scasm`, which hold the same design), a new part's or assembly's
-/// (`Session::save_extension`), else `.sc`.
-fn own_design_extension(app: &SolveApp) -> &'static str {
-    let own = app.session.path.as_deref().and_then(|path| std::path::Path::new(path).extension()).and_then(|e| e.to_str());
-    let fresh = if app.session.path.is_none() { app.session.save_extension } else { None };
-    tanit_engine::io::SAVED_DESIGN_EXTS
-        .iter()
-        .copied()
-        .find(|ext| own.or(fresh).is_some_and(|own| own.eq_ignore_ascii_case(ext)))
-        .unwrap_or(tanit_engine::io::DESIGN_EXT)
+/// The extension Save As offers: always `.tn`.
+fn own_design_extension(_app: &SolveApp) -> &'static str {
+    tanit_engine::io::DESIGN_EXT
 }
 
 /// Save As for a drawing kept in the drawing file `file`: a new `.scdwg` the drawing is kept in
@@ -1329,19 +1321,12 @@ pub(crate) fn save_as_named(app: &mut SolveApp, name: &str, extension: &str) {
         app.tree.capture_prompt = Some(crate::browser::save_as_question(name, extension));
         return;
     }
-    let name = format!("{name}.{extension}");
+    let name = format!("{name}.{}", tanit_engine::io::DESIGN_EXT);
     app.pick_save(&name, &tanit_engine::io::formats::DESIGN_SAVE_EXTS, |app, path| {
         // A save under way answers a closing tab when it ends.
         if let Some(path) = path
             && {
                 let mut params = provenance_params(app);
-                // A JSON design has no container to sign; asking would make this save fail.
-                if std::path::Path::new(&path).extension().is_some_and(|extension| extension.eq_ignore_ascii_case("json"))
-                    && let Some(params) = params.as_object_mut()
-                {
-                    params.remove("sign");
-                    params.remove("signing_key");
-                }
                 params["path"] = json!(path);
                 crate::save_job::start(app, "file.save_as", params)
             }
@@ -4663,24 +4648,25 @@ mod header_report_tests {
         h.settle();
         assert_eq!(
             offered.borrow().last().map(|(n, e)| (n.as_str(), e.clone())),
-            Some(("Bracket.tn", ["tn", "scprt", "scasm", "json"].map(String::from).to_vec()))
+            Some(("Bracket.tn", ["tn"].map(String::from).to_vec()))
         );
         assert!(h.dir.join("Bracket.tn").is_file(), "a new design is saved as .tn");
 
-        // A design from an earlier release.
+        // A design from an earlier release opens, and Save prompts Save As .tn without overwriting.
         let old = h.dir.join("Old.solidcraft");
         std::fs::rename(h.dir.join("Bracket.tn"), &old).unwrap();
+        let old_bytes_before = std::fs::read(&old).unwrap();
         h.app.run("doc.open", json!({"path": old.to_string_lossy()})).unwrap();
         h.app.run("solid.box", json!({"length":1,"width":1,"height":1})).unwrap();
         let asked = offered.borrow().len();
         FileAction::Save.run(&mut h.app);
         h.frames(3);
         h.settle();
-        assert_eq!(offered.borrow().len(), asked, "Save writes the opened file without asking");
-        assert_eq!(h.app.session.path.as_deref(), Some(old.to_string_lossy().as_ref()));
-        assert!(!h.app.session.is_dirty());
-        assert_eq!(tanit_engine::io::read_design(&std::fs::read(&old).unwrap()).unwrap().features.len(), 2);
-        assert!(!h.dir.join("Old.tn").exists() && !h.dir.join("Bracket.tn").exists(), "nothing renamed");
+        assert_eq!(offered.borrow().len(), asked + 1, "Save on a non-.tn file opens Save As for .tn");
+        let old_saved_name = offered.borrow().last().map(|(n, _)| n.clone()).unwrap();
+        assert_eq!(old_saved_name, "Old.tn");
+        assert!(h.dir.join("Old.tn").is_file(), "Save writes a .tn copy");
+        assert_eq!(std::fs::read(&old).unwrap(), old_bytes_before, "original .solidcraft file is not overwritten");
 
         FileAction::SaveAs.run(&mut h.app);
         h.frames(3);
@@ -4703,7 +4689,7 @@ mod header_report_tests {
         assert!(h.dir.join("LegacyPart.tn").is_file(), "Save on .sc defaults to .tn");
         assert_eq!(std::fs::read(&legacy_sc).unwrap(), sc_bytes_before, "original .sc file is not overwritten");
 
-        // A part file's Save As keeps its type: the same design, saved as a part again.
+        // A part file's Save As also offers exclusively .tn.
         let part = h.dir.join("Part copy.scprt");
         std::fs::copy(h.dir.join(&name), &part).unwrap();
         h.app.run("doc.open", json!({"path": part.to_string_lossy()})).unwrap();
@@ -4711,8 +4697,8 @@ mod header_report_tests {
         h.frames(3);
         h.settle();
         let name = offered.borrow().last().map(|(n, _)| n.clone()).unwrap();
-        assert!(name.ends_with(".scprt"), "Save As offers the part's own type: {name}");
-        assert!(h.app.session.path.as_deref().is_some_and(|p| p.ends_with(".scprt")));
+        assert!(name.ends_with(".tn"), "Save As offers exclusively .tn: {name}");
+        assert!(h.app.session.path.as_deref().is_some_and(|p| p.ends_with(".tn")));
     }
 
     #[test]
@@ -4748,21 +4734,21 @@ mod header_report_tests {
         };
         h.app.run("solid.box", json!({"length":2,"width":3,"height":4})).unwrap();
         h.app.session.doc_mut().name = "Sample Plate".into();
-        assert_eq!(ask(&mut h, save_as), "Sample Plate.sc", "a new design is offered its own name");
+        assert_eq!(ask(&mut h, save_as), "Sample Plate.tn", "a new design is offered its own name");
         // The same design under another file name, as copies of a file are (the report's
         // "Sample Plate-bug.solidcraft"): it is still named "Sample Plate" inside.
         let copy = h.dir.join("Sample Plate-bug.solidcraft");
-        std::fs::copy(h.dir.join("Sample Plate.sc"), &copy).unwrap();
+        std::fs::copy(h.dir.join("Sample Plate.tn"), &copy).unwrap();
         h.app.run("doc.open", json!({"path": copy.to_string_lossy()})).unwrap();
         assert_eq!(h.app.session.doc.name, "Sample Plate");
-        assert_eq!(ask(&mut h, save_as), "Sample Plate-bug.sc");
+        assert_eq!(ask(&mut h, save_as), "Sample Plate-bug.tn");
         // Saved under that name, the file is the one Save As offers next time.
-        assert_eq!(h.app.session.path.as_deref(), Some(h.dir.join("Sample Plate-bug.sc").to_string_lossy().as_ref()));
-        assert_eq!(ask(&mut h, save_copy), "Sample Plate-bug copy.sc");
+        assert_eq!(h.app.session.path.as_deref(), Some(h.dir.join("Sample Plate-bug.tn").to_string_lossy().as_ref()));
+        assert_eq!(ask(&mut h, save_copy), "Sample Plate-bug copy.tn");
         h.app.run("doc.open", json!({"path": copy.to_string_lossy()})).unwrap();
         // Renamed since it was opened: the new name.
         h.app.run("component.rename", json!({"component": 0, "name": "Plate Mk2"})).unwrap();
-        assert_eq!(ask(&mut h, save_as), "Plate Mk2.sc");
+        assert_eq!(ask(&mut h, save_as), "Plate Mk2.tn");
     }
 
     #[test]

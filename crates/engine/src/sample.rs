@@ -39,16 +39,9 @@ pub struct Sample {
     pub script: fn() -> Value,
 }
 
-/// The built-in samples (the start page lists them), each built through commands.
+/// The built-in samples (the start page lists them). Empty until custom samples are added.
 pub fn samples() -> Vec<Sample> {
-    vec![
-        Sample { name: "Sample Plate", about: "Parametric plate with fillets, holes and a bored boss", script },
-        Sample { name: "Sheet Metal Bracket", about: "Base flange with edge flanges and a hem on a 2 mm rule", script: bracket },
-        Sample { name: "Hinge Assembly", about: "Two components and a revolute joint, driven to 60°", script: hinge },
-        Sample { name: "Plastic Enclosure", about: "Shelled box with a lip, screw bosses, a rest and a snap fit", script: enclosure },
-        Sample { name: "Bolted Flange", about: "Hub and flange with a circular pattern driven by a parameter", script: flange },
-        Sample { name: "Vent Plate", about: "Slots in a rectangular pattern: rows, columns and pitch are parameters", script: vents },
-    ]
+    Vec::new()
 }
 
 fn bracket() -> Value {

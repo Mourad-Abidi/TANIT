@@ -3065,29 +3065,31 @@ mod landing {
             let h = recent_panel(&l, x0, y, page_w, id, &rcopy, &views, &mut publish, &mut recent_responses);
             y += h + 8.0;
 
-            // Samples.
-            let cards: Vec<CardView<'_>> = sample_meta
-                .iter()
-                .enumerate()
-                .map(|(i, (title, description, d, thumbnail))| CardView {
-                    glyph: d.glyph(),
-                    color: d.color(&pal),
-                    chip: &discipline_names[d.index()],
-                    title,
-                    description,
-                    play: false,
-                    key: format!("{id}:sample:{i}"),
-                    enabled: true,
-                    thumbnail: *thumbnail,
-                })
-                .collect();
-            let (h, clicks, _) = card_panel(&l, x0, y, page_w, &samples_title, &samples_hint, None, &cards, &mut publish);
-            for (i, c) in clicks.iter().enumerate() {
-                if *c && let Some(a) = sample_actions[i].take() {
-                    picked = Some(a);
+            // Samples (hidden when there are no built-in samples).
+            if !sample_meta.is_empty() {
+                let cards: Vec<CardView<'_>> = sample_meta
+                    .iter()
+                    .enumerate()
+                    .map(|(i, (title, description, d, thumbnail))| CardView {
+                        glyph: d.glyph(),
+                        color: d.color(&pal),
+                        chip: &discipline_names[d.index()],
+                        title,
+                        description,
+                        play: false,
+                        key: format!("{id}:sample:{i}"),
+                        enabled: true,
+                        thumbnail: *thumbnail,
+                    })
+                    .collect();
+                let (h, clicks, _) = card_panel(&l, x0, y, page_w, &samples_title, &samples_hint, None, &cards, &mut publish);
+                for (i, c) in clicks.iter().enumerate() {
+                    if *c && let Some(a) = sample_actions[i].take() {
+                        picked = Some(a);
+                    }
                 }
+                y += h + 8.0;
             }
-            y += h + 8.0;
 
             // Learn.
             let cards: Vec<CardView<'_>> = learn_meta
