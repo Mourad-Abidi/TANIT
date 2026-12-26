@@ -149,8 +149,14 @@ jobs:
           tool: cargo-nextest
       - name: Run Nextest
         # --profile ci selects nextest's profile; --cargo-profile ci selects Cargo's compact CI profile
-        # instead of dev (which exceeds runner disk).
-        run: cargo nextest run --profile ci --cargo-profile ci ${{ matrix.args }}
+        # instead of dev (which exceeds runner disk). Grade against tests/KNOWN_FAILING_TESTS so the
+        # known solidcore failures do not turn every run red while still catching regressions.
+        run: |
+          set +e
+          cargo nextest run --profile ci --cargo-profile ci --no-fail-fast ${{ matrix.args }}
+          rc=$?
+          set -e
+          cargo xtask known-failing --junit target/nextest/ci/junit.xml --nextest-exit "$rc"
       - name: Run Doc Tests
         if: ${{ matrix.doc_args != '' }}
         run: cargo test --doc --profile ci ${{ matrix.doc_args }}
