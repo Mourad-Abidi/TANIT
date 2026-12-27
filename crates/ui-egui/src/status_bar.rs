@@ -608,6 +608,22 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             x_text += 8.0 * s;
         }
 
+        // Garage 3D Scene toggle button (visible whenever a document is open)
+        if !app.home.open && app.preferences.garage_status_button {
+            let garage_on = crate::garage_scene::on(app);
+            let garage_rect = Rect::from_min_size(pos2(x_text, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
+            tanit_ui_registry::publish_target("status:garage_scene", garage_rect);
+            let icon = if garage_on { "garage_on" } else { "garage_off" };
+            let tip = if garage_on { "Exit Garage 3D Scene (Normal Mode)" } else { "Enter Garage 3D Scene" };
+            let garage_resp = show_status_icon_button(ui, garage_rect, "sb_garage_scene_btn", icon, garage_on, false, tip, &t);
+            if garage_resp.clicked() {
+                crate::garage_scene::toggle(app);
+            }
+            x_text = garage_rect.right() + 4.0 * s;
+            ui.painter().vline(x_text, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
+            x_text += 8.0 * s;
+        }
+
         measured[0] = (x_text - bar_rect.left() - padding) / s + TEXT_RESERVE;
 
         // Editing status (`status:editing`)
@@ -1437,7 +1453,9 @@ fn paint_shading_icon(painter: &egui::Painter, rect: Rect, mode: &str, color: Co
         | "select_features_on"
         | "select_parts_on"
         | "select_components_on"
-        | "select_sketch_on" => {
+        | "select_sketch_on"
+        | "garage_off"
+        | "garage_on" => {
             let icon_rect = Rect::from_center_size(c, egui::Vec2::splat(16.0_f32.min(rect.width()).min(rect.height())));
             crate::icons::paint_icon(painter, icon_rect, mode, 1.0);
         }

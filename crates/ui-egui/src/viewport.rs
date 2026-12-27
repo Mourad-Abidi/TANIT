@@ -1023,6 +1023,9 @@ pub(crate) fn scene_pick_slack(app: &SolveApp) -> f64 {
 /// including its saved/custom FOV.
 pub(crate) fn drawn_camera(app: &SolveApp) -> Camera {
     let mut cam = app.cam;
+    if crate::garage_scene::on(app) {
+        return crate::garage_scene::confine_camera_copy(app, cam);
+    }
     if !crate::render_workspace::active(app) {
         cam.fov = app.view_fov();
     }
@@ -1039,7 +1042,12 @@ pub fn projection(app: &SolveApp, rect: Rect) -> Proj {
     let rect = crate::render_workspace::camera_rect(app, rect);
     let cam = drawn_camera(app);
     let aspect = rect.width() as f64 / rect.height().max(1.0) as f64;
-    let bounds = scene_bounds(app);
+    let mut bounds = scene_bounds(app);
+    if crate::garage_scene::on(app) {
+        let rb = crate::garage_scene::room_bounds(app);
+        bounds.add(rb.min);
+        bounds.add(rb.max);
+    }
     Proj { cam, vp: cam.view_proj_bounds(aspect, &tanit_engine::render::view_bounds(&bounds)), rect, bounds: Some(bounds) }
 }
 
@@ -11472,6 +11480,8 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
         placement_note(app, &painter, overlay_rect);
         crate::frame_rate::paint(app, ui, &painter, overlay_rect);
     }
+    crate::garage_scene::confine_if_active(app);
+    crate::garage_scene::draw_gizmo(app, ui, &painter, &proj);
 
     // ---- interaction ----
     if ui.input(|i| i.pointer.primary_pressed()) {

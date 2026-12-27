@@ -8929,6 +8929,8 @@ version = "1.0.0-alpha"
 dependencies = [
  "cad-mesh",
  "cad-values",
+ "gltf",
+ "image",
  "log",
  "naga",
  "pollster 0.4.0",

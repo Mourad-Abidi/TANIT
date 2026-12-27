@@ -3690,6 +3690,24 @@ struct Cut {
 pub struct Renderer {
     /// Lazily created depth-only pipelines for feedback over a live product image.
     product_depth: Option<product_highlights::DepthPipelines>,
+    /// Lazily created textured PBR environment renderer (holds only ONE env GLB at a time).
+    garage: Option<crate::garage::GarageGpu>,
+    /// Which environment GLB is currently uploaded on the GPU.
+    garage_loaded_kind: Option<crate::garage::EnvKind>,
+    /// Active environment kind (`Garage` indoor vs `HangarYard` daylight).
+    garage_kind: crate::garage::EnvKind,
+    /// Whether the garage environment is drawn this frame.
+    garage_active: bool,
+    /// Smooth transition opacity (0.0 = hidden, 1.0 = fully opaque).
+    garage_fade: f32,
+    /// World transform placing the garage around the stationary CAD solid.
+    garage_model: [[f32; 4]; 4],
+    /// Quality tier for garage lighting & glass blending.
+    garage_quality: crate::garage::GarageQuality,
+    /// Garage lighting parameters (ambient, light intensity).
+    garage_lighting: [f32; 2],
+    /// Monotonic revision bumped whenever garage state/path changes.
+    garage_rev: u64,
     /// Why the last `prepare` could not upload a scene (the device refused a buffer), if so.
     refused_upload: Option<String>,
     /// What the last frame drew ([`Renderer::stats`]).
@@ -4987,6 +5005,15 @@ impl Renderer {
             environment.set(studio.join());
             Renderer {
                 product_depth: None,
+                garage: None,
+                garage_loaded_kind: None,
+                garage_kind: crate::garage::EnvKind::Garage,
+                garage_active: false,
+                garage_fade: 0.0,
+                garage_model: [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]],
+                garage_quality: crate::garage::GarageQuality::High,
+                garage_lighting: [0.55, 1.0],
+                garage_rev: 0,
                 refused_upload: None,
                 ao: ao.join(),
                 ground_ao: ground_ao.join(),
@@ -5700,6 +5727,82 @@ impl Renderer {
         self.parked.retain(|slot, _| !slots.contains(slot));
     }
 
+    /// Toggle or configure the garage environment renderer. Resources are lazily built
+    /// on first activation and cost zero draw calls while inactive (`fade <= 0.001`).
+    pub fn set_garage_state(
+        &mut self,
+        fade: f32,
+        model: [[f32; 4]; 4],
+        ambient: f32,
+        light_intensity: f32,
+        quality: crate::garage::GarageQuality,
+        env_kind: crate::garage::EnvKind,
+    ) {
+        let fade = fade.clamp(0.0, 1.0);
+        let active = fade > 0.001;
+        let next_light = [ambient.clamp(0.05, 2.0), light_intensity.clamp(0.1, 3.0)];
+        if self.garage_active != active
+            || (self.garage_fade - fade).abs() > 1e-4
+            || self.garage_model != model
+            || self.garage_lighting != next_light
+            || self.garage_quality != quality
+            || self.garage_kind != env_kind
+        {
+            self.garage_active = active;
+            self.garage_fade = fade;
+            self.garage_model = model;
+            self.garage_lighting = next_light;
+            self.garage_quality = quality;
+            self.garage_kind = env_kind;
+            self.garage_rev = self.garage_rev.wrapping_add(1);
+        }
+    }
+
+    /// Lazily ensure the requested environment GLB is uploaded on GPU.
+    /// Automatically unloads the previous environment so only ONE GLB consumes VRAM at a time.
+    pub fn ensure_env_loaded(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        kind: crate::garage::EnvKind,
+        bytes: &[u8],
+    ) -> Result<(), String> {
+        if self.garage.is_some() && self.garage_loaded_kind == Some(kind) {
+            return Ok(());
+        }
+        // Drop previous environment before allocating the new one to keep peak VRAM minimal.
+        self.garage = None;
+        self.garage_loaded_kind = None;
+        let data = crate::garage::load_glb(bytes)?;
+        self.garage = Some(crate::garage::GarageGpu::new(device, queue, self.target, &data));
+        self.garage_loaded_kind = Some(kind);
+        self.garage_rev = self.garage_rev.wrapping_add(1);
+        Ok(())
+    }
+
+    /// Lazily ensure the garage GPU resources are loaded from `bytes` (or bundled GLB).
+    pub fn ensure_garage_loaded(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, bytes: &[u8]) -> Result<(), String> {
+        self.ensure_env_loaded(device, queue, crate::garage::EnvKind::Garage, bytes)
+    }
+
+    /// Release GPU memory held by the garage/hangar environment.
+    pub fn unload_garage(&mut self) {
+        if self.garage.take().is_some() {
+            self.garage_loaded_kind = None;
+            self.garage_rev = self.garage_rev.wrapping_add(1);
+        }
+    }
+
+    /// Returns which environment GLB is currently uploaded, if any.
+    pub fn loaded_env_kind(&self) -> Option<crate::garage::EnvKind> {
+        self.garage.as_ref().and(self.garage_loaded_kind)
+    }
+
+    /// True if the garage GPU buffers/textures are currently uploaded.
+    pub fn garage_loaded(&self) -> bool {
+        self.garage.is_some()
+    }
+
     fn prepare_frame(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, encoder: &mut wgpu::CommandEncoder, frame: &Frame, isolated: bool) {
         let res = self;
         let cb = frame;
@@ -5712,7 +5815,8 @@ impl Renderer {
         res.refused_upload = None;
         // WebGL and scenes without GPU placement culling draw from the current camera alone.
         // The motion timer expiring need not invalidate such a picture.
-        let key = picture_key(cb, cb.occlusion && res.pic.model.gpu_cull.is_some());
+        let key = picture_key(cb, cb.occlusion && res.pic.model.gpu_cull.is_some())
+            ^ (res.garage_rev.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ u64::from(res.garage_active));
         if can_reuse(res.pic.ss_ready && res.pic.ss.is_some(), res.pic.ss_key, key) {
             // A still frame shows the picture as it is; the first one filters it down once.
             let filter = res.pic.ss_scaled && res.pic.cached.is_none();
@@ -5758,6 +5862,25 @@ impl Renderer {
             ));
         }
         res.uniform_bgl.environment.upload(queue);
+        if res.garage_active
+            && let Some(g) = &res.garage
+        {
+            let linear_out = !res.target.format.is_srgb();
+            let rev = reversed_depth(res.target.depth);
+            let gpu_vp = gpu_view_proj_turned(cb.view_proj, cb.turned_depth, rev);
+            g.update_globals(
+                queue,
+                gpu_vp,
+                res.garage_model,
+                [cb.eye[0], cb.eye[1], cb.eye[2]],
+                res.garage_fade,
+                res.garage_lighting[0],
+                res.garage_lighting[1],
+                linear_out,
+                res.garage_quality.as_f32(),
+                res.garage_kind,
+            );
+        }
         res.motions.set(queue, &cb.motions);
         let tess = res.tess.as_ref().map(|t| (t, &mut *encoder));
         uploads.push(res.pic.model.take_sharing(
@@ -6290,6 +6413,14 @@ impl Renderer {
         pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
         tris(pass, &res.pbr, &m.pbr);
         if !cb.product {
+            if res.garage_active
+                && let Some(g) = &res.garage
+            {
+                g.draw(pass, res.garage_fade, res.garage_quality);
+                pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
+                pass.set_bind_group(1, &res.access_bind, &[]);
+                pass.set_bind_group(2, &res.ao.maps.bind, &[]);
+            }
             res.clouds.paint(pass, &res.cloud_pipes, tally);
             // Clouds use a pipeline layout with only 2 bind groups, which invalidates groups 1 and 2
             // for the lit pipeline that follows. Rebind access and AO maps so later triangles read
