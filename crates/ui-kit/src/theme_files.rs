@@ -1488,7 +1488,7 @@ pub fn install_builtin(sources: &'static [(&'static str, &'static str)]) -> bool
 /// The built-in themes, validated and ordered once; none before [`install_builtin`].
 pub fn builtin() -> &'static [ThemeFile] {
     static THEMES: OnceLock<Vec<ThemeFile>> = OnceLock::new();
-    let Some(sources) = SOURCES.get() else { return &[] };
+    let Some(sources) = SOURCES.get().filter(|sources| !sources.is_empty()) else { return &[] };
     THEMES.get_or_init(|| match read_builtin(sources) {
         Ok(themes) => themes,
         Err(e) => {
