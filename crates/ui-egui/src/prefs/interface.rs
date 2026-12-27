@@ -335,6 +335,41 @@ pub(super) fn status_bar_page(app: &mut SolveApp, ui: &mut egui::Ui) {
             ui_kit::checkbox(ui, "Show AI and Report buttons", &mut app.preferences.status_bar_ai_report);
             ui_kit::checkbox(ui, "Show workspace info, units and navigation", &mut app.preferences.status_bar_info);
             ui_kit::checkbox(ui, "Show viewport tools and pick modes", &mut app.preferences.status_bar_tools);
+            ui_kit::checkbox(ui, "Show Garage 3D Scene toggle", &mut app.preferences.garage_status_button);
+        });
+        ui_kit::settings_section(ui, "garage_scene", "Garage 3D Scene", |ui| {
+            ui_kit::checkbox(ui, "Confine camera inside garage walls", &mut app.preferences.garage_confine_camera);
+            ui_kit::checkbox(ui, "Show 3D move/rotate gizmo on placement zone", &mut app.preferences.garage_show_gizmo);
+            ui_kit::row(ui, "Zone margin", |ui| {
+                ui_kit::slider(
+                    ui,
+                    &mut app.preferences.garage_zone_margin_mm,
+                    0.0..=200.0,
+                    ui_kit::Slider { step: Some(5.0), format: |v| format!("{v:.0} mm"), ..Default::default() },
+                )
+            });
+            ui_kit::row(ui, "Ambient light", |ui| {
+                ui_kit::slider(
+                    ui,
+                    &mut app.preferences.garage_ambient,
+                    0.1..=1.5,
+                    ui_kit::Slider { step: Some(0.05), format: |v| format!("{v:.2}"), ..Default::default() },
+                )
+            });
+            ui_kit::row(ui, "Lamp intensity", |ui| {
+                ui_kit::slider(
+                    ui,
+                    &mut app.preferences.garage_light_intensity,
+                    0.2..=2.5,
+                    ui_kit::Slider { step: Some(0.05), format: |v| format!("{v:.2}"), ..Default::default() },
+                )
+            });
+            ui_kit::row(ui, "Custom GLB path", |ui| {
+                ui.text_edit_singleline(&mut app.preferences.garage_custom_glb);
+            });
+            if ui_kit::button(ui, "Reset auto-placement", ui_kit::Button::Normal).clicked() {
+                crate::garage_scene::reset_placement(app);
+            }
         });
         super::navbar::show(app, ui);
     });
