@@ -1,13 +1,13 @@
-//! Modular 3D Garage Scene Mode controller for TANIT.
+//! Modular 3D Environment Scene Mode controller for TANIT (Garage -> Hangar -> Yard).
 //!
-//! - The CAD solid **never moves**: instead, the garage smoothly transforms around the solid
-//!   so the chosen support surface (green cutting mat or large-part floor zone) always sits
-//!   flush beneath `model_bounds.min.z` — guaranteeing the solid never sinks under the table or floor.
-//! - Smooth continuous fade transition (`0.0..=1.0`) when toggling between Normal Mode and Garage Mode.
-//! - Starting a sketch / empty model automatically begins on the **green cutting mat**; when the
-//!   model/sketch dimensions exceed the workbench mat, the garage smoothly slides to place it in
-//!   the **Large Part Zone** on the floor.
-//! - Manual 3D gizmo (`Triad`) translates/rotates the garage offset relative to the stationary solid.
+//! - The CAD solid **never moves**: instead, the active environment smoothly transforms around
+//!   the solid so the chosen support surface (green cutting mat, garage floor zone, 747-8 hangar
+//!   hall, taxi lane, large vessel zone, or open apron) always sits flush beneath
+//!   `model_bounds.min.z` — guaranteeing the solid never sinks under the table or floor.
+//! - Only **one** environment GLB (`garage_workshop_TANIT.glb` OR `hangar_747_yard.glb`) is ever
+//!   loaded on the GPU at a time; switching tiers lazily drops the previous GLB to keep VRAM flat.
+//! - Smooth continuous fade transition (`0.0..=1.0`) when toggling Scene Mode or swapping GLBs.
+//! - Manual 3D gizmo (`Triad`) translates/rotates the environment offset relative to the stationary solid.
 
 use crate::SolveApp;
 use crate::gizmo::{Change, Triad};
@@ -15,7 +15,7 @@ use cad_values::Vec3;
 use tanit_viewport::Camera;
 use tanit_viewport::vec::Bounds;
 use tanit_viewport_gpu::garage::{
-    GarageConfig, GarageQuality, PlacementResult, PlacementZone, compute_placement, confine_camera_in_garage, transformed_room_bounds,
+    EnvKind, GarageConfig, GarageQuality, PlacementResult, PlacementZone, compute_placement, confine_camera_in_bounds, transformed_box_bounds,
 };
 
 const IDENT4: [[f64; 4]; 4] = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
@@ -24,7 +24,7 @@ const IDENT4: [[f64; 4]; 4] = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0,
 #[derive(Clone, Debug, Default)]
 pub struct GarageState {
     pub enabled: bool,
-    /// Smooth transition opacity: `0.0` = Normal Mode, `1.0` = fully visible Garage Mode.
+    /// Smooth transition opacity: `0.0` = Normal Mode, `1.0` = fully visible Scene Mode.
     pub transition: f32,
     /// Last frame timestamp (seconds) for smooth delta-time animation.
     last_time: Option<f64>,
@@ -33,7 +33,7 @@ pub struct GarageState {
     pub manual_offset: Vec3,
     /// User's manual rotation about world Z (radians) relative to the stationary solid.
     pub manual_yaw: f64,
-    /// Smoothly interpolated garage transform (world-space) currently being rendered.
+    /// Smoothly interpolated environment transform (world-space) currently being rendered.
     env_tx: [f64; 3],
     env_yaw: f64,
     env_initialized: bool,
@@ -49,14 +49,25 @@ pub struct GarageState {
     last_bounds: Option<Bounds>,
 }
 
-/// True when Garage Scene Mode is currently enabled.
+/// True when Scene Mode is currently enabled.
 pub fn on(app: &SolveApp) -> bool {
     app.garage.enabled
 }
 
-/// True when the garage is enabled or still smoothly fading out.
+/// True when the environment is enabled or still smoothly fading out.
 pub fn visible(app: &SolveApp) -> bool {
     app.garage.enabled || app.garage.transition > 0.001
+}
+
+/// Active environment GLB kind for the current placement (`Garage` by default).
+pub fn active_env_kind(app: &SolveApp) -> EnvKind {
+    app.garage.placement.as_ref().map_or(EnvKind::Garage, |p| p.zone.env_kind())
+}
+
+/// Active local confinement bounds (garage room, hangar hall, or 500×500m yard).
+fn active_local_bounds(app: &SolveApp) -> (Vec3, Vec3) {
+    let cfg = GarageConfig::default();
+    app.garage.placement.as_ref().map_or((cfg.room_min, cfg.room_max), |p| p.zone.room_bounds(&cfg))
 }
 
 /// Smoothstep easing curve on `[0, 1]`.
@@ -71,7 +82,7 @@ pub fn model_bounds(app: &SolveApp) -> Bounds {
     if bb.is_empty() { Bounds::default() } else { Bounds { min: bb.min, max: bb.max } }
 }
 
-/// Current world-space 4×4 matrix placing the garage around the stationary solid.
+/// Current world-space 4×4 matrix placing the active environment around the stationary solid.
 pub fn env_matrix_f64(app: &SolveApp) -> [[f64; 4]; 4] {
     if !app.garage.env_initialized {
         if let Some(p) = &app.garage.placement {
@@ -111,21 +122,34 @@ fn bounds_changed(a: Option<&Bounds>, b: &Bounds) -> bool {
 }
 
 /// Update placement if the model/sketch bounds changed (e.g. while sketching or extruding).
-/// Empty models and small sketches sit on the green cutting mat; anything larger moves
-/// automatically to the yellow floor zone.
+/// Automatically routes across:
+///   Workbench Mat -> Garage Floor -> 747-8 Hangar Hall -> Yard Taxi Lane -> Large Vessel Zone -> Open Apron.
 fn refresh_placement_if_needed(app: &mut SolveApp) {
     let bounds = model_bounds(app);
     if !bounds_changed(app.garage.last_bounds.as_ref(), &bounds) && app.garage.placement.is_some() {
         return;
     }
     let prev_zone = app.garage.placement.as_ref().map(|p| p.zone);
+    let prev_env = prev_zone.map(PlacementZone::env_kind);
     let cfg = GarageConfig::default();
     let placement = compute_placement(&bounds, &cfg, app.preferences.garage_zone_margin_mm);
+    let next_env = placement.zone.env_kind();
     let zone_changed = prev_zone.is_some() && prev_zone != Some(placement.zone);
+    let env_changed = prev_env.is_some() && prev_env != Some(next_env);
+
     if zone_changed {
-        // When automatically shifting from workbench mat to large-part floor, clear manual offset.
         app.garage.manual_offset = Vec3::ZERO;
         app.garage.manual_yaw = 0.0;
+    }
+    if env_changed {
+        // Snap transform immediately when swapping GLB asset and fade smoothly back in.
+        let target_m = placement.garage_transform(Vec3::ZERO, 0.0);
+        let (tx, yaw) = extract_tx_yaw(&target_m);
+        app.garage.env_tx = tx;
+        app.garage.env_yaw = yaw;
+        app.garage.env_initialized = true;
+        app.garage.transition = 0.0;
+        app.garage.load_error = None;
     }
     if zone_changed || prev_zone.is_none() {
         app.set_status(placement.message.clone(), false);
@@ -134,7 +158,7 @@ fn refresh_placement_if_needed(app: &mut SolveApp) {
     app.garage.placement = Some(placement);
 }
 
-/// Advance the smooth fade transition and smooth garage-to-model sliding.
+/// Advance the smooth fade transition and smooth environment-to-model sliding.
 /// Returns `true` if another animation frame should be requested.
 pub fn tick(app: &mut SolveApp) -> bool {
     let now = app.now;
@@ -146,12 +170,12 @@ pub fn tick(app: &mut SolveApp) -> bool {
 
     let mut animating = false;
 
-    // 1. Keep placement synced to live sketch/solid geometry while in Garage Mode.
+    // 1. Keep placement synced to live sketch/solid geometry while in Scene Mode.
     if app.garage.enabled {
         refresh_placement_if_needed(app);
     }
 
-    // 2. Smooth continuous opacity transition (0.0 = Normal, 1.0 = Garage).
+    // 2. Smooth continuous opacity transition (0.0 = Normal, 1.0 = active environment).
     let target_t = if app.garage.enabled { 1.0 } else { 0.0 };
     if (app.garage.transition - target_t).abs() > 0.001 {
         let speed = 2.6; // ~0.38s smooth fade
@@ -165,7 +189,7 @@ pub fn tick(app: &mut SolveApp) -> bool {
         app.garage.transition = target_t;
     }
 
-    // 3. Smoothly slide/rotate the garage around the stationary solid (for zone shifts & gizmo).
+    // 3. Smoothly slide/rotate the active environment around the stationary solid.
     if let Some(p) = &app.garage.placement {
         let target_m = p.garage_transform(app.garage.manual_offset, app.garage.manual_yaw);
         let (target_tx, target_yaw) = extract_tx_yaw(&target_m);
@@ -185,7 +209,6 @@ pub fn tick(app: &mut SolveApp) -> bool {
                     app.garage.env_tx[i] = target_tx[i];
                 }
             }
-            // Shortest angular delta
             let mut dyaw = target_yaw - app.garage.env_yaw;
             while dyaw > std::f64::consts::PI {
                 dyaw -= std::f64::consts::TAU;
@@ -208,12 +231,11 @@ pub fn tick(app: &mut SolveApp) -> bool {
     animating
 }
 
-/// Toggle between Normal Mode and Garage Scene Mode with a smooth continuous transition.
-/// The CAD solid **never moves** — the garage smoothly fits around it and fades in/out.
+/// Toggle between Normal Mode and Scene Mode with a smooth continuous transition.
+/// The CAD solid **never moves** — the right environment smoothly fits around it and fades in/out.
 pub fn toggle(app: &mut SolveApp) {
     app.cam_anim = None;
     if app.garage.enabled {
-        // Leave Scene Mode: save scene camera, begin smooth fade-out, smoothly restore Normal camera.
         app.garage.saved_scene_camera = Some(app.cam);
         app.garage.enabled = false;
         if let Some(normal) = app.garage.saved_normal_camera.take() {
@@ -223,7 +245,6 @@ pub fn toggle(app: &mut SolveApp) {
         return;
     }
 
-    // Enter Scene Mode: save Normal camera, compute placement around stationary solid, fade in.
     app.garage.saved_normal_camera = Some(app.cam);
     app.garage.enabled = true;
     app.garage.load_error = None;
@@ -240,12 +261,12 @@ pub fn toggle(app: &mut SolveApp) {
     app.garage.manual_yaw = 0.0;
     app.set_status(placement.message.clone(), false);
 
-    // Keep the camera aimed smoothly at the stationary solid, only gently confining it inside the garage.
+    let (bmin, bmax) = placement.zone.room_bounds(&cfg);
     let mut target_cam = app.cam;
     if !(target_cam.fov > 0.2) {
         target_cam.fov = 52.0_f64.to_radians();
     }
-    confine_camera_in_garage(&mut target_cam, &cfg, &target_m);
+    confine_camera_in_bounds(&mut target_cam, bmin, bmax, &target_m);
     app.garage.placement = Some(placement);
     app.cam_anim = Some(tanit_viewport::CameraAnim::new(app.cam, target_cam, app.now));
 }
@@ -262,11 +283,12 @@ pub fn reset_placement(app: &mut SolveApp) {
     app.garage.placement = Some(placement);
 }
 
-/// Clamp the active camera inside the transformed garage box when Scene Mode is enabled.
+/// Clamp the active camera inside the active environment box (garage, hangar hall, or yard).
 pub fn confine_if_active(app: &mut SolveApp) {
     if app.garage.enabled {
         let m = env_matrix_f64(app);
-        confine_camera_in_garage(&mut app.cam, &GarageConfig::default(), &m);
+        let (bmin, bmax) = active_local_bounds(app);
+        confine_camera_in_bounds(&mut app.cam, bmin, bmax, &m);
     }
 }
 
@@ -274,18 +296,21 @@ pub fn confine_if_active(app: &mut SolveApp) {
 pub fn confine_camera_copy(app: &SolveApp, mut cam: Camera) -> Camera {
     if app.garage.enabled {
         let m = env_matrix_f64(app);
-        confine_camera_in_garage(&mut cam, &GarageConfig::default(), &m);
+        let (bmin, bmax) = active_local_bounds(app);
+        confine_camera_in_bounds(&mut cam, bmin, bmax, &m);
     }
     cam
 }
 
-/// World-space bounding box of the transformed garage interior (mm, Z-up).
+/// World-space bounding box of the active environment (mm, Z-up).
 pub fn room_bounds(app: &SolveApp) -> Bounds {
     let m = env_matrix_f64(app);
-    transformed_room_bounds(&GarageConfig::default(), &m)
+    let (bmin, bmax) = active_local_bounds(app);
+    transformed_box_bounds(bmin, bmax, &m)
 }
 
-/// Synchronize the lazy `GarageGpu` renderer state with `app.garage` and `app.preferences`.
+/// Synchronize the single-slot lazy `GarageGpu` renderer with `app.garage` and `app.preferences`.
+/// Only ONE environment GLB (Garage OR Hangar/Yard) is ever resident on the GPU at a time.
 pub fn sync_gpu(app: &mut SolveApp, rs: &egui_wgpu::RenderState) {
     let _animating = tick(app);
     let fade = smoothstep(app.garage.transition);
@@ -293,6 +318,7 @@ pub fn sync_gpu(app: &mut SolveApp, rs: &egui_wgpu::RenderState) {
     let ambient = app.preferences.garage_ambient;
     let intensity = app.preferences.garage_light_intensity;
     let quality = GarageQuality::from_name(&app.preferences.garage_quality);
+    let env_kind = active_env_kind(app);
     let custom_path = app.preferences.garage_custom_glb.clone();
     let model = env_matrix_f32(&env_matrix_f64(app));
 
@@ -301,37 +327,41 @@ pub fn sync_gpu(app: &mut SolveApp, rs: &egui_wgpu::RenderState) {
         return;
     };
 
-    if want_visible && !renderer.garage_loaded() && app.garage.load_error.is_none() {
+    if want_visible && renderer.loaded_env_kind() != Some(env_kind) && app.garage.load_error.is_none() {
         #[cfg(not(target_arch = "wasm32"))]
-        let loaded = if !custom_path.trim().is_empty() {
+        let loaded = if env_kind == EnvKind::Garage && !custom_path.trim().is_empty() {
             match std::fs::read(custom_path.trim()) {
-                Ok(bytes) => renderer.ensure_garage_loaded(&rs.device, &rs.queue, &bytes),
+                Ok(bytes) => renderer.ensure_env_loaded(&rs.device, &rs.queue, env_kind, &bytes),
                 Err(e) => Err(format!("could not read custom garage GLB ({custom_path}): {e}")),
             }
         } else {
-            renderer.ensure_garage_loaded(&rs.device, &rs.queue, tanit_viewport_gpu::garage::BUNDLED_GARAGE_GLB)
+            let bytes = match env_kind {
+                EnvKind::Garage => tanit_viewport_gpu::garage::BUNDLED_GARAGE_GLB,
+                EnvKind::HangarYard => tanit_viewport_gpu::garage::BUNDLED_HANGAR_GLB,
+            };
+            renderer.ensure_env_loaded(&rs.device, &rs.queue, env_kind, bytes)
         };
         #[cfg(target_arch = "wasm32")]
         let loaded: Result<(), String> = {
             let _ = custom_path;
-            Err("Bundled native garage GLB is unavailable in this web build".into())
+            Err("Bundled native environment GLB is unavailable in this web build".into())
         };
         if let Err(err) = loaded {
             app.set_status(err.clone(), true);
             app.garage.load_error = Some(err);
             app.garage.enabled = false;
             app.garage.transition = 0.0;
-            renderer.set_garage_state(0.0, model, ambient, intensity, quality);
+            renderer.set_garage_state(0.0, model, ambient, intensity, quality, env_kind);
             return;
         }
     }
 
-    renderer.set_garage_state(fade, model, ambient, intensity, quality);
+    renderer.set_garage_state(fade, model, ambient, intensity, quality, env_kind);
 }
 
-/// Draw and handle the 3D move/rotate gizmo (`Triad`) on the workbench mat or garage floor.
-/// Adjusts the garage position/yaw relative to the stationary solid; Z is clamped so the solid
-/// can never sink below the table or floor.
+/// Draw and handle the 3D move/rotate gizmo (`Triad`) on the active support zone.
+/// Adjusts the environment position/yaw relative to the stationary solid; Z is clamped so the solid
+/// can never sink below the table, hangar floor, or yard apron.
 pub fn draw_gizmo(app: &mut SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, proj: &crate::viewport::Proj) {
     // Keep repainting smoothly while fading in/out or sliding between zones.
     let target_t = if app.garage.enabled { 1.0 } else { 0.0 };
@@ -357,7 +387,11 @@ pub fn draw_gizmo(app: &mut SolveApp, ui: &mut egui::Ui, painter: &egui::Painter
     let cfg = GarageConfig::default();
     let zone = match placement.zone {
         PlacementZone::WorkbenchMat => cfg.workbench_mat,
-        PlacementZone::GarageFloor | PlacementZone::ExceedsSpace => cfg.floor_zone,
+        PlacementZone::GarageFloor => cfg.floor_zone,
+        PlacementZone::HangarHall => cfg.hangar_hall,
+        PlacementZone::YardTaxiLane => cfg.yard_taxi_lane,
+        PlacementZone::YardLargeVessel => cfg.yard_large_vessel,
+        PlacementZone::YardOpenApron | PlacementZone::ExceedsSpace => cfg.yard_open_apron,
     };
     let half_x = (zone.usable_size_xy[0] * 0.5).max(50.0);
     let half_y = (zone.usable_size_xy[1] * 0.5).max(50.0);
@@ -366,7 +400,7 @@ pub fn draw_gizmo(app: &mut SolveApp, ui: &mut egui::Ui, painter: &egui::Painter
         Change::Translate(delta) => {
             app.garage.manual_offset.x = (app.garage.drag_origin_offset.x + delta.x).clamp(-half_x, half_x);
             app.garage.manual_offset.y = (app.garage.drag_origin_offset.y + delta.y).clamp(-half_y, half_y);
-            // Solid never sinks below the table/floor.
+            // Solid never sinks below the table, hangar floor, or yard apron.
             app.garage.manual_offset.z = 0.0;
         }
         Change::Rotate { axis: 2, angle } => {

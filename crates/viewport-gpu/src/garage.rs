@@ -12,22 +12,42 @@ use wgpu::util::DeviceExt;
 #[cfg(not(target_arch = "wasm32"))]
 pub const BUNDLED_GARAGE_GLB: &[u8] = include_bytes!("../../../assets/garage/garage_workshop_TANIT.glb");
 
-/// Compact vertex for environment meshes: position (mm, Z-up), normal, UV.
+/// The bundled 747-8 hangar & 500×500 m yard GLB (Y-up, metres; origin = hangar floor centre).
+#[cfg(not(target_arch = "wasm32"))]
+pub const BUNDLED_HANGAR_GLB: &[u8] = include_bytes!("../../../assets/garage/hangar_747_yard.glb");
+
+/// Compact vertex for environment meshes: position (mm, Z-up), normal, UV, vertex color (RGB).
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct EnvVertex {
     pub pos: [f32; 3],
     pub normal: [f32; 3],
     pub uv: [f32; 2],
+    pub color: [f32; 3],
 }
 
 impl EnvVertex {
-    fn to_bytes(self) -> [u8; 32] {
-        let mut b = [0u8; 32];
-        for (i, v) in self.pos.iter().chain(&self.normal).chain(&self.uv).enumerate() {
+    fn to_bytes(self) -> [u8; 44] {
+        let mut b = [0u8; 44];
+        for (i, v) in self.pos.iter().chain(&self.normal).chain(&self.uv).chain(&self.color).enumerate() {
             b[i * 4..(i + 1) * 4].copy_from_slice(&v.to_le_bytes());
         }
         b
+    }
+}
+
+/// Which physical environment GLB owns a placement zone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EnvKind {
+    /// Enclosed garage workshop (`garage_workshop_TANIT.glb`).
+    Garage = 0,
+    /// 747-8 maintenance hangar & 500×500 m apron yard (`hangar_747_yard.glb`).
+    HangarYard = 1,
+}
+
+impl EnvKind {
+    pub fn as_f32(self) -> f32 {
+        self as u8 as f32
     }
 }
 
@@ -84,18 +104,50 @@ impl GarageQuality {
     }
 }
 
-/// Designation of where a CAD model is placed inside the garage.
+/// Designation of where a CAD model is placed across the Garage -> Hangar -> Yard hierarchy.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlacementZone {
-    /// Zone A: green cutting mat on the workbench (`Sketch_Table`).
+    /// Zone A: green cutting mat on the garage workbench (`Sketch_Table`).
     WorkbenchMat,
-    /// Zone B: yellow-bordered floor square (`Large_Part_Zone`).
+    /// Zone B: yellow-bordered floor square inside the garage (`Large_Part_Zone`).
     GarageFloor,
-    /// The model does not fit inside either zone without clipping.
+    /// Zone C: 747-8 maintenance hangar hall (`84 × 92 m`, `68.4 × 76.3 × 24 m` envelope).
+    HangarHall,
+    /// Zone D: central aircraft taxi lane outside the hangar (`80 × 350 m`, open sky).
+    YardTaxiLane,
+    /// Zone E: yellow-bordered Large Vessel Zone (`80 × 420 m`, open sky).
+    YardLargeVessel,
+    /// Zone F: wide open apron staging area (`165 × 300 m`, open sky).
+    YardOpenApron,
+    /// The model does not fit inside any zone without clipping.
     ExceedsSpace,
 }
 
-/// Physical dimensions of a horizontal placement zone in TANIT Z-up millimetres.
+impl PlacementZone {
+    /// Which GLB asset hosts this zone. Only ONE GLB is kept on the GPU at a time.
+    pub fn env_kind(self) -> EnvKind {
+        match self {
+            Self::WorkbenchMat | Self::GarageFloor => EnvKind::Garage,
+            Self::HangarHall | Self::YardTaxiLane | Self::YardLargeVessel | Self::YardOpenApron | Self::ExceedsSpace => EnvKind::HangarYard,
+        }
+    }
+
+    /// True if this zone is enclosed (room walls + ceiling clamp the camera).
+    pub fn is_enclosed(self) -> bool {
+        matches!(self, Self::WorkbenchMat | Self::GarageFloor | Self::HangarHall)
+    }
+
+    /// Interior confinement box (local mm, Z-up) for this zone.
+    pub fn room_bounds(self, config: &GarageConfig) -> (Vec3, Vec3) {
+        match self {
+            Self::WorkbenchMat | Self::GarageFloor => (config.room_min, config.room_max),
+            Self::HangarHall => (config.hangar_room_min, config.hangar_room_max),
+            Self::YardTaxiLane | Self::YardLargeVessel | Self::YardOpenApron | Self::ExceedsSpace => (config.yard_bounds_min, config.yard_bounds_max),
+        }
+    }
+}
+
+/// Physical dimensions of a horizontal placement zone in environment-local Z-up millimetres.
 #[derive(Clone, Copy, Debug)]
 pub struct ZoneSpec {
     pub center_xy: [f64; 2],
@@ -104,16 +156,30 @@ pub struct ZoneSpec {
     pub max_height_z: f64,
 }
 
-/// Configuration for the garage interior and placement zones (matching `build_garage.py`).
+/// Configuration for both environments (garage workshop + 747-8 hangar & 500×500 m yard).
 #[derive(Clone, Copy, Debug)]
 pub struct GarageConfig {
-    /// Interior walls/floor/ceiling box (mm, Z-up).
+    /// Garage interior walls/floor/ceiling box (mm, Z-up).
     pub room_min: Vec3,
     pub room_max: Vec3,
+    /// Hangar interior walls/floor/ceiling box (mm, Z-up; `84 × 92 m`, `24.5 m` under lamps).
+    pub hangar_room_min: Vec3,
+    pub hangar_room_max: Vec3,
+    /// Outer 500×500 m yard perimeter bounds with open-sky headroom (mm, Z-up).
+    pub yard_bounds_min: Vec3,
+    pub yard_bounds_max: Vec3,
     /// Zone A: green cutting mat on the workbench (1800 x 600 mat; 1700 x 500 inner grid).
     pub workbench_mat: ZoneSpec,
     /// Zone B: yellow-bordered floor square (3000 x 3000).
     pub floor_zone: ZoneSpec,
+    /// Zone C: 747-8 envelope inside the hangar hall (68.4 × 76.3 × 24.0 m).
+    pub hangar_hall: ZoneSpec,
+    /// Zone D: central aircraft taxi lane outside the hangar (80 × 350 m, open sky).
+    pub yard_taxi_lane: ZoneSpec,
+    /// Zone E: Large Vessel Zone (80 × 420 m, yellow border, open sky).
+    pub yard_large_vessel: ZoneSpec,
+    /// Zone F: wide open apron staging area (165 × 300 m, open sky, clear of containers).
+    pub yard_open_apron: ZoneSpec,
 }
 
 impl Default for GarageConfig {
@@ -121,8 +187,26 @@ impl Default for GarageConfig {
         Self {
             room_min: Vec3::new(-2920.0, -1920.0, 0.0),
             room_max: Vec3::new(2920.0, 2920.0, 2850.0),
+            hangar_room_min: Vec3::new(-41_500.0, -45_800.0, 0.0),
+            hangar_room_max: Vec3::new(41_500.0, 45_800.0, 24_500.0),
+            yard_bounds_min: Vec3::new(-248_000.0, -418_000.0, 0.0),
+            yard_bounds_max: Vec3::new(248_000.0, 78_000.0, 350_000.0),
             workbench_mat: ZoneSpec { center_xy: [0.0, 2520.0], usable_size_xy: [1700.0, 500.0], top_z: 903.0, max_height_z: 1300.0 },
             floor_zone: ZoneSpec { center_xy: [0.0, 0.0], usable_size_xy: [3000.0, 3000.0], top_z: 1.0, max_height_z: 2600.0 },
+            hangar_hall: ZoneSpec { center_xy: [0.0, 0.0], usable_size_xy: [68_400.0, 76_300.0], top_z: 0.0, max_height_z: 24_000.0 },
+            yard_taxi_lane: ZoneSpec { center_xy: [0.0, -226_500.0], usable_size_xy: [80_000.0, 350_000.0], top_z: 0.0, max_height_z: 1_000_000.0 },
+            yard_large_vessel: ZoneSpec {
+                center_xy: [-160_000.0, -195_000.0],
+                usable_size_xy: [80_000.0, 420_000.0],
+                top_z: 0.0,
+                max_height_z: 1_000_000.0,
+            },
+            yard_open_apron: ZoneSpec {
+                center_xy: [157_500.0, -142_500.0],
+                usable_size_xy: [165_000.0, 300_000.0],
+                top_z: 0.0,
+                max_height_z: 1_000_000.0,
+            },
         }
     }
 }
@@ -240,17 +324,33 @@ pub fn compute_placement(bounds: &Bounds, config: &GarageConfig, margin_mm: f64)
     if let Some(p) = try_zone(config.floor_zone, PlacementZone::GarageFloor, "garage floor zone") {
         return p;
     }
+    if let Some(p) = try_zone(config.hangar_hall, PlacementZone::HangarHall, "747-8 hangar hall") {
+        return p;
+    }
+    if let Some(p) = try_zone(config.yard_taxi_lane, PlacementZone::YardTaxiLane, "yard aircraft taxi lane") {
+        return p;
+    }
+    if let Some(p) = try_zone(config.yard_large_vessel, PlacementZone::YardLargeVessel, "yard large vessel zone") {
+        return p;
+    }
+    if let Some(p) = try_zone(config.yard_open_apron, PlacementZone::YardOpenApron, "yard open apron") {
+        return p;
+    }
 
     PlacementResult {
         zone: PlacementZone::ExceedsSpace,
-        anchor: Vec3::new(config.floor_zone.center_xy[0], config.floor_zone.center_xy[1], config.floor_zone.top_z),
+        anchor: Vec3::new(config.yard_open_apron.center_xy[0], config.yard_open_apron.center_xy[1], config.yard_open_apron.top_z),
         yaw_rad: 0.0,
         local_center_xy,
         local_min_z,
-        surface_z: config.floor_zone.top_z,
+        surface_z: config.yard_open_apron.top_z,
         message: format!(
-            "Model ({w:.0} × {d:.0} × {h:.0} mm) exceeds garage floor zone ({:.0} × {:.0} × {:.0} mm)",
-            config.floor_zone.usable_size_xy[0], config.floor_zone.usable_size_xy[1], config.floor_zone.max_height_z
+            "Model ({:.1} × {:.1} × {:.1} m) exceeds yard apron ({:.0} × {:.0} m)",
+            w / 1000.0,
+            d / 1000.0,
+            h / 1000.0,
+            config.yard_open_apron.usable_size_xy[0] / 1000.0,
+            config.yard_open_apron.usable_size_xy[1] / 1000.0
         ),
     }
 }
@@ -309,8 +409,8 @@ pub fn inverse_apply_rigid(m: &[[f64; 4]; 4], p: Vec3) -> Vec3 {
     Vec3::new(m[0][0] * dx + m[0][1] * dy + m[0][2] * dz, m[1][0] * dx + m[1][1] * dy + m[1][2] * dz, m[2][0] * dx + m[2][1] * dy + m[2][2] * dz)
 }
 
-/// Confine a world-space camera inside a transformed (positioned & rotated) garage box.
-pub fn confine_camera_in_garage(cam: &mut Camera, config: &GarageConfig, env_model: &[[f64; 4]; 4]) {
+/// Confine a world-space camera inside the active environment box (garage, hangar hall, or 500×500m yard).
+pub fn confine_camera_in_bounds(cam: &mut Camera, bounds_min: Vec3, bounds_max: Vec3, env_model: &[[f64; 4]; 4]) {
     cam.up = tanit_viewport::UpAxis::Z;
     cam.frame = None;
     if !(cam.fov > 0.2) {
@@ -320,9 +420,9 @@ pub fn confine_camera_in_garage(cam: &mut Camera, config: &GarageConfig, env_mod
     let target_margin = 300.0;
     let eye_margin = 260.0;
     let mut local_target = inverse_apply_rigid(env_model, cam.target);
-    local_target.x = local_target.x.clamp(config.room_min.x + target_margin, config.room_max.x - target_margin);
-    local_target.y = local_target.y.clamp(config.room_min.y + target_margin, config.room_max.y - target_margin);
-    local_target.z = local_target.z.clamp(config.room_min.z + 120.0, config.room_max.z - target_margin);
+    local_target.x = local_target.x.clamp(bounds_min.x + target_margin, bounds_max.x - target_margin);
+    local_target.y = local_target.y.clamp(bounds_min.y + target_margin, bounds_max.y - target_margin);
+    local_target.z = local_target.z.clamp(bounds_min.z + 120.0, bounds_max.z - target_margin);
     cam.target = apply_rigid(env_model, local_target);
 
     let world_dir = cam.back();
@@ -331,8 +431,8 @@ pub fn confine_camera_in_garage(cam: &mut Camera, config: &GarageConfig, env_mod
         env_model[1][0] * world_dir.x + env_model[1][1] * world_dir.y + env_model[1][2] * world_dir.z,
         env_model[2][0] * world_dir.x + env_model[2][1] * world_dir.y + env_model[2][2] * world_dir.z,
     );
-    let e_lo = [config.room_min.x + eye_margin, config.room_min.y + eye_margin, config.room_min.z + eye_margin];
-    let e_hi = [config.room_max.x - eye_margin, config.room_max.y - eye_margin, config.room_max.z - eye_margin];
+    let e_lo = [bounds_min.x + eye_margin, bounds_min.y + eye_margin, bounds_min.z + eye_margin];
+    let e_hi = [bounds_max.x - eye_margin, bounds_max.y - eye_margin, bounds_max.z - eye_margin];
     let t = [local_target.x, local_target.y, local_target.z];
     let d = [local_dir.x, local_dir.y, local_dir.z];
 
@@ -349,17 +449,27 @@ pub fn confine_camera_in_garage(cam: &mut Camera, config: &GarageConfig, env_mod
     }
 }
 
-/// Transform the garage's interior room bounds into world space.
-pub fn transformed_room_bounds(config: &GarageConfig, env_model: &[[f64; 4]; 4]) -> Bounds {
+/// Confine a world-space camera inside a transformed (positioned & rotated) garage box.
+pub fn confine_camera_in_garage(cam: &mut Camera, config: &GarageConfig, env_model: &[[f64; 4]; 4]) {
+    confine_camera_in_bounds(cam, config.room_min, config.room_max, env_model);
+}
+
+/// Transform a local bounding box into world space.
+pub fn transformed_box_bounds(bounds_min: Vec3, bounds_max: Vec3, env_model: &[[f64; 4]; 4]) -> Bounds {
     let mut b = Bounds::default();
-    for x in [config.room_min.x, config.room_max.x] {
-        for y in [config.room_min.y, config.room_max.y] {
-            for z in [config.room_min.z, config.room_max.z] {
+    for x in [bounds_min.x, bounds_max.x] {
+        for y in [bounds_min.y, bounds_max.y] {
+            for z in [bounds_min.z, bounds_max.z] {
                 b.add(apply_rigid(env_model, Vec3::new(x, y, z)));
             }
         }
     }
     b
+}
+
+/// Transform the garage's interior room bounds into world space.
+pub fn transformed_room_bounds(config: &GarageConfig, env_model: &[[f64; 4]; 4]) -> Bounds {
+    transformed_box_bounds(config.room_min, config.room_max, env_model)
 }
 
 /// Decoded RGBA8 texture from embedded GLB PNG data.
@@ -564,6 +674,7 @@ pub fn load_glb(bytes: &[u8]) -> Result<GarageData, String> {
                 }
                 let normals = prim.get(&gltf::Semantic::Normals).map(|a| read_f32_vec(a, 3)).unwrap_or_default();
                 let uvs = prim.get(&gltf::Semantic::TexCoords(0)).map(|a| read_f32_vec(a, 2)).unwrap_or_default();
+                let colors = prim.get(&gltf::Semantic::Colors(0)).map(|a| read_f32_vec(a, 3)).unwrap_or_default();
                 let raw_idx = prim.indices().map(read_indices).unwrap_or_else(|| (0..positions.len() as u32).collect());
 
                 if total_verts.saturating_add(positions.len()) > MAX_VERTICES || total_tris.saturating_add(raw_idx.len() / 3) > MAX_TRIANGLES {
@@ -574,7 +685,8 @@ pub fn load_glb(bytes: &[u8]) -> Result<GarageData, String> {
                     let p = transform_point_yup_m_to_zup_mm(&world_m, positions[i]);
                     let n = normals.get(i).copied().map_or([0.0, 0.0, 1.0], |nn| transform_normal_yup_to_zup(&world_m, nn));
                     let uv = uvs.get(i).copied().map_or([0.0, 0.0], |t| [t[0], t[1]]);
-                    bucket.vertices.push(EnvVertex { pos: p, normal: n, uv });
+                    let color = colors.get(i).copied().unwrap_or([1.0, 1.0, 1.0]);
+                    bucket.vertices.push(EnvVertex { pos: p, normal: n, uv, color });
                 }
                 for idx in raw_idx {
                     if (idx as usize) < positions.len() {
@@ -674,8 +786,9 @@ impl GarageGpu {
             wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 0 },
             wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 12, shader_location: 1 },
             wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x2, offset: 24, shader_location: 2 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 32, shader_location: 3 },
         ];
-        let v_layout = wgpu::VertexBufferLayout { array_stride: 32, step_mode: wgpu::VertexStepMode::Vertex, attributes: &v_attrs };
+        let v_layout = wgpu::VertexBufferLayout { array_stride: 44, step_mode: wgpu::VertexStepMode::Vertex, attributes: &v_attrs };
         let make_pipe = |label: &str, blend: Option<wgpu::BlendState>, depth_write: bool, cull_mode: Option<wgpu::Face>| {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(label),
@@ -704,7 +817,7 @@ impl GarageGpu {
 
         let globals_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("tanit_garage_globals"),
-            size: 160,
+            size: 176,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -742,7 +855,7 @@ impl GarageGpu {
 
         let mut batches = Vec::with_capacity(data.materials.len());
         for mat in &data.materials {
-            let mut vbytes = Vec::with_capacity(mat.vertices.len() * 32);
+            let mut vbytes = Vec::with_capacity(mat.vertices.len() * 44);
             for v in &mat.vertices {
                 vbytes.extend_from_slice(&v.to_bytes());
             }
@@ -823,7 +936,7 @@ impl GarageGpu {
         Self { opaque_pipeline, blend_pipeline, globals_buf, globals_bind, batches }
     }
 
-    /// Update per-frame camera, garage world transform, fade, lighting, and quality uniforms.
+    /// Update per-frame camera, environment transform, fade, lighting, quality, and environment kind uniforms.
     pub fn update_globals(
         &self,
         queue: &wgpu::Queue,
@@ -835,8 +948,9 @@ impl GarageGpu {
         light_intensity: f32,
         linear_out: bool,
         quality: f32,
+        env_kind: EnvKind,
     ) {
-        let mut bytes = [0u8; 160];
+        let mut bytes = [0u8; 176];
         for (c, col) in vp.iter().enumerate() {
             for (r, v) in col.iter().enumerate() {
                 let off = (c * 4 + r) * 4;
@@ -851,7 +965,8 @@ impl GarageGpu {
         }
         let eye_v = [eye[0], eye[1], eye[2], fade.clamp(0.0, 1.0)];
         let params = [ambient, light_intensity, if linear_out { 1.0f32 } else { 0.0f32 }, quality];
-        for (i, v) in eye_v.iter().chain(&params).enumerate() {
+        let env_v = [env_kind.as_f32(), 0.0f32, 0.0f32, 0.0f32];
+        for (i, v) in eye_v.iter().chain(&params).chain(&env_v).enumerate() {
             let off = 128 + i * 4;
             bytes[off..off + 4].copy_from_slice(&v.to_le_bytes());
         }
@@ -922,9 +1037,42 @@ mod tests {
     #[test]
     fn oversized_part_reports_exceeds_space() {
         let cfg = GarageConfig::default();
-        let b = Bounds { min: Vec3::new(0.0, 0.0, 0.0), max: Vec3::new(4000.0, 4000.0, 3000.0) };
+        let b = Bounds { min: Vec3::new(0.0, 0.0, 0.0), max: Vec3::new(500_000.0, 500_000.0, 10_000.0) };
         let p = compute_placement(&b, &cfg, 25.0);
         assert_eq!(p.zone, PlacementZone::ExceedsSpace);
+    }
+
+    #[test]
+    fn hangar_and_yard_zones_route_by_size() {
+        let cfg = GarageConfig::default();
+        // 15 x 12 x 6 m assembly -> Hangar Hall
+        let hangar_b = Bounds { min: Vec3::ZERO, max: Vec3::new(15_000.0, 12_000.0, 6_000.0) };
+        let ph = compute_placement(&hangar_b, &cfg, 25.0);
+        assert_eq!(ph.zone, PlacementZone::HangarHall);
+        assert_eq!(ph.zone.env_kind(), EnvKind::HangarYard);
+
+        // 40 x 180 x 30 m vessel -> Yard Taxi Lane or Large Vessel Zone
+        let vessel_b = Bounds { min: Vec3::ZERO, max: Vec3::new(40_000.0, 180_000.0, 30_000.0) };
+        let pv = compute_placement(&vessel_b, &cfg, 25.0);
+        assert_eq!(pv.zone, PlacementZone::YardTaxiLane);
+
+        // 60 x 380 x 35 m mega vessel -> Large Vessel Zone (420 x 80 m)
+        let mega_b = Bounds { min: Vec3::ZERO, max: Vec3::new(60_000.0, 380_000.0, 35_000.0) };
+        let pm = compute_placement(&mega_b, &cfg, 25.0);
+        assert_eq!(pm.zone, PlacementZone::YardLargeVessel);
+
+        // 140 x 220 x 40 m wide structure -> Yard Open Apron (165 x 300 m)
+        let apron_b = Bounds { min: Vec3::ZERO, max: Vec3::new(140_000.0, 220_000.0, 40_000.0) };
+        let pa = compute_placement(&apron_b, &cfg, 25.0);
+        assert_eq!(pa.zone, PlacementZone::YardOpenApron);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn bundled_hangar_glb_loads_cleanly() {
+        let data = load_glb(BUNDLED_HANGAR_GLB).expect("bundled hangar GLB loads");
+        assert!(data.triangle_count > 100_000, "triangles={}", data.triangle_count);
+        assert!(!data.materials.is_empty());
     }
 
     #[test]

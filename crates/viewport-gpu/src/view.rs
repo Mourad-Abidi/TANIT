@@ -3690,8 +3690,12 @@ struct Cut {
 pub struct Renderer {
     /// Lazily created depth-only pipelines for feedback over a live product image.
     product_depth: Option<product_highlights::DepthPipelines>,
-    /// Lazily created textured PBR garage environment renderer (None when never activated).
+    /// Lazily created textured PBR environment renderer (holds only ONE env GLB at a time).
     garage: Option<crate::garage::GarageGpu>,
+    /// Which environment GLB is currently uploaded on the GPU.
+    garage_loaded_kind: Option<crate::garage::EnvKind>,
+    /// Active environment kind (`Garage` indoor vs `HangarYard` daylight).
+    garage_kind: crate::garage::EnvKind,
     /// Whether the garage environment is drawn this frame.
     garage_active: bool,
     /// Smooth transition opacity (0.0 = hidden, 1.0 = fully opaque).
@@ -5002,6 +5006,8 @@ impl Renderer {
             Renderer {
                 product_depth: None,
                 garage: None,
+                garage_loaded_kind: None,
+                garage_kind: crate::garage::EnvKind::Garage,
                 garage_active: false,
                 garage_fade: 0.0,
                 garage_model: [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]],
@@ -5723,7 +5729,15 @@ impl Renderer {
 
     /// Toggle or configure the garage environment renderer. Resources are lazily built
     /// on first activation and cost zero draw calls while inactive (`fade <= 0.001`).
-    pub fn set_garage_state(&mut self, fade: f32, model: [[f32; 4]; 4], ambient: f32, light_intensity: f32, quality: crate::garage::GarageQuality) {
+    pub fn set_garage_state(
+        &mut self,
+        fade: f32,
+        model: [[f32; 4]; 4],
+        ambient: f32,
+        light_intensity: f32,
+        quality: crate::garage::GarageQuality,
+        env_kind: crate::garage::EnvKind,
+    ) {
         let fade = fade.clamp(0.0, 1.0);
         let active = fade > 0.001;
         let next_light = [ambient.clamp(0.05, 2.0), light_intensity.clamp(0.1, 3.0)];
@@ -5732,32 +5746,56 @@ impl Renderer {
             || self.garage_model != model
             || self.garage_lighting != next_light
             || self.garage_quality != quality
+            || self.garage_kind != env_kind
         {
             self.garage_active = active;
             self.garage_fade = fade;
             self.garage_model = model;
             self.garage_lighting = next_light;
             self.garage_quality = quality;
+            self.garage_kind = env_kind;
             self.garage_rev = self.garage_rev.wrapping_add(1);
         }
     }
 
-    /// Lazily ensure the garage GPU resources are loaded from `bytes` (or bundled GLB).
-    pub fn ensure_garage_loaded(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, bytes: &[u8]) -> Result<(), String> {
-        if self.garage.is_some() {
+    /// Lazily ensure the requested environment GLB is uploaded on GPU.
+    /// Automatically unloads the previous environment so only ONE GLB consumes VRAM at a time.
+    pub fn ensure_env_loaded(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        kind: crate::garage::EnvKind,
+        bytes: &[u8],
+    ) -> Result<(), String> {
+        if self.garage.is_some() && self.garage_loaded_kind == Some(kind) {
             return Ok(());
         }
+        // Drop previous environment before allocating the new one to keep peak VRAM minimal.
+        self.garage = None;
+        self.garage_loaded_kind = None;
         let data = crate::garage::load_glb(bytes)?;
         self.garage = Some(crate::garage::GarageGpu::new(device, queue, self.target, &data));
+        self.garage_loaded_kind = Some(kind);
         self.garage_rev = self.garage_rev.wrapping_add(1);
         Ok(())
     }
 
-    /// Release GPU memory held by the garage environment.
+    /// Lazily ensure the garage GPU resources are loaded from `bytes` (or bundled GLB).
+    pub fn ensure_garage_loaded(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, bytes: &[u8]) -> Result<(), String> {
+        self.ensure_env_loaded(device, queue, crate::garage::EnvKind::Garage, bytes)
+    }
+
+    /// Release GPU memory held by the garage/hangar environment.
     pub fn unload_garage(&mut self) {
         if self.garage.take().is_some() {
+            self.garage_loaded_kind = None;
             self.garage_rev = self.garage_rev.wrapping_add(1);
         }
+    }
+
+    /// Returns which environment GLB is currently uploaded, if any.
+    pub fn loaded_env_kind(&self) -> Option<crate::garage::EnvKind> {
+        self.garage.as_ref().and(self.garage_loaded_kind)
     }
 
     /// True if the garage GPU buffers/textures are currently uploaded.
@@ -5840,6 +5878,7 @@ impl Renderer {
                 res.garage_lighting[1],
                 linear_out,
                 res.garage_quality.as_f32(),
+                res.garage_kind,
             );
         }
         res.motions.set(queue, &cb.motions);
