@@ -114,13 +114,17 @@ cp -R "$WORK/icons/hicolor" "$STAGE/usr/share/icons/"
 mkdir -p "$STAGE/usr/share/doc/tanit"
 copy_docs "$STAGE/usr/share/doc/tanit"
 
-CLI_DIR="$WORK/cli/tanit-cli-$VERSION-linux-$ARCH"
-mkdir -p "$CLI_DIR"
-install -m 755 "$BIN/tanit-cli" "$CLI_DIR/tanit-cli"
-strip "$CLI_DIR/tanit-cli" 2>/dev/null || true
-copy_docs "$CLI_DIR"
-tar -C "$WORK/cli" -czf "$DIST/tanit-cli-$VERSION-linux-$ARCH.tar.gz" "tanit-cli-$VERSION-linux-$ARCH"
-echo "wrote $DIST/tanit-cli-$VERSION-linux-$ARCH.tar.gz"
+has() { case " $FORMATS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+
+if has tar; then
+  CLI_DIR="$WORK/cli/tanit-cli-$VERSION-linux-$ARCH"
+  mkdir -p "$CLI_DIR"
+  install -m 755 "$BIN/tanit-cli" "$CLI_DIR/tanit-cli"
+  strip "$CLI_DIR/tanit-cli" 2>/dev/null || true
+  copy_docs "$CLI_DIR"
+  tar -C "$WORK/cli" -czf "$DIST/tanit-cli-$VERSION-linux-$ARCH.tar.gz" "tanit-cli-$VERSION-linux-$ARCH"
+  echo "wrote $DIST/tanit-cli-$VERSION-linux-$ARCH.tar.gz"
+fi
 
 if command -v desktop-file-validate >/dev/null 2>&1; then
   desktop-file-validate "$STAGE/usr/share/applications/$APP_ID.desktop" "$STAGE/usr/share/applications/$APP_ID.workshop-links.desktop" || true
@@ -128,8 +132,6 @@ fi
 if command -v appstreamcli >/dev/null 2>&1; then
   appstreamcli validate --no-net --explain "$STAGE/usr/share/metainfo/$APP_ID.metainfo.xml" || true
 fi
-
-has() { case " $FORMATS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 
 # ---- .tar.gz ------------------------------------------------------------------------------------
 TARBALL_PATH="$DIST/$BASENAME.tar.gz"
