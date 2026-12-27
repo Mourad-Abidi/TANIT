@@ -53,6 +53,10 @@ TANIT is already a functional desktop application with several integrated capabi
 
 Its current development brings together mechanical design, 2D sketching, 3D visualization, and spreadsheet-based workflows, providing the foundation for a broader engineering environment.
 
+<p align="center">
+  <img src="docs/screenshots/TANIT-Readme-Screenshot.png" alt="TANIT Screenshot" width="900">
+</p>
+
 ### 3D Modeling
 
 Create and develop three-dimensional mechanical designs using an interactive modeling environment. TANIT provides tools for constructing, modifying, and exploring 3D geometry.
