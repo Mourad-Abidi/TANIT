@@ -38,6 +38,52 @@ const MAX_VERTICES: usize = 4_000_000;
 const MAX_IMAGE_DIM: u32 = 4096;
 const MM_PER_METRE: f64 = 1000.0;
 
+/// Rendering quality level for the Garage 3D Scene.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GarageQuality {
+    /// Single diffuse key light, skips glass blending (fastest).
+    Low = 0,
+    /// Two ceiling lights with specular, skips glass blending.
+    Medium = 1,
+    /// All 4 ceiling lights + task light + full PBR specular + glass.
+    High = 2,
+    /// Full PBR + ambient lift + Fresnel rim highlights + glass.
+    Ultra = 3,
+}
+
+impl GarageQuality {
+    pub fn from_name(name: &str) -> Self {
+        match name.trim().to_ascii_lowercase().as_str() {
+            "low" => Self::Low,
+            "medium" | "med" => Self::Medium,
+            "ultra" => Self::Ultra,
+            _ => Self::High,
+        }
+    }
+
+    pub fn as_f32(self) -> f32 {
+        self as u8 as f32
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Low => "Low",
+            Self::Medium => "Medium",
+            Self::High => "High",
+            Self::Ultra => "Ultra",
+        }
+    }
+
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+            Self::Ultra => "ultra",
+        }
+    }
+}
+
 /// Designation of where a CAD model is placed inside the garage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlacementZone {
@@ -110,9 +156,29 @@ impl PlacementResult {
         [[c, s, 0.0, 0.0], [-s, c, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [tx, ty, tz, 1.0]]
     }
 
-    /// World-space gizmo anchor point on the zone surface.
+    /// World-space gizmo anchor point at the model's stationary bottom center (plus manual offset).
     pub fn gizmo_center(&self, manual_offset: Vec3) -> Vec3 {
-        Vec3::new(self.anchor.x + manual_offset.x, self.anchor.y + manual_offset.y, self.surface_z)
+        Vec3::new(self.local_center_xy[0] + manual_offset.x, self.local_center_xy[1] + manual_offset.y, self.local_min_z)
+    }
+
+    /// Transform the **garage** (from garage-local mm to CAD world mm) so that the CAD solid
+    /// **stands completely still** while the chosen support surface (green mat or floor zone)
+    /// aligns directly beneath the solid's bottom (`local_min_z`).
+    ///
+    /// Guarantees `solid.min_z >= support_surface_z` (never sinks below the table or ground).
+    pub fn garage_transform(&self, manual_offset: Vec3, manual_yaw: f64) -> [[f64; 4]; 4] {
+        let yaw = -(self.yaw_rad + manual_yaw);
+        let (s, c) = yaw.sin_cos();
+        let rx = c * self.anchor.x - s * self.anchor.y;
+        let ry = s * self.anchor.x + c * self.anchor.y;
+        let wx = self.local_center_xy[0] - manual_offset.x;
+        let wy = self.local_center_xy[1] - manual_offset.y;
+        // Clamp downward shift so the table/floor can never rise above the solid's bottom.
+        let wz = self.local_min_z - manual_offset.z.max(0.0);
+        let tx = wx - rx;
+        let ty = wy - ry;
+        let tz = wz - self.anchor.z;
+        [[c, s, 0.0, 0.0], [-s, c, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [tx, ty, tz, 1.0]]
     }
 
     /// Rigid motion rows (3×4) matching `tanit_viewport_gpu::view::motions::MotionRows`.
@@ -224,6 +290,76 @@ pub fn confine_camera(cam: &mut Camera, config: &GarageConfig) {
     if max_dist.is_finite() {
         cam.distance = cam.distance.clamp(50.0, max_dist.max(50.0));
     }
+}
+
+/// Apply an affine Z-rotation + translation matrix (column-major) to a point.
+pub fn apply_rigid(m: &[[f64; 4]; 4], p: Vec3) -> Vec3 {
+    Vec3::new(
+        m[0][0] * p.x + m[1][0] * p.y + m[2][0] * p.z + m[3][0],
+        m[0][1] * p.x + m[1][1] * p.y + m[2][1] * p.z + m[3][1],
+        m[0][2] * p.x + m[1][2] * p.y + m[2][2] * p.z + m[3][2],
+    )
+}
+
+/// Transform a point from world space into garage-local space using the inverse of rigid `m`.
+pub fn inverse_apply_rigid(m: &[[f64; 4]; 4], p: Vec3) -> Vec3 {
+    let dx = p.x - m[3][0];
+    let dy = p.y - m[3][1];
+    let dz = p.z - m[3][2];
+    Vec3::new(m[0][0] * dx + m[0][1] * dy + m[0][2] * dz, m[1][0] * dx + m[1][1] * dy + m[1][2] * dz, m[2][0] * dx + m[2][1] * dy + m[2][2] * dz)
+}
+
+/// Confine a world-space camera inside a transformed (positioned & rotated) garage box.
+pub fn confine_camera_in_garage(cam: &mut Camera, config: &GarageConfig, env_model: &[[f64; 4]; 4]) {
+    cam.up = tanit_viewport::UpAxis::Z;
+    cam.frame = None;
+    if !(cam.fov > 0.2) {
+        cam.fov = 52.0_f64.to_radians();
+    }
+
+    let target_margin = 300.0;
+    let eye_margin = 260.0;
+    let mut local_target = inverse_apply_rigid(env_model, cam.target);
+    local_target.x = local_target.x.clamp(config.room_min.x + target_margin, config.room_max.x - target_margin);
+    local_target.y = local_target.y.clamp(config.room_min.y + target_margin, config.room_max.y - target_margin);
+    local_target.z = local_target.z.clamp(config.room_min.z + 120.0, config.room_max.z - target_margin);
+    cam.target = apply_rigid(env_model, local_target);
+
+    let world_dir = cam.back();
+    let local_dir = Vec3::new(
+        env_model[0][0] * world_dir.x + env_model[0][1] * world_dir.y + env_model[0][2] * world_dir.z,
+        env_model[1][0] * world_dir.x + env_model[1][1] * world_dir.y + env_model[1][2] * world_dir.z,
+        env_model[2][0] * world_dir.x + env_model[2][1] * world_dir.y + env_model[2][2] * world_dir.z,
+    );
+    let e_lo = [config.room_min.x + eye_margin, config.room_min.y + eye_margin, config.room_min.z + eye_margin];
+    let e_hi = [config.room_max.x - eye_margin, config.room_max.y - eye_margin, config.room_max.z - eye_margin];
+    let t = [local_target.x, local_target.y, local_target.z];
+    let d = [local_dir.x, local_dir.y, local_dir.z];
+
+    let mut max_dist = f64::INFINITY;
+    for i in 0..3 {
+        if d[i] > 1e-6 {
+            max_dist = max_dist.min((e_hi[i] - t[i]) / d[i]);
+        } else if d[i] < -1e-6 {
+            max_dist = max_dist.min((e_lo[i] - t[i]) / d[i]);
+        }
+    }
+    if max_dist.is_finite() {
+        cam.distance = cam.distance.clamp(50.0, max_dist.max(50.0));
+    }
+}
+
+/// Transform the garage's interior room bounds into world space.
+pub fn transformed_room_bounds(config: &GarageConfig, env_model: &[[f64; 4]; 4]) -> Bounds {
+    let mut b = Bounds::default();
+    for x in [config.room_min.x, config.room_max.x] {
+        for y in [config.room_min.y, config.room_max.y] {
+            for z in [config.room_min.z, config.room_max.z] {
+                b.add(apply_rigid(env_model, Vec3::new(x, y, z)));
+            }
+        }
+    }
+    b
 }
 
 /// Decoded RGBA8 texture from embedded GLB PNG data.
@@ -568,7 +704,7 @@ impl GarageGpu {
 
         let globals_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("tanit_garage_globals"),
-            size: 96,
+            size: 160,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -687,49 +823,63 @@ impl GarageGpu {
         Self { opaque_pipeline, blend_pipeline, globals_buf, globals_bind, batches }
     }
 
-    /// Update per-frame camera/lighting uniforms.
+    /// Update per-frame camera, garage world transform, fade, lighting, and quality uniforms.
     pub fn update_globals(
         &self,
         queue: &wgpu::Queue,
         vp: [[f32; 4]; 4],
+        model: [[f32; 4]; 4],
         eye: [f32; 3],
-        reversed: bool,
+        fade: f32,
         ambient: f32,
         light_intensity: f32,
         linear_out: bool,
+        quality: f32,
     ) {
-        let mut bytes = [0u8; 96];
+        let mut bytes = [0u8; 160];
         for (c, col) in vp.iter().enumerate() {
             for (r, v) in col.iter().enumerate() {
                 let off = (c * 4 + r) * 4;
                 bytes[off..off + 4].copy_from_slice(&v.to_le_bytes());
             }
         }
-        let eye_v = [eye[0], eye[1], eye[2], if reversed { 1.0f32 } else { 0.0f32 }];
-        let params = [ambient, light_intensity, if linear_out { 1.0f32 } else { 0.0f32 }, 0.0f32];
+        for (c, col) in model.iter().enumerate() {
+            for (r, v) in col.iter().enumerate() {
+                let off = 64 + (c * 4 + r) * 4;
+                bytes[off..off + 4].copy_from_slice(&v.to_le_bytes());
+            }
+        }
+        let eye_v = [eye[0], eye[1], eye[2], fade.clamp(0.0, 1.0)];
+        let params = [ambient, light_intensity, if linear_out { 1.0f32 } else { 0.0f32 }, quality];
         for (i, v) in eye_v.iter().chain(&params).enumerate() {
-            let off = 64 + i * 4;
+            let off = 128 + i * 4;
             bytes[off..off + 4].copy_from_slice(&v.to_le_bytes());
         }
         queue.write_buffer(&self.globals_buf, 0, &bytes);
     }
 
-    /// Draw all opaque batches, then transparent glass batches, into the active render pass.
-    pub fn draw(&self, pass: &mut wgpu::RenderPass<'static>) {
+    /// Draw all garage batches. Uses smooth alpha-blending while transitioning (`fade < 0.999`).
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'static>, fade: f32, quality: GarageQuality) {
+        if fade <= 0.001 {
+            return;
+        }
+        let fading = fade < 0.999;
         pass.set_bind_group(0, &self.globals_bind, &[]);
-        pass.set_pipeline(&self.opaque_pipeline);
+        pass.set_pipeline(if fading { &self.blend_pipeline } else { &self.opaque_pipeline });
         for b in self.batches.iter().filter(|b| !b.alpha_blend) {
             pass.set_bind_group(1, &b.bind, &[]);
             pass.set_vertex_buffer(0, b.vbuf.slice(..));
             pass.set_index_buffer(b.ibuf.slice(..), wgpu::IndexFormat::Uint32);
             pass.draw_indexed(0..b.index_count, 0, 0..1);
         }
-        pass.set_pipeline(&self.blend_pipeline);
-        for b in self.batches.iter().filter(|b| b.alpha_blend) {
-            pass.set_bind_group(1, &b.bind, &[]);
-            pass.set_vertex_buffer(0, b.vbuf.slice(..));
-            pass.set_index_buffer(b.ibuf.slice(..), wgpu::IndexFormat::Uint32);
-            pass.draw_indexed(0..b.index_count, 0, 0..1);
+        if matches!(quality, GarageQuality::High | GarageQuality::Ultra) {
+            pass.set_pipeline(&self.blend_pipeline);
+            for b in self.batches.iter().filter(|b| b.alpha_blend) {
+                pass.set_bind_group(1, &b.bind, &[]);
+                pass.set_vertex_buffer(0, b.vbuf.slice(..));
+                pass.set_index_buffer(b.ibuf.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..b.index_count, 0, 0..1);
+            }
         }
     }
 }
@@ -786,6 +936,34 @@ mod tests {
         assert!(eye.x >= cfg.room_min.x && eye.x <= cfg.room_max.x);
         assert!(eye.y >= cfg.room_min.y && eye.y <= cfg.room_max.y);
         assert!(eye.z >= cfg.room_min.z && eye.z <= cfg.room_max.z);
+    }
+
+    #[test]
+    fn solid_never_sinks_below_garage_table_or_floor() {
+        let cfg = GarageConfig::default();
+        let b = Bounds { min: Vec3::new(-40.0, -30.0, -25.0), max: Vec3::new(40.0, 30.0, 60.0) };
+        let p = compute_placement(&b, &cfg, 25.0);
+        assert_eq!(p.zone, PlacementZone::WorkbenchMat);
+        // Garage moves around the stationary solid; even a negative Z offset must clamp at 0.
+        let m = p.garage_transform(Vec3::new(0.0, 0.0, -100.0), 0.0);
+        let mat_world = apply_rigid(&m, p.anchor);
+        assert!((mat_world.z - b.min.z).abs() < 1e-6, "mat top must stay flush at solid min_z");
+        assert!((mat_world.x - (b.min.x + b.max.x) * 0.5).abs() < 1e-6);
+        assert!((mat_world.y - (b.min.y + b.max.y) * 0.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn camera_is_confined_in_transformed_garage() {
+        let cfg = GarageConfig::default();
+        let b = Bounds { min: Vec3::new(500.0, -200.0, 100.0), max: Vec3::new(700.0, 0.0, 300.0) };
+        let p = compute_placement(&b, &cfg, 25.0);
+        let m = p.garage_transform(Vec3::ZERO, 0.35);
+        let mut cam = Camera { target: Vec3::new(15000.0, -15000.0, 8000.0), distance: 30000.0, ..Default::default() };
+        confine_camera_in_garage(&mut cam, &cfg, &m);
+        let local_eye = inverse_apply_rigid(&m, cam.eye());
+        assert!(local_eye.x >= cfg.room_min.x && local_eye.x <= cfg.room_max.x);
+        assert!(local_eye.y >= cfg.room_min.y && local_eye.y <= cfg.room_max.y);
+        assert!(local_eye.z >= cfg.room_min.z && local_eye.z <= cfg.room_max.z);
     }
 
     #[cfg(not(target_arch = "wasm32"))]

@@ -1044,7 +1044,7 @@ pub fn projection(app: &SolveApp, rect: Rect) -> Proj {
     let aspect = rect.width() as f64 / rect.height().max(1.0) as f64;
     let mut bounds = scene_bounds(app);
     if crate::garage_scene::on(app) {
-        let rb = crate::garage_scene::room_bounds();
+        let rb = crate::garage_scene::room_bounds(app);
         bounds.add(rb.min);
         bounds.add(rb.max);
     }

@@ -338,6 +338,23 @@ pub(super) fn status_bar_page(app: &mut SolveApp, ui: &mut egui::Ui) {
             ui_kit::checkbox(ui, "Show Garage 3D Scene toggle", &mut app.preferences.garage_status_button);
         });
         ui_kit::settings_section(ui, "garage_scene", "Garage 3D Scene", |ui| {
+            ui_kit::row(ui, "Quality", |ui| {
+                let mut q = match app.preferences.garage_quality.as_str() {
+                    "low" => 0,
+                    "medium" => 1,
+                    "ultra" => 3,
+                    _ => 2,
+                };
+                if ui_kit::segmented(ui, &mut q, &["Low", "Medium", "High", "Ultra"], ui_kit::Segments { intrinsic: true, ..Default::default() }) {
+                    app.preferences.garage_quality = match q {
+                        0 => "low",
+                        1 => "medium",
+                        3 => "ultra",
+                        _ => "high",
+                    }
+                    .into();
+                }
+            });
             ui_kit::checkbox(ui, "Confine camera inside garage walls", &mut app.preferences.garage_confine_camera);
             ui_kit::checkbox(ui, "Show 3D move/rotate gizmo on placement zone", &mut app.preferences.garage_show_gizmo);
             ui_kit::row(ui, "Zone margin", |ui| {

@@ -3694,6 +3694,12 @@ pub struct Renderer {
     garage: Option<crate::garage::GarageGpu>,
     /// Whether the garage environment is drawn this frame.
     garage_active: bool,
+    /// Smooth transition opacity (0.0 = hidden, 1.0 = fully opaque).
+    garage_fade: f32,
+    /// World transform placing the garage around the stationary CAD solid.
+    garage_model: [[f32; 4]; 4],
+    /// Quality tier for garage lighting & glass blending.
+    garage_quality: crate::garage::GarageQuality,
     /// Garage lighting parameters (ambient, light intensity).
     garage_lighting: [f32; 2],
     /// Monotonic revision bumped whenever garage state/path changes.
@@ -4997,6 +5003,9 @@ impl Renderer {
                 product_depth: None,
                 garage: None,
                 garage_active: false,
+                garage_fade: 0.0,
+                garage_model: [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]],
+                garage_quality: crate::garage::GarageQuality::High,
                 garage_lighting: [0.55, 1.0],
                 garage_rev: 0,
                 refused_upload: None,
@@ -5713,12 +5722,22 @@ impl Renderer {
     }
 
     /// Toggle or configure the garage environment renderer. Resources are lazily built
-    /// on first activation and cost zero draw calls while inactive.
-    pub fn set_garage_active(&mut self, active: bool, ambient: f32, light_intensity: f32) {
+    /// on first activation and cost zero draw calls while inactive (`fade <= 0.001`).
+    pub fn set_garage_state(&mut self, fade: f32, model: [[f32; 4]; 4], ambient: f32, light_intensity: f32, quality: crate::garage::GarageQuality) {
+        let fade = fade.clamp(0.0, 1.0);
+        let active = fade > 0.001;
         let next_light = [ambient.clamp(0.05, 2.0), light_intensity.clamp(0.1, 3.0)];
-        if self.garage_active != active || self.garage_lighting != next_light {
+        if self.garage_active != active
+            || (self.garage_fade - fade).abs() > 1e-4
+            || self.garage_model != model
+            || self.garage_lighting != next_light
+            || self.garage_quality != quality
+        {
             self.garage_active = active;
+            self.garage_fade = fade;
+            self.garage_model = model;
             self.garage_lighting = next_light;
+            self.garage_quality = quality;
             self.garage_rev = self.garage_rev.wrapping_add(1);
         }
     }
@@ -5811,7 +5830,17 @@ impl Renderer {
             let linear_out = !res.target.format.is_srgb();
             let rev = reversed_depth(res.target.depth);
             let gpu_vp = gpu_view_proj_turned(cb.view_proj, cb.turned_depth, rev);
-            g.update_globals(queue, gpu_vp, [cb.eye[0], cb.eye[1], cb.eye[2]], rev, res.garage_lighting[0], res.garage_lighting[1], linear_out);
+            g.update_globals(
+                queue,
+                gpu_vp,
+                res.garage_model,
+                [cb.eye[0], cb.eye[1], cb.eye[2]],
+                res.garage_fade,
+                res.garage_lighting[0],
+                res.garage_lighting[1],
+                linear_out,
+                res.garage_quality.as_f32(),
+            );
         }
         res.motions.set(queue, &cb.motions);
         let tess = res.tess.as_ref().map(|t| (t, &mut *encoder));
@@ -6348,7 +6377,7 @@ impl Renderer {
             if res.garage_active
                 && let Some(g) = &res.garage
             {
-                g.draw(pass);
+                g.draw(pass, res.garage_fade, res.garage_quality);
                 pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
                 pass.set_bind_group(1, &res.access_bind, &[]);
                 pass.set_bind_group(2, &res.ao.maps.bind, &[]);

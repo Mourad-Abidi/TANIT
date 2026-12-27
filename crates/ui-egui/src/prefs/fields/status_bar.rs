@@ -18,6 +18,8 @@ macro_rules! status_bar_preferences {
             garage_custom_glb: String = String::new(), PAGE_STATUS_BAR;
             /// Garage Scene overhead light intensity (0.2 to 2.5).
             garage_light_intensity: f32 = 1.0, PAGE_STATUS_BAR, accept(0.2..=2.5);
+            /// Garage Scene rendering quality ("low", "medium", "high", "ultra").
+            garage_quality: String = "high".into(), PAGE_STATUS_BAR;
             /// Show the 3D move/rotate gizmo in Garage Scene Mode.
             garage_show_gizmo: bool = true, PAGE_STATUS_BAR;
             /// Show the Garage Scene toggle button in the status bar.
