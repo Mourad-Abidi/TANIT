@@ -79,14 +79,105 @@ pub use tanit_engine::plugin::github::{FetchError, HttpGet};
 
 // ---- versions ---------------------------------------------------------------------------------
 
+/// NATO phonetic release generations in order (see `VERSIONING.md`).
+const NATO_GENERATIONS: [&str; 26] = [
+    "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliett", "Kilo", "Lima", "Mike", "November", "Oscar",
+    "Papa", "Quebec", "Romeo", "Sierra", "Tango", "Uniform", "Victor", "Whiskey", "Xray", "Yankee", "Zulu",
+];
+
+/// A parsed NATO phonetic release version (from either a Git tag like `vAlpha1.0` / `vZulu4.5`
+/// or its Cargo SemVer mapping like `1.0.0-alpha` / `4.5-zulu`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct NatoVersion {
+    generation: usize,
+    major: u64,
+    minor: u64,
+    patch: u64,
+    dev: bool,
+}
+
+impl NatoVersion {
+    fn key(self) -> (usize, u64, u64, u64) {
+        (self.generation, self.major, self.minor, self.patch)
+    }
+
+    fn display(self) -> String {
+        let name = NATO_GENERATIONS[self.generation];
+        if self.patch == 0 {
+            format!("{name}{}.{}", self.major, self.minor)
+        } else {
+            format!("{name}{}.{}.{}", self.major, self.minor, self.patch)
+        }
+    }
+}
+
+fn nato_index(name: &str) -> Option<usize> {
+    NATO_GENERATIONS.iter().position(|g| g.eq_ignore_ascii_case(name))
+}
+
+fn parse_nato_version(v: &str) -> Option<NatoVersion> {
+    let raw = v.trim();
+    let s = raw.strip_prefix('v').unwrap_or(raw);
+    let s = s.split('+').next().unwrap_or(s);
+    if s.is_empty() {
+        return None;
+    }
+
+    // Form 1: NATO tag (`Alpha1.0`, `Zulu4.5`, `Alpha1.0.1`, `Alpha1.5-dev`)
+    let letters_end = s.find(|c: char| !c.is_ascii_alphabetic()).unwrap_or(s.len());
+    if letters_end > 0 {
+        let generation = nato_index(&s[..letters_end])?;
+        let rest = &s[letters_end..];
+        let (nums, dev) = match rest.split_once('-') {
+            Some((n, pre)) if pre == "dev" => (n, true),
+            Some(_) => return None,
+            None => (rest, false),
+        };
+        let mut parts = nums.split('.');
+        let major = parts.next()?.parse::<u64>().ok()?;
+        let minor = parts.next()?.parse::<u64>().ok()?;
+        let patch = match parts.next() {
+            Some(p) => p.parse::<u64>().ok()?,
+            None => 0,
+        };
+        if parts.next().is_some() {
+            return None;
+        }
+        return Some(NatoVersion { generation, major, minor, patch, dev });
+    }
+
+    // Form 2: Cargo SemVer mapping (`1.0.0-alpha`, `1.0-alpha`, `4.5.0-zulu`, `1.0.1-alpha-dev`)
+    let (nums, pre) = s.split_once('-')?;
+    let (codename, dev) = match pre.split_once('-') {
+        Some((c, "dev")) => (c, true),
+        Some(_) => return None,
+        None => (pre, false),
+    };
+    let generation = nato_index(codename)?;
+    let mut parts = nums.split('.');
+    let major = parts.next()?.parse::<u64>().ok()?;
+    let minor = parts.next()?.parse::<u64>().ok()?;
+    let patch = match parts.next() {
+        Some(p) => p.parse::<u64>().ok()?,
+        None => 0,
+    };
+    if parts.next().is_some() {
+        return None;
+    }
+    Some(NatoVersion { generation, major, minor, patch, dev })
+}
+
 /// Returns the stability classification of a version string ("STABLE" or "UNSTABLE — NOT FOR PRODUCTION").
 pub fn stability_status(version: &str) -> &'static str {
+    if let Some(nato) = parse_nato_version(version) {
+        return if nato.major == 1 && nato.minor == 0 && !nato.dev { "STABLE" } else { "UNSTABLE — NOT FOR PRODUCTION" };
+    }
     let clean = version.trim().strip_prefix('v').unwrap_or(version.trim());
     if clean.ends_with("1.0") || clean.ends_with("1.0.0") { "STABLE" } else { "UNSTABLE — NOT FOR PRODUCTION" }
 }
 
-/// A version as TANIT's tags and builds spell it: `0.10.0`, `v0.11.0-rc.1`,
-/// `0.9.0-nightly.20261014.36.1`, or `vAlpha1.0`.
+/// A version as TANIT's SemVer-based callers spell it: `0.10.0`, `v0.11.0-rc.1`,
+/// `0.9.0-nightly.20261014.36.1`, or `1.0.0-alpha`.
 pub fn parse_version(v: &str) -> Option<semver::Version> {
     let v = v.trim();
     semver::Version::parse(v.strip_prefix('v').unwrap_or(v)).ok()
@@ -104,13 +195,17 @@ pub fn comparable(v: &semver::Version) -> semver::Version {
     v
 }
 
-/// Where the release notes of `version` are: its own release page for a release build (stable,
-/// candidate and nightly releases are all tagged `v<version>`), else, for a development build or
-/// a string that is not a version, the release history.
+/// Where the release notes of `version` are: its own release page for a release build (NATO tags
+/// such as `vAlpha1.0` / `vZulu4.5`, or SemVer tags `v<version>`), else the release history.
 pub fn release_notes_url(version: &str, _release_build: bool) -> String {
     const HISTORY: &str = "https://github.com/Tanit-Engineering/TANIT/releases";
-    if parse_version(version).is_some() && version.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+')) {
-        format!("{HISTORY}/tag/v{version}")
+    if let Some(nato) = parse_nato_version(version) {
+        return format!("{HISTORY}/tag/v{}", nato.display());
+    }
+    let trimmed = version.trim();
+    let stripped = trimmed.strip_prefix('v').unwrap_or(trimmed);
+    if parse_version(trimmed).is_some() && stripped.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+')) {
+        format!("{HISTORY}/tag/v{stripped}")
     } else {
         HISTORY.to_string()
     }
@@ -118,24 +213,32 @@ pub fn release_notes_url(version: &str, _release_build: bool) -> String {
 
 /// `latest` (a release tag) is a stable release newer than the `current` build.
 pub fn is_newer(latest: &str, current: &str) -> bool {
+    if let (Some(latest), Some(current)) = (parse_nato_version(latest), parse_nato_version(current)) {
+        return !latest.dev && latest.key() > current.key();
+    }
     let (Some(latest), Some(current)) = (parse_version(latest), parse_version(current)) else { return false };
     latest.pre.is_empty() && latest > comparable(&current)
 }
 
-/// This build's version: the release workflow's `SOLIDCRAFT_VERSION` (with any nightly suffix)
+/// This build's version: the release workflow's `TANIT_VERSION` (with any nightly suffix)
 /// when it built this binary, else the crate version.
 pub fn current_version() -> &'static str {
     option_env!("TANIT_VERSION").filter(|v| !v.is_empty()).unwrap_or(env!("CARGO_PKG_VERSION"))
 }
 
-/// This build's display version as shown in the UI (e.g. `Alpha1.0`).
+/// This build's display version as shown in the UI (e.g. `Alpha1.0`, `Zulu4.5`).
 pub fn display_version() -> &'static str {
-    match current_version() {
-        "1.0.0-alpha" | "1.0-alpha" => "Alpha1.0",
-        "1.5.0-alpha" | "1.5-alpha" => "Alpha1.5",
-        "3.5.0-bravo" | "3.5-bravo" => "Bravo3.5",
-        other => other.trim_start_matches('v'),
-    }
+    static DISPLAY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    DISPLAY
+        .get_or_init(|| {
+            let current = current_version();
+            if let Some(nato) = parse_nato_version(current) {
+                nato.display()
+            } else {
+                current.trim_start_matches('v').to_string()
+            }
+        })
+        .as_str()
 }
 
 /// The release workflow built this binary (`TANIT_VERSION` is set there). Anything else is a
@@ -558,7 +661,7 @@ impl Release {
             return Err(FetchError::Failed("the latest release is a prerelease".into()));
         }
         let tag = s("tag_name");
-        if parse_version(&tag).is_none() {
+        if parse_nato_version(&tag).is_none() && parse_version(&tag).is_none() {
             return Err(FetchError::Failed(format!("the latest release's tag `{}` isn't a version", tag.chars().take(40).collect::<String>())));
         }
         let mut notes = s("body");
@@ -1148,7 +1251,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     let (closed, answer) =
         ui_kit::Window::new(id, "update", tr!("update.title")).cards(1.7).actions(ok, cancel, apply).wrap_actions().show(ctx, true, |ui| {
             ui_kit::text(ui, &tr!("update.available", version = release.version()), ui_kit::Text::Report("available", false));
-            ui_kit::text(ui, &tr!("update.you_have", version = current_version()), ui_kit::Text::Note("have"));
+            ui_kit::text(ui, &tr!("update.you_have", version = display_version()), ui_kit::Text::Note("have"));
             ui_kit::list_frame(ui, "release_notes", |ui| {
                 ui.set_width(ui.available_width());
                 egui::ScrollArea::vertical().max_height(260.0).auto_shrink([false, true]).show(ui, |ui| {
@@ -1279,7 +1382,7 @@ fn show_check_status(app: &mut SolveApp, ctx: &egui::Context) {
     let (closed, action) =
         ui_kit::Window::new(id, "update", tr!("update.check_for_updates")).cards(1.7).actions("", tr!("ui.close"), None).show(ctx, true, |ui| {
             ui_kit::text(ui, &message, ui_kit::Text::Report("check_status", warning));
-            ui_kit::text(ui, &tr!("update.you_have", version = current_version()), ui_kit::Text::Note("have"));
+            ui_kit::text(ui, &tr!("update.you_have", version = display_version()), ui_kit::Text::Note("have"));
         });
     if let Some(area) = ctx.memory(|m| m.area_rect(id)) {
         crate::scenario::publish_rect("update:window", area);
@@ -1314,13 +1417,13 @@ pub fn prefs_rows(app: &mut SolveApp, ui: &mut egui::Ui) {
     } else if policy == Some(false) {
         tr!("policy.updates_off").to_string()
     } else if can && let Some(manager) = app.updater.managed_by().map(str::to_string) {
-        tr!("update.prefs_managed", version = current_version(), manager = &manager)
+        tr!("update.prefs_managed", version = display_version(), manager = &manager)
     } else if can {
-        tr!("update.prefs_note", version = current_version(), kind = kind.label())
+        tr!("update.prefs_note", version = display_version(), kind = kind.label())
     } else if let InstallKind::Flatpak(id) = &kind {
-        tr!("update.prefs_flatpak", version = current_version(), command = &format!("flatpak update {id}"))
+        tr!("update.prefs_flatpak", version = display_version(), command = &format!("flatpak update {id}"))
     } else {
-        tr!("update.prefs_dev", version = current_version())
+        tr!("update.prefs_dev", version = display_version())
     };
     ui.horizontal_wrapped(|ui| {
         if can {

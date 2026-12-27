@@ -2148,7 +2148,7 @@ pub fn run() -> eframe::Result {
             log::warn!("policy: LogFolder {} can't be written; the log stays in the data folder", folder.display());
         }
     }
-    log::info!("TANIT {} ({}) started", tanit_ui_egui::help::VERSION, tanit_ui_egui::help::commit());
+    log::info!("TANIT {} ({}) started", tanit_ui_egui::update::display_version(), tanit_ui_egui::help::commit());
     if let Some(why) = ignored_command_line {
         log::warn!("startup: {why}; the command line is ignored");
     }

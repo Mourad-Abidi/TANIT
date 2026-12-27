@@ -137,7 +137,7 @@ fi
 TARBALL_PATH="$DIST/$BASENAME.tar.gz"
 if has tar || has flatpak || has snap; then
   mkdir -p "$WORK/tar"
-  cp -R "$STAGE" "$WORK/tar/$BASENAME"
+  cp -R "$STAGE/usr" "$WORK/tar/$BASENAME"
   tar -C "$WORK/tar" -czf "$WORK/tar/$BASENAME.tar.gz" "$BASENAME"
   if has tar; then
     cp "$WORK/tar/$BASENAME.tar.gz" "$DIST/$BASENAME.tar.gz"

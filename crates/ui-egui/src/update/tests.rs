@@ -18,6 +18,60 @@ fn versions_compare_as_semver() {
 }
 
 #[test]
+fn nato_versions_parse_compare_and_link() {
+    assert_eq!(parse_nato_version("vAlpha1.0").map(NatoVersion::display).as_deref(), Some("Alpha1.0"));
+    assert_eq!(parse_nato_version("1.0.0-alpha").map(NatoVersion::display).as_deref(), Some("Alpha1.0"));
+    assert_eq!(parse_nato_version("1.0-alpha").map(NatoVersion::display).as_deref(), Some("Alpha1.0"));
+    assert_eq!(parse_nato_version("vZulu4.5").map(NatoVersion::display).as_deref(), Some("Zulu4.5"));
+    assert_eq!(parse_nato_version("4.5-zulu").map(NatoVersion::display).as_deref(), Some("Zulu4.5"));
+    assert_eq!(parse_nato_version("vAlpha1.0.1").map(NatoVersion::display).as_deref(), Some("Alpha1.0.1"));
+    assert_eq!(parse_nato_version("not-a-nato-tag"), None);
+
+    assert!(!is_newer("vAlpha1.0", "1.0.0-alpha"));
+    assert!(!is_newer("vAlpha1.0", "vAlpha1.0"));
+    assert!(is_newer("vAlpha1.0.1", "1.0.0-alpha"));
+    assert!(is_newer("vAlpha1.5", "vAlpha1.0"));
+    assert!(is_newer("vBravo1.0", "vAlpha4.5"));
+    assert!(is_newer("vZulu4.5", "vAlpha1.0"));
+    assert!(!is_newer("vAlpha1.5-dev+abc1234", "vAlpha1.0"));
+
+    assert_eq!(release_notes_url("1.0.0-alpha", true), "https://github.com/Tanit-Engineering/TANIT/releases/tag/vAlpha1.0");
+    assert_eq!(release_notes_url("vAlpha1.0", true), "https://github.com/Tanit-Engineering/TANIT/releases/tag/vAlpha1.0");
+    assert_eq!(release_notes_url("vZulu4.5", true), "https://github.com/Tanit-Engineering/TANIT/releases/tag/vZulu4.5");
+    assert_eq!(release_notes_url("4.5-zulu", true), "https://github.com/Tanit-Engineering/TANIT/releases/tag/vZulu4.5");
+
+    let r = Release::parse(
+        json!({
+            "tag_name": "vAlpha1.0",
+            "html_url": "https://github.com/Tanit-Engineering/TANIT/releases/tag/vAlpha1.0",
+            "draft": false,
+            "prerelease": false,
+            "assets": []
+        })
+        .to_string()
+        .as_bytes(),
+    )
+    .unwrap();
+    assert_eq!(r.tag, "vAlpha1.0");
+    assert_eq!(r.page, "https://github.com/Tanit-Engineering/TANIT/releases/tag/vAlpha1.0");
+
+    let z = Release::parse(
+        json!({
+            "tag_name": "vZulu4.5",
+            "html_url": "https://github.com/Tanit-Engineering/TANIT/releases/tag/vZulu4.5",
+            "draft": false,
+            "prerelease": false,
+            "assets": []
+        })
+        .to_string()
+        .as_bytes(),
+    )
+    .unwrap();
+    assert_eq!(z.tag, "vZulu4.5");
+    assert_eq!(z.page, "https://github.com/Tanit-Engineering/TANIT/releases/tag/vZulu4.5");
+}
+
+#[test]
 fn nightlies_count_as_the_release_they_follow() {
     // Built from main after 0.10.0: not nagged about 0.10.0 itself.
     assert!(!is_newer("v0.10.0", "0.10.0-nightly.20261015.37.1"));
@@ -1149,8 +1203,8 @@ fn unavailable_preferences_show_disabled_update_controls_and_real_values() {
             assert!(h.widget("Up to date").is_none(), "unavailability is not a successful check");
             let note = match &kind {
                 InstallKind::Web => tanit_ui_text::tr_by_id("update.prefs_web").to_string(),
-                InstallKind::Flatpak(id) => tr!("update.prefs_flatpak", version = current_version(), command = &format!("flatpak update {id}")),
-                _ => tr!("update.prefs_dev", version = current_version()),
+                InstallKind::Flatpak(id) => tr!("update.prefs_flatpak", version = display_version(), command = &format!("flatpak update {id}")),
+                _ => tr!("update.prefs_dev", version = display_version()),
             };
             assert!(
                 tree.nodes.iter().any(|(_, node)| node.role() == Role::Button && node.label() == Some(note.as_str()) && !node.is_disabled()),
