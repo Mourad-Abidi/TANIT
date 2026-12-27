@@ -324,7 +324,7 @@ jobs:
     name: macOS arm64 (build)
     if: needs.prepare.outputs.run_macos_arm64 == 'true'
     runs-on: macos-15
-    timeout-minutes: 180
+    timeout-minutes: 240
     env:
       TANIT_VERSION: ${{ needs.prepare.outputs.cargo }}
       VERSION: ${{ needs.prepare.outputs.cargo }}
@@ -349,7 +349,7 @@ jobs:
     name: macOS x86_64 (build)
     if: needs.prepare.outputs.run_macos_x86_64 == 'true'
     runs-on: macos-15
-    timeout-minutes: 180
+    timeout-minutes: 240
     env:
       TANIT_VERSION: ${{ needs.prepare.outputs.cargo }}
       VERSION: ${{ needs.prepare.outputs.cargo }}
@@ -377,7 +377,7 @@ jobs:
       needs.prepare.result == 'success' &&
       (needs.macos-arm64.result == 'success' || needs.macos-x86_64.result == 'success')
     runs-on: macos-15
-    timeout-minutes: 180
+    timeout-minutes: 240
     env:
       TANIT_VERSION: ${{ needs.prepare.outputs.cargo }}
       VERSION: ${{ needs.prepare.outputs.cargo }}
@@ -445,7 +445,7 @@ jobs:
     name: Web zip and Python wheel
     if: needs.prepare.outputs.run_web == 'true' || needs.prepare.outputs.run_python == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 240
     env:
       TANIT_VERSION: ${{ needs.prepare.outputs.cargo }}
       VERSION: ${{ needs.prepare.outputs.cargo }}
