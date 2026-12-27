@@ -593,7 +593,7 @@ jobs:
           { echo "NOT FOR PRODUCTION USE. Experimental weekly / unstable release: expect bugs, crashes and breaking changes."; echo; cat body.md; } > notes.md
           gh release edit "$TAG" --notes-file notes.md --prerelease --latest=false
       - name: Generate build provenance attestation
-        uses: actions/attest-build-provenance@c0022718e268f763e00cfbe31d9313b0bf6318e4 # v2.2.0
+        uses: actions/attest-build-provenance@520d128f165991a6c774bcb264f323e3d70747f4 # v2.2.0
         with:
           subject-path: out/*
       - name: Publish draft release (un-draft)
