@@ -10,6 +10,22 @@ macro_rules! status_bar_preferences {
         $next! { $($rest),* ; $($fields)*
             /// Battery saver mode (false = Off, true = On).
             battery_saver: bool = false, PAGE_STATUS_BAR;
+            /// Garage Scene ambient bounce intensity (0.1 to 1.5).
+            garage_ambient: f32 = 0.55, PAGE_STATUS_BAR, accept(0.1..=1.5);
+            /// Keep the Scene Mode camera inside the enclosed garage walls, floor and ceiling.
+            garage_confine_camera: bool = true, PAGE_STATUS_BAR;
+            /// Optional custom garage GLB file path (empty uses bundled TANIT garage).
+            garage_custom_glb: String = String::new(), PAGE_STATUS_BAR;
+            /// Garage Scene overhead light intensity (0.2 to 2.5).
+            garage_light_intensity: f32 = 1.0, PAGE_STATUS_BAR, accept(0.2..=2.5);
+            /// Garage Scene rendering quality ("low", "medium", "high", "ultra").
+            garage_quality: String = "high".into(), PAGE_STATUS_BAR;
+            /// Show the 3D move/rotate gizmo in Garage Scene Mode.
+            garage_show_gizmo: bool = true, PAGE_STATUS_BAR;
+            /// Show the Garage Scene toggle button in the status bar.
+            garage_status_button: bool = true, PAGE_STATUS_BAR;
+            /// Edge clearance margin in mm when auto-placing on the workbench mat or floor.
+            garage_zone_margin_mm: f64 = 25.0, PAGE_STATUS_BAR, accept(0.0..=200.0);
             /// Grid cell size in mm (1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0).
             grid_cell_size: f64 = 5.0, PAGE_STATUS_BAR;
             /// Grid dynamic plane orientation scaling (false = Off, true = On).

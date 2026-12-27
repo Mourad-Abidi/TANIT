@@ -487,6 +487,8 @@ perfermance	false
 performance	false
 log	false
 creative	false
+garage_off	false
+garage_on	false
 tanit_cursor_on	false
 tanit_cursor_off	false
 suggestions_on	false

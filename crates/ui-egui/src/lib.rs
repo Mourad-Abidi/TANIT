@@ -139,6 +139,7 @@ mod finish_field;
 mod font_literals_tests;
 pub mod fonts;
 pub mod forms_prototype;
+pub mod garage_scene;
 pub use tanit_ui_kit::frame;
 pub mod frame_rate;
 pub mod gizmo;
@@ -973,6 +974,8 @@ pub struct SolveApp {
     pub(crate) view_ribbons: std::collections::BTreeMap<(u64, u64), workspace::ViewRibbon>,
     /// The custom view navigator's body (kept with the preferences).
     pub view_gizmo: view_gizmo::State,
+    /// Modular 3D Garage Scene Mode state (camera save/restore, placement, gizmo offset).
+    pub garage: garage_scene::GarageState,
     /// Seconds since start, as of this frame.
     pub now: f64,
     /// The views around opening the open sketch. Leaving it goes back to the earlier one as the
@@ -1535,6 +1538,7 @@ impl SolveApp {
             sketch_refreshes: Default::default(),
             stopped_sketch_refreshes: Default::default(),
             view_gizmo: view_gizmo::State::default(),
+            garage: garage_scene::GarageState::default(),
             now: 0.0,
             pre_sketch_cam: None,
             sketch_last_views: Default::default(),
@@ -2885,6 +2889,10 @@ impl SolveApp {
             Ok(v) if id.starts_with("settings.profile.") => settings_profiles::command(self, id, &v),
             // The view navigator is the app's too.
             Ok(v) if id == "view.navigator" => view_gizmo::command(self, &v),
+            Ok(_) if id == "view.scene_mode" => {
+                garage_scene::toggle(self);
+                Ok(serde_json::json!({ "enabled": garage_scene::on(self) }))
+            }
             // The History timeline bar is a panel of the layout: closing it from its host menu
             // left no way back, so this command opens or closes it (#25216). If the layout refuses
             // the reopen (e.g. dock full or panel unavailable), propagate the error so the caller
@@ -6116,10 +6124,11 @@ impl SolveApp {
         }
         let mut slots = documents::live_view_picture_slots(self);
         slots.extend(view_windows::retain_picture_slots(self));
-        if let Some(state) = state
-            && let Some(renderer) = state.renderer.write().callback_resources.get_mut::<tanit_viewport_gpu::view::Renderer>()
-        {
-            renderer.retain_views(&slots);
+        if let Some(state) = state {
+            if let Some(renderer) = state.renderer.write().callback_resources.get_mut::<tanit_viewport_gpu::view::Renderer>() {
+                renderer.retain_views(&slots);
+            }
+            garage_scene::sync_gpu(self, state);
         }
     }
 
