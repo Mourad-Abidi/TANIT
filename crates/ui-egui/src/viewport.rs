@@ -3755,7 +3755,7 @@ fn patch_blocks(app: &mut SolveApp, published: &mut PublishedBlocks, changed: &[
 /// model, and vertex markers (the flags [`BodyDraw::key`] and [`BodyDraw::build`] take).
 fn block_flags(app: &SolveApp) -> (bool, bool, bool, bool) {
     let (shaded, edges) = match app.ui.visual_style {
-        1 => (true, false),
+        1 | 4 => (true, false),
         2 => (false, true),
         _ => (true, true),
     };
@@ -4122,7 +4122,7 @@ fn body_scene(
     let active_bodies = active_body_names(app);
     let (_, thin_bodies) = thin_edges(app, st);
     let (shaded, edges) = match app.ui.visual_style {
-        1 => (true, false),
+        1 | 4 => (true, false),
         2 => (false, true),
         _ => (true, true),
     };
@@ -11455,6 +11455,15 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
             }
             None => {
                 painter.add(egui_wgpu::Callback::new_paint_callback(rect, ViewportCallback(frame)));
+            }
+        }
+        // In Rendered visual style (5), composite the live raytraced preview over the viewport.
+        if app.ui.visual_style == 5 {
+            if ui.input(|i| i.pointer.any_down() || i.smooth_scroll_delta != egui::Vec2::ZERO) {
+                crate::render_workspace::live::hold_navigation(app);
+            }
+            if crate::render_workspace::live::has_picture(app) {
+                crate::render_workspace::live::paint(app, ui, rect);
             }
         }
 

@@ -29,6 +29,7 @@ pub mod concurrent;
 mod device_lost;
 mod environment;
 pub mod garage;
+pub mod textured_mesh;
 pub mod pbr;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod select;

@@ -3708,6 +3708,10 @@ pub struct Renderer {
     garage_lighting: [f32; 2],
     /// Monotonic revision bumped whenever garage state/path changes.
     garage_rev: u64,
+    /// Lazily created textured mesh body renderer (only allocated when a design has textures).
+    textured_meshes: Option<crate::textured_mesh::TexturedMeshesGpu>,
+    /// Monotonic revision bumped whenever textured mesh bodies change.
+    textured_rev: u64,
     /// Why the last `prepare` could not upload a scene (the device refused a buffer), if so.
     refused_upload: Option<String>,
     /// What the last frame drew ([`Renderer::stats`]).
@@ -5014,6 +5018,8 @@ impl Renderer {
                 garage_quality: crate::garage::GarageQuality::High,
                 garage_lighting: [0.55, 1.0],
                 garage_rev: 0,
+                textured_meshes: None,
+                textured_rev: 0,
                 refused_upload: None,
                 ao: ao.join(),
                 ground_ao: ground_ao.join(),
@@ -5803,6 +5809,21 @@ impl Renderer {
         self.garage.is_some()
     }
 
+    /// Synchronize textured imported mesh bodies with the GPU cache. Lazily initializes the
+    /// pipeline only when `meshes` is non-empty; clears it when empty.
+    pub fn sync_textured_meshes(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, meshes: &[crate::textured_mesh::GpuTexturedMesh]) {
+        if meshes.is_empty() {
+            if self.textured_meshes.take().is_some() {
+                self.textured_rev = self.textured_rev.wrapping_add(1);
+            }
+            return;
+        }
+        let gpu = self.textured_meshes.get_or_insert_with(|| crate::textured_mesh::TexturedMeshesGpu::new(device, self.target));
+        if gpu.sync(device, queue, meshes) {
+            self.textured_rev = self.textured_rev.wrapping_add(1);
+        }
+    }
+
     fn prepare_frame(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, encoder: &mut wgpu::CommandEncoder, frame: &Frame, isolated: bool) {
         let res = self;
         let cb = frame;
@@ -5816,7 +5837,8 @@ impl Renderer {
         // WebGL and scenes without GPU placement culling draw from the current camera alone.
         // The motion timer expiring need not invalidate such a picture.
         let key = picture_key(cb, cb.occlusion && res.pic.model.gpu_cull.is_some())
-            ^ (res.garage_rev.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ u64::from(res.garage_active));
+            ^ (res.garage_rev.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ u64::from(res.garage_active))
+            ^ (res.textured_rev.wrapping_mul(0xbf58_476d_1ce4_e5b9));
         if can_reuse(res.pic.ss_ready && res.pic.ss.is_some(), res.pic.ss_key, key) {
             // A still frame shows the picture as it is; the first one filters it down once.
             let filter = res.pic.ss_scaled && res.pic.cached.is_none();
@@ -5862,6 +5884,14 @@ impl Renderer {
             ));
         }
         res.uniform_bgl.environment.upload(queue);
+        if let Some(tm) = &res.textured_meshes
+            && !tm.is_empty()
+        {
+            let srgb_out = !res.target.format.is_srgb();
+            let rev = reversed_depth(res.target.depth);
+            let gpu_vp = gpu_view_proj_turned(cb.view_proj, cb.turned_depth, rev);
+            tm.update_globals(queue, gpu_vp, cb.back, srgb_out);
+        }
         if res.garage_active
             && let Some(g) = &res.garage
         {
@@ -6412,6 +6442,14 @@ impl Renderer {
         }
         pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
         tris(pass, &res.pbr, &m.pbr);
+        if let Some(tm) = &res.textured_meshes
+            && !tm.is_empty()
+        {
+            tm.draw(pass);
+            pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
+            pass.set_bind_group(1, &res.access_bind, &[]);
+            pass.set_bind_group(2, &res.ao.maps.bind, &[]);
+        }
         if !cb.product {
             if res.garage_active
                 && let Some(g) = &res.garage

@@ -1277,6 +1277,7 @@ fn add_mesh(
     unit: Option<(&'static str, f64)>,
     origin: bool,
     crease_angle: Option<f64>,
+    read_textures: bool,
 ) -> Result<Value> {
     let err = |e: tanit_io::IoError| EngineError::Other(format!("{path}: {e}"));
     let gltf = tanit_io::is_gltf_path(path);
@@ -1286,25 +1287,25 @@ fn add_mesh(
     // A mesh file is read up to the limit for STEP and import files, which Preferences raise
     // (#17446, #14548).
     let bytes = tanit_io::limits::read(path, tanit_io::limits::Kind::Step).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
-    let (mut mf, plan, looks, mut prepared) = if gltf {
+    let (mut mf, plan, looks, textures, mut prepared) = if gltf {
         let dir = std::path::Path::new(path).parent().map(std::path::Path::to_path_buf).unwrap_or_default();
         let mut load =
             |name: &str| tanit_io::limits::read(&dir.join(name).to_string_lossy(), tanit_io::limits::Kind::Step).map_err(|e| e.to_string());
-        let mut g = tanit_io::read_gltf(&bytes, path, &mut load).map_err(err)?;
+        let mut g = tanit_io::read_gltf_with_textures(&bytes, path, read_textures, &mut load).map_err(err)?;
         if !import::mesh_plan_fits(&g.plan) {
             g.flatten();
         }
-        (g.feature, Some(g.plan), g.looks, None)
+        (g.feature, Some(g.plan), g.looks, g.textures, None)
     } else if usd {
         let (mut g, y_up) = tanit_io::read_usd(&bytes, path).map_err(err)?;
         file_y_up = y_up;
         if !import::mesh_plan_fits(&g.plan) {
             g.flatten();
         }
-        (g.feature, Some(g.plan), g.looks, None)
+        (g.feature, Some(g.plan), g.looks, Vec::new(), None)
     } else {
         let (feature, prepared) = tanit_io::mesh_import_feature_in_prepared(&bytes, path, unit.map_or(1.0, |(_, mm)| mm)).map_err(err)?;
-        (feature, None, Vec::new(), prepared)
+        (feature, None, Vec::new(), Vec::new(), prepared)
     };
     drop(bytes);
     if let Some(angle) = crease_angle
@@ -1335,10 +1336,22 @@ fn add_mesh(
     let (id, placed) = import::add_in_component(s, mf.kind, &fname, mf.body_names, &[], &[], &[], &cname, tree, false)?;
     let bodies = created_bodies(s, id);
     // The materials' looks, body by body (the bodies are built in the file's order).
-    if looks.iter().any(Option::is_some) && bodies.len() == looks.len() {
-        for (body, look) in bodies.iter().zip(looks) {
-            if let Some(look) = look {
-                s.doc_mut().appearances.bodies.insert(body.clone(), look);
+    let has_looks = looks.iter().any(Option::is_some) && bodies.len() == looks.len();
+    let has_textures = read_textures && textures.iter().any(Option::is_some) && bodies.len() == textures.len();
+    if has_looks || has_textures {
+        let apps = &mut s.doc_mut().appearances;
+        if has_looks {
+            for (body, look) in bodies.iter().zip(looks) {
+                if let Some(look) = look {
+                    apps.bodies.insert(body.clone(), look);
+                }
+            }
+        }
+        if has_textures {
+            for (body, tex) in bodies.iter().zip(textures) {
+                if let Some(tex) = tex {
+                    apps.mesh_textures.insert(body.clone(), tex);
+                }
             }
         }
         s.refresh();
@@ -1517,7 +1530,7 @@ fn insert_mesh(s: &mut Session, p: &Value) -> Result<Value> {
         };
         return serde_json::to_value(reply).map_err(|e| bad(cmd, e.to_string()));
     }
-    add_mesh(s, path, str_(p, "name"), up, unit, mesh_origin(p, cmd)?, crease_angle)
+    add_mesh(s, path, str_(p, "name"), up, unit, mesh_origin(p, cmd)?, crease_angle, mesh_textures(p, cmd)?)
 }
 
 fn stl_to_step(_s: &mut Session, p: &Value) -> Result<Value> {
@@ -1539,7 +1552,7 @@ fn stl_to_step(_s: &mut Session, p: &Value) -> Result<Value> {
     };
     let unit = mesh_units(p, input, cmd)?;
     let mut converted = Session::default();
-    let imported = add_mesh(&mut converted, input, None, None, unit, false, None)?;
+    let imported = add_mesh(&mut converted, input, None, None, unit, false, None, false)?;
     let body_values = imported.get("created_bodies").and_then(Value::as_array).ok_or_else(|| bad(cmd, "mesh import returned no body list"))?;
     let bodies = body_values
         .iter()
@@ -1567,6 +1580,15 @@ pub(crate) fn mesh_crease_angle(value: Option<&Value>) -> std::result::Result<Op
             .filter(|v| v.is_finite() && (0.0..=180.0).contains(v))
             .map(Some)
             .ok_or("crease_angle_degrees must be between 0 and 180 degrees"),
+    }
+}
+
+/// `textures`: whether a glTF/GLB import loads and displays embedded base-colour textures.
+fn mesh_textures(p: &Value, cmd: &str) -> Result<bool> {
+    match p.get("textures") {
+        None | Some(Value::Null) => Ok(true),
+        Some(Value::Bool(v)) => Ok(*v),
+        Some(_) => Err(bad(cmd, "`textures` must be true or false")),
     }
 }
 
@@ -2567,7 +2589,7 @@ fn open(s: &mut Session, p: &Value) -> Result<Value> {
             let r = if geometry == tanit_io::UsdGeometry::Exact {
                 add_usd_exact(&mut fresh, path, None, mesh_up(p, path, "doc.open")?, mesh_origin(p, "doc.open")?)?
             } else {
-                add_mesh(&mut fresh, path, None, mesh_up(p, path, "doc.open")?, units, mesh_origin(p, "doc.open")?, None)?
+                add_mesh(&mut fresh, path, None, mesh_up(p, path, "doc.open")?, units, mesh_origin(p, "doc.open")?, None, mesh_textures(p, "doc.open")?)?
             };
             (fresh, r)
         };

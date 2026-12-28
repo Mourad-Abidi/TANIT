@@ -27,16 +27,19 @@ macro_rules! slot {
     };
 }
 
-/// The engine's style ids in index order (`ui.visual_style` 0..3), with the English menu label.
-pub(crate) const VISUAL_STYLES: [(&str, &str); 4] = [
+/// The engine's style ids in index order (`ui.visual_style` 0..5), with the English menu label.
+pub(crate) const VISUAL_STYLES: [(&str, &str); 6] = [
     ("shaded_with_edges", "Shaded with edges"),
     ("shaded", "Shaded"),
     ("wireframe", "Wireframe"),
     ("shaded_with_hidden_edges", "Shaded with hidden edges"),
+    ("textured", "Textured"),
+    ("rendered", "Rendered"),
 ];
 
 /// Each visual style's icon, in [`VISUAL_STYLES`] order.
-const VISUAL_STYLE_ICONS: [&str; 4] = ["style_shaded_edges", "style_shaded", "style_wireframe", "style_hidden_edges"];
+const VISUAL_STYLE_ICONS: [&str; 6] =
+    ["style_shaded_edges", "style_shaded", "style_wireframe", "style_hidden_edges", "textured_off", "rendered_off"];
 
 /// The icon of visual style `style`; the first style's for an unknown one.
 pub(crate) fn visual_style_icon(style: u8) -> &'static str {

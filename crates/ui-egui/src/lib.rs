@@ -635,6 +635,8 @@ pub struct UiState {
     pub pick_mode: tanit_engine::PickMode,
     /// 0: shaded with edges, 1: shaded, 2: wireframe, 3: shaded with hidden edges.
     pub visual_style: u8,
+    /// Visual style to restore when toggling off Textured (4) or Rendered (5).
+    pub previous_visual_style: u8,
     /// A soft shadow on the ground under the model (seen from above).
     pub ground_shadow: bool,
     /// The world's up axis (Z or Y; #3): the camera, axis view, home view and ground follow it.
@@ -707,6 +709,7 @@ impl Default for UiState {
             lasso_select: false,
             pick_mode: Default::default(),
             visual_style: 0,
+            previous_visual_style: 0,
             ground_shadow: true,
             up_axis: Default::default(),
             agent_cursor: Default::default(),
@@ -2107,7 +2110,7 @@ impl SolveApp {
             self.autosave_minutes = m.clamp(0.0, 600.0);
         }
         if let Some(s) = v.get("visual_style").and_then(Value::as_u64) {
-            self.ui.visual_style = u8::try_from(s.min(3)).unwrap_or(0);
+            self.ui.visual_style = u8::try_from(s.min(5)).unwrap_or(0);
         }
         // Browser folders the user opened or closed.
         let keys = |k: &str| -> std::collections::BTreeSet<String> {
@@ -6121,9 +6124,63 @@ impl SolveApp {
         if let Some(state) = state {
             if let Some(renderer) = state.renderer.write().callback_resources.get_mut::<tanit_viewport_gpu::view::Renderer>() {
                 renderer.retain_views(&slots);
+                self.sync_mesh_textures(state, renderer);
             }
             garage_scene::sync_gpu(self, state);
         }
+    }
+
+    /// Upload textured imported mesh bodies (`appearances.mesh_textures`) to the GPU renderer.
+    fn sync_mesh_textures(&self, state: &egui_wgpu::RenderState, renderer: &mut tanit_viewport_gpu::view::Renderer) {
+        let textures = &self.session.doc.appearances.mesh_textures;
+        // Textures are shown when the status bar's "Textured" mode (visual_style == 4) is active,
+        // or in the Render workspace live preview. Other styles display the CAD geometry directly.
+        let show_textures = self.ui.visual_style == 4 || crate::render_workspace::active(self);
+        if textures.is_empty() || !show_textures {
+            renderer.sync_textured_meshes(&state.device, &state.queue, &[]);
+            return;
+        }
+        let Ok(st) = self.session.world_state() else {
+            return;
+        };
+        let mut items = Vec::with_capacity(st.bodies.len().min(textures.len() * 4));
+        for body in &st.bodies {
+            let tex = textures.get(&body.name).or_else(|| body.source_name.as_deref().and_then(|n| textures.get(n)));
+            let Some(tex) = tex else { continue };
+            if !self.body_visible(&body.name) {
+                continue;
+            }
+            let m = body.source_transform.as_ref();
+            let model = [
+                [m[0][0] as f32, m[0][1] as f32, m[0][2] as f32, m[0][3] as f32],
+                [m[1][0] as f32, m[1][1] as f32, m[1][2] as f32, m[1][3] as f32],
+                [m[2][0] as f32, m[2][1] as f32, m[2][2] as f32, m[2][3] as f32],
+                [m[3][0] as f32, m[3][1] as f32, m[3][2] as f32, m[3][3] as f32],
+            ];
+            let mut id = 0xcbf2_9ce4_8422_2325u64;
+            for b in body.name.bytes() {
+                id ^= u64::from(b);
+                id = id.wrapping_mul(0x0100_0000_01b3);
+            }
+            let version = (tex.rgba.as_ptr() as usize as u64) ^ (tex.positions.as_ptr() as usize as u64).rotate_left(17);
+            items.push(tanit_viewport_gpu::textured_mesh::GpuTexturedMesh {
+                id,
+                version,
+                width: tex.width,
+                height: tex.height,
+                rgba: std::sync::Arc::clone(&tex.rgba),
+                base_color: tex.base_color,
+                metallic: tex.metallic,
+                roughness: tex.roughness,
+                alpha_blend: tex.alpha_blend,
+                model,
+                positions: std::sync::Arc::clone(&tex.positions),
+                normals: std::sync::Arc::clone(&tex.normals),
+                uvs: std::sync::Arc::clone(&tex.uvs),
+                indices: std::sync::Arc::clone(&tex.triangles),
+            });
+        }
+        renderer.sync_textured_meshes(&state.device, &state.queue, &items);
     }
 
     /// Lay out the whole window.

@@ -282,7 +282,7 @@ pub use gltf_in::MeshPlan;
 pub use gltf_in::PlanPlace;
 pub use gltf_in::glb_container;
 pub use gltf_in::is_gltf_path;
-pub use gltf_in::read_gltf;
+pub use gltf_in::{read_gltf, read_gltf_with_textures};
 mod kicad_in;
 pub use kicad_in::DEFAULT_BOARD_COLOR;
 pub use kicad_in::KicadBoard;

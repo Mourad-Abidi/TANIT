@@ -153,6 +153,48 @@ impl ImportedLook {
     }
 }
 
+/// Embedded base-color texture and local-frame UV mesh data for an imported mesh body.
+/// Arrays are shared via `Arc` so document clones for undo/redo stay O(1).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct MeshTexture {
+    pub width: u32,
+    pub height: u32,
+    /// Straight RGBA8 pixels (`width * height * 4` bytes).
+    pub rgba: std::sync::Arc<[u8]>,
+    /// Linear RGBA base colour factor (glTF `baseColorFactor`).
+    pub base_color: [f32; 4],
+    pub metallic: f32,
+    pub roughness: f32,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub alpha_blend: bool,
+    /// Local-frame vertex positions (`x, y, z` per vertex, mm).
+    pub positions: std::sync::Arc<[f32]>,
+    /// Local-frame vertex normals (`nx, ny, nz` per vertex). Empty when absent.
+    #[serde(default, skip_serializing_if = "<[f32]>::is_empty")]
+    pub normals: std::sync::Arc<[f32]>,
+    /// Per-vertex texture coordinates (`u, v` per vertex).
+    pub uvs: std::sync::Arc<[f32]>,
+    /// Triangle vertex indices (three per triangle).
+    pub triangles: std::sync::Arc<[u32]>,
+}
+
+impl PartialEq for MeshTexture {
+    fn eq(&self, other: &Self) -> bool {
+        use std::sync::Arc;
+        self.width == other.width
+            && self.height == other.height
+            && self.base_color == other.base_color
+            && self.metallic == other.metallic
+            && self.roughness == other.roughness
+            && self.alpha_blend == other.alpha_blend
+            && (Arc::ptr_eq(&self.rgba, &other.rgba) || self.rgba == other.rgba)
+            && (Arc::ptr_eq(&self.positions, &other.positions) || self.positions == other.positions)
+            && (Arc::ptr_eq(&self.normals, &other.normals) || self.normals == other.normals)
+            && (Arc::ptr_eq(&self.uvs, &other.uvs) || self.uvs == other.uvs)
+            && (Arc::ptr_eq(&self.triangles, &other.triangles) || self.triangles == other.triangles)
+    }
+}
+
 /// The design's appearances.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Appearances {
@@ -164,11 +206,16 @@ pub struct Appearances {
     /// By component id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub components: BTreeMap<u64, Look>,
+    /// Embedded base-color textures on imported mesh bodies, keyed by body name.
+    /// Kept in memory only (not serialized as JSON arrays) so autosave, crash snapshots,
+    /// and undo history never blow up RAM encoding raw RGBA pixels and vertex buffers.
+    #[serde(skip)]
+    pub mesh_textures: BTreeMap<String, MeshTexture>,
 }
 
 impl Appearances {
     pub fn is_empty(&self) -> bool {
-        self.bodies.is_empty() && self.faces.is_empty() && self.components.is_empty()
+        self.bodies.is_empty() && self.faces.is_empty() && self.components.is_empty() && self.mesh_textures.is_empty()
     }
 
     /// Bound bulk appearance operations, including designs read from untrusted files.

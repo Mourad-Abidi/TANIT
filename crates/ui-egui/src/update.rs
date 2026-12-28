@@ -103,11 +103,7 @@ impl NatoVersion {
 
     fn display(self) -> String {
         let name = NATO_GENERATIONS[self.generation];
-        if self.patch == 0 {
-            format!("{name}{}.{}", self.major, self.minor)
-        } else {
-            format!("{name}{}.{}.{}", self.major, self.minor, self.patch)
-        }
+        if self.patch == 0 { format!("{name}{}.{}", self.major, self.minor) } else { format!("{name}{}.{}.{}", self.major, self.minor, self.patch) }
     }
 }
 
@@ -232,11 +228,7 @@ pub fn display_version() -> &'static str {
     DISPLAY
         .get_or_init(|| {
             let current = current_version();
-            if let Some(nato) = parse_nato_version(current) {
-                nato.display()
-            } else {
-                current.trim_start_matches('v').to_string()
-            }
+            if let Some(nato) = parse_nato_version(current) { nato.display() } else { current.trim_start_matches('v').to_string() }
         })
         .as_str()
 }
