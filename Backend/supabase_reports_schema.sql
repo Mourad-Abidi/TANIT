@@ -166,3 +166,23 @@ WITH CHECK (bucket_id = 'TANIT_report');
 CREATE POLICY "Allow public read from TANIT_report bucket"
 ON storage.objects FOR SELECT TO anon, authenticated
 USING (bucket_id = 'TANIT_report');
+
+-- 4. Optional snapshot table for GitHub release asset download counts across all platforms
+CREATE TABLE IF NOT EXISTS public.release_downloads (
+    tag TEXT NOT NULL,
+    asset_name TEXT NOT NULL,
+    platform TEXT NOT NULL,
+    download_count BIGINT NOT NULL DEFAULT 0,
+    updated_at TIMESTAMPTZ DEFAULT now(),
+    PRIMARY KEY (tag, asset_name)
+);
+
+ALTER TABLE public.release_downloads ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow public read on release_downloads" ON public.release_downloads;
+CREATE POLICY "Allow public read on release_downloads" ON public.release_downloads
+    FOR SELECT
+    TO anon, authenticated
+    USING (true);
+
+GRANT SELECT ON public.release_downloads TO anon, authenticated;

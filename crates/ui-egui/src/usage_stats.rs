@@ -371,11 +371,13 @@ fn system() -> (&'static str, &'static str, &'static str) {
 /// The report of `day` as it would be sent.
 pub fn report(store: &Store, day: &str, counted: &Day) -> Report {
     let (os, arch, platform) = system();
+    let base_version = crate::update::current_version();
+    let version = if cfg!(target_arch = "wasm32") { format!("{base_version}-web") } else { base_version.to_string() };
     Report {
         v: SCHEMA,
         install_id: store.install_id.clone(),
         day: day.to_string(),
-        version: crate::update::current_version().to_string(),
+        version,
         os: os.into(),
         arch: arch.into(),
         platform: platform.into(),

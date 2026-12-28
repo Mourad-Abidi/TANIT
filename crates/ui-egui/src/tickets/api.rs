@@ -33,11 +33,7 @@ pub fn short_ticket_number(id: &str) -> String {
 /// Website link that opens the Tickets page filtered to `ticket_number`.
 pub fn ticket_url(id: &str) -> String {
     let short = short_ticket_number(id);
-    if short.is_empty() {
-        TANIT_TICKETS_URL.to_string()
-    } else {
-        format!("{TANIT_TICKETS_URL}?q={short}")
-    }
+    if short.is_empty() { TANIT_TICKETS_URL.to_string() } else { format!("{TANIT_TICKETS_URL}?q={short}") }
 }
 
 /// Resolve active API key (defaults to publishable key, or env override if provided).
@@ -122,11 +118,8 @@ pub fn supabase_request(method: &'static str, table: &str, body: Option<Value>) 
     let url = format!("{}{table}", if base.ends_with('/') { base } else { format!("{base}/") });
     let key = api_key();
     let prefer = if method == "POST" && table.starts_with("reports") { "return=representation" } else { "return=minimal" };
-    let mut headers = vec![
-        ("Accept".to_string(), "application/json".to_string()),
-        ("apikey".to_string(), key.clone()),
-        ("Prefer".to_string(), prefer.to_string()),
-    ];
+    let mut headers =
+        vec![("Accept".to_string(), "application/json".to_string()), ("apikey".to_string(), key.clone()), ("Prefer".to_string(), prefer.to_string())];
     if !key.starts_with("sb_publishable_") {
         headers.push(("Authorization".to_string(), format!("Bearer {key}")));
     }
@@ -290,11 +283,7 @@ pub fn create_supabase_report(report: &super::payload::Outgoing) -> Request {
     }
 
     let is_urgent_kind = matches!(report_type, "bug" | "security");
-    let urgency = if is_urgent_kind {
-        json!(ticket.get("urgency").and_then(Value::as_u64).unwrap_or(2).clamp(1, 5))
-    } else {
-        Value::Null
-    };
+    let urgency = if is_urgent_kind { json!(ticket.get("urgency").and_then(Value::as_u64).unwrap_or(2).clamp(1, 5)) } else { Value::Null };
     let email = ticket.get("email").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(|s| json!(s.trim())).unwrap_or(Value::Null);
     let payload_body = json!({
         "type": report_type,

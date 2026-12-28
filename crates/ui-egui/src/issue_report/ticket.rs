@@ -211,11 +211,7 @@ pub fn log_lines(app: &SolveApp) -> Vec<String> {
 
 /// Replace a legacy `.sc` suffix with `.tn` for user-facing display/attachment names.
 fn display_design_name(name: String) -> String {
-    if let Some(stem) = name.strip_suffix(".sc") {
-        format!("{stem}.tn")
-    } else {
-        name
-    }
+    if let Some(stem) = name.strip_suffix(".sc") { format!("{stem}.tn") } else { name }
 }
 
 /// The design's file name as it goes with a report.
