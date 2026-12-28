@@ -238,7 +238,7 @@ pub fn create_supabase_report(report: &super::payload::Outgoing) -> Request {
     let report_type = ticket.get("type").and_then(Value::as_str).unwrap_or("issue");
     let title = ticket.get("title").and_then(Value::as_str).unwrap_or("Untitled Report");
     let description = ticket.get("body").and_then(Value::as_str).unwrap_or("");
-    let app_version = ticket.get("appVersion").and_then(Value::as_str).unwrap_or("1.0.0-alpha");
+    let app_version = ticket.get("appVersion").and_then(Value::as_str).unwrap_or("1.5.0-alpha");
     let os = ticket.get("os").and_then(Value::as_str).unwrap_or(std::env::consts::OS);
     let arch = std::env::consts::ARCH;
     let timestamp = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);

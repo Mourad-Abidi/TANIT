@@ -138,6 +138,9 @@ const UP_Y: OptionSpec = OptionSpec {
     kind: OptionKind::Choice { choices: &[("y", "The file has Y up"), ("z", "Keep the file's axes (Z up)")], default: 0 },
 };
 
+/// Whether to import and display embedded base-colour textures from a glTF/GLB file.
+const GLTF_TEXTURES: OptionSpec = OptionSpec { param: "textures", label: "Show textures", kind: OptionKind::Bool { default: true } };
+
 /// What imported bodies are named after (see [`crate::StepNames`]). The first choice is the
 /// command's own default (`auto`), which the dialog shows and, untouched, leaves the command to
 /// use; each other choice is then sent when picked.
@@ -379,7 +382,7 @@ pub static FORMATS: &[FormatSpec] = &[
         label: "glTF",
         extensions: &["glb", "gltf"],
         role: Role::Artifact,
-        import: Some(ImportSpec { target: ImportTarget::Mesh, options: &[UP_Y], native_only: false }),
+        import: Some(ImportSpec { target: ImportTarget::Mesh, options: &[UP_Y, GLTF_TEXTURES], native_only: false }),
         export: None,
     },
     // Writing is GLB only (one file); the glTF row above reads both, and stays the row a

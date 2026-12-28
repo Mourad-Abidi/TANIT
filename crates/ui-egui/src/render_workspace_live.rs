@@ -235,8 +235,15 @@ impl State {
     }
 }
 
+/// True when live raytracing is driven from the CAD viewport's Rendered visual style (5)
+/// rather than the dedicated Render workspace.
+fn viewport_live(app: &SolveApp) -> bool {
+    app.ui.visual_style == 5 && !super::active(app)
+}
 fn enabled(app: &SolveApp) -> bool {
-    !cfg!(target_arch = "wasm32") && !app.preferences.render_legacy_image_defaults && app.render_workspace.view.method != ImageMethod::Raster
+    !cfg!(target_arch = "wasm32")
+        && !app.preferences.render_legacy_image_defaults
+        && (app.render_workspace.view.method != ImageMethod::Raster || viewport_live(app))
 }
 fn rounded_size(rect: Rect) -> [u32; 2] {
     let width = f64::from(rect.width().max(1.0));
@@ -286,10 +293,13 @@ pub(crate) fn projection_rect(app: &SolveApp, rect: Rect) -> Rect {
 /// Build a separate, labelled live-size request. Final size, AA and saved intent are restored
 /// before returning, including on refusal. Effects are never removed to obtain a preview.
 fn request(app: &mut SolveApp) -> Result<Value, String> {
-    super::image_host(app, app.render_workspace.view.method)?;
+    let old_method = app.render_workspace.view.method;
+    let effective_method = if viewport_live(app) && old_method == ImageMethod::Raster { ImageMethod::CpuRaytrace } else { old_method };
+    super::image_host(app, effective_method)?;
     if app.session.model.is_stale() {
         return Err(tr!(app, "render.image_scene_stale").into());
     }
+    let old_transparent = app.render_workspace.view.transparent;
     let old_size = [app.render_workspace.view.draft.width, app.render_workspace.view.draft.height];
     if old_size.contains(&0) {
         return Err(tr!(app, "render.live.invalid_size").into());
@@ -308,6 +318,10 @@ fn request(app: &mut SolveApp) -> Result<Value, String> {
         app.viewport.rect.filter(|rect| rect.is_finite() && rect.is_positive()).ok_or_else(|| tr!(app, "render.live.waiting_canvas").to_string())?;
     let canvas = super::shot::render_rect(app, viewport);
     let live_size = size(app, canvas);
+    app.render_workspace.view.method = effective_method;
+    if viewport_live(app) {
+        app.render_workspace.view.transparent = true;
+    }
     app.render_workspace.view.draft.width = live_size[0];
     app.render_workspace.view.draft.height = live_size[1];
     if app.render_workspace.view.method == ImageMethod::CpuRaytrace && old_sampling.is_none() {
@@ -320,6 +334,8 @@ fn request(app: &mut SolveApp) -> Result<Value, String> {
         }
     }
     let result = super::image_request(app);
+    app.render_workspace.view.method = old_method;
+    app.render_workspace.view.transparent = old_transparent;
     app.render_workspace.view.draft.width = old_size[0];
     app.render_workspace.view.draft.height = old_size[1];
     app.render_workspace.view.raytrace.progressive = old_sampling;
@@ -384,7 +400,7 @@ pub(crate) fn tick(app: &mut SolveApp, ctx: &Context) {
     let now = ctx.input(|input| input.time);
     tick_at(app, ctx, now);
 }
-pub(super) fn hold_navigation(app: &mut SolveApp) {
+pub(crate) fn hold_navigation(app: &mut SolveApp) {
     app.render_workspace.live.held_camera = Some(app.cam);
 }
 fn tick_at(app: &mut SolveApp, ctx: &Context, now: f64) {
@@ -409,7 +425,7 @@ fn tick_at(app: &mut SolveApp, ctx: &Context, now: f64) {
         }
         return;
     }
-    if !enabled(app) || !super::active(app) {
+    if !enabled(app) || !(super::active(app) || app.ui.visual_style == 5) {
         state.reset();
         state.suspended = true;
         state.poll_capture();
@@ -433,10 +449,10 @@ fn tick_at(app: &mut SolveApp, ctx: &Context, now: f64) {
         request: request.as_ref().cloned().unwrap_or_else(|error| json!({"error":error})),
     };
     state.observe(identity, now);
-    let suspended = app.render_workspace.view.live_paused
+    let in_render_ws = super::active(app);
+    let suspended = (in_render_ws
+        && (app.render_workspace.view.live_paused || app.render_workspace.view.result || app.render_workspace.view.compare.is_some()))
         || ribbon::busy(app)
-        || app.render_workspace.view.result
-        || app.render_workspace.view.compare.is_some()
         || app.file_load.busy()
         || app.file_picker.is_some()
         || app.saving.is_some()
@@ -589,12 +605,12 @@ pub(crate) fn paint(app: &mut SolveApp, ui: &egui::Ui, rect: Rect) {
 }
 pub(crate) fn has_picture(app: &SolveApp) -> bool {
     let state = &app.render_workspace.live;
+    let paused = super::active(app) && app.render_workspace.view.live_paused;
     enabled(app)
         && state.picture.as_ref().is_some_and(|picture| {
             // Outside a navigation gesture, keep the last observed request on screen until
             // the next tick observes the camera change. Picking still checks the camera now.
-            app.render_workspace.view.live_paused
-                || (state.held_camera.is_none() && (picture.generation == state.generation || picture.camera == app.cam))
+            paused || (state.held_camera.is_none() && (picture.generation == state.generation || picture.camera == app.cam))
         })
 }
 /// The model on the Live canvas is a framing aid until the renderer supplies the lighting.

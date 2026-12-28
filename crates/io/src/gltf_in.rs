@@ -15,7 +15,7 @@
 //!
 //! Materials: one body per mesh and material; the material's base colour (linear in glTF,
 //! sRGB here), alpha (blended materials only) and metallic/roughness factors give the body's
-//! look. Textures are not read.
+//! look. Embedded base-colour textures are decoded when requested.
 
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
@@ -25,7 +25,7 @@ use cad_values::Vec3;
 use gltf::accessor::{DataType, Dimensions};
 use gltf::mesh::Mode;
 use serde::de;
-use tanit_doc::appearance::Look;
+use tanit_doc::appearance::{Look, MeshTexture};
 use tanit_doc::{Mat, MeshData, mat_mul};
 
 use crate::{IoError, MeshFeature, Result};
@@ -51,6 +51,14 @@ const MAX_COMPONENT_DEPTH: usize = 32;
 const MAX_DEPTH: usize = 64;
 /// Most components one file makes.
 const MAX_COMPONENTS: usize = 5_000;
+/// Largest texture edge (pixels) decoded from a glTF file.
+const MAX_TEXTURE_DIM: u32 = 4096;
+/// Largest encoded image buffer (bytes) decoded from a glTF file.
+const MAX_TEXTURE_BYTES: usize = 64 * 1024 * 1024;
+/// Hard cap on total decoded RGBA8 texture memory across one glTF file (bytes).
+const MAX_TOTAL_TEXTURE_BYTES: usize = 256 * 1024 * 1024;
+/// Hard cap on image decoder scratch allocation per image (bytes).
+const MAX_TEXTURE_DECODE_ALLOC: u64 = 256 * 1024 * 1024;
 /// Millimetres in a metre.
 const MM: f64 = 1000.0;
 
@@ -90,6 +98,8 @@ pub struct GltfImport {
     pub plan: MeshPlan,
     /// Each body's look from its material (`None`: no material).
     pub looks: Vec<Option<Look>>,
+    /// Each body's embedded base-colour texture and local-frame UV mesh (`None`: no texture).
+    pub textures: Vec<Option<MeshTexture>>,
 }
 
 impl GltfImport {
@@ -120,7 +130,7 @@ impl GltfImport {
                         .0
                         .iter()
                         .flat_map(|n| {
-                            let v = tanit_doc::apply_vector(&frame, Vec3::new(n[0], n[1], n[2]));
+                            let v = tanit_doc::apply_vector(&frame, Vec3::new(f64::from(n[0]), f64::from(n[1]), f64::from(n[2])));
                             [v.x, v.y, v.z]
                         })
                         .collect();
@@ -137,6 +147,32 @@ impl GltfImport {
                     .collect();
             }
         }
+        for (tex, slot) in self.textures.iter_mut().zip(&self.plan.bodies) {
+            let Some(tex) = tex else { continue };
+            let Some(frame) = slot.and_then(|s| world.get(s).copied().flatten()) else { continue };
+            if !tex.normals.is_empty() {
+                tex.normals = tex
+                    .normals
+                    .as_chunks::<3>()
+                    .0
+                    .iter()
+                    .flat_map(|n| {
+                        let v = tanit_doc::apply_vector(&frame, Vec3::new(f64::from(n[0]), f64::from(n[1]), f64::from(n[2])));
+                        [v.x as f32, v.y as f32, v.z as f32]
+                    })
+                    .collect();
+            }
+            tex.positions = tex
+                .positions
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .flat_map(|p| {
+                    let q = tanit_doc::apply_point(&frame, Vec3::new(f64::from(p[0]), f64::from(p[1]), f64::from(p[2])));
+                    [q.x as f32, q.y as f32, q.z as f32]
+                })
+                .collect();
+        }
         self.plan = MeshPlan::default();
     }
 }
@@ -149,6 +185,12 @@ pub type Loader<'a> = &'a mut dyn FnMut(&str) -> std::result::Result<Vec<u8>, St
 /// file does). External buffers are read through `load`. The file may be as large as the limit for
 /// STEP and import files ([`crate::limits`], #17446).
 pub fn read_gltf(bytes: &[u8], file: &str, load: Loader<'_>) -> Result<GltfImport> {
+    read_gltf_with_textures(bytes, file, true, load)
+}
+
+/// Like [`read_gltf`], with explicit control over whether embedded base-colour textures are
+/// decoded and attached to bodies.
+pub fn read_gltf_with_textures(bytes: &[u8], file: &str, read_textures: bool, load: Loader<'_>) -> Result<GltfImport> {
     crate::limits::check(crate::limits::Kind::Step, bytes.len() as u64).map_err(|e| IoError::Invalid(format!("glTF {e}")))?;
     let (json, blob) = if bytes.starts_with(b"glTF") { split_glb(bytes)? } else { (bytes, None) };
     let doc = parse_document(json)?;
@@ -162,6 +204,10 @@ pub fn read_gltf(bytes: &[u8], file: &str, load: Loader<'_>) -> Result<GltfImpor
         buffers: Buffers { blob, data: HashMap::new(), total: 0, load },
         meshes: Vec::new(),
         looks: Vec::new(),
+        textures: Vec::new(),
+        decoded_images: HashMap::new(),
+        decoded_texture_bytes: 0,
+        read_textures,
         plan: MeshPlan::default(),
         keys: HashMap::new(),
         has_mesh: HashMap::new(),
@@ -203,7 +249,7 @@ pub fn read_gltf(bytes: &[u8], file: &str, load: Loader<'_>) -> Result<GltfImpor
     if reader.cut_off {
         warnings.push(format!("the node tree is too large or too deep: only the first {MAX_PLACEMENTS} placements were read"));
     }
-    if doc.textures().len() > 0 {
+    if doc.textures().len() > 0 && !reader.textures.iter().any(Option::is_some) {
         warnings.push("textures are not imported: bodies take their materials' base colours".into());
     }
     if doc.skins().len() > 0 || doc.animations().len() > 0 {
@@ -219,6 +265,7 @@ pub fn read_gltf(bytes: &[u8], file: &str, load: Loader<'_>) -> Result<GltfImpor
         feature: MeshFeature { name, body_names, kind: tanit_doc::FeatureKind::MeshImport { file: file_name, meshes: reader.meshes }, warnings },
         plan: reader.plan,
         looks: reader.looks,
+        textures: reader.textures,
     })
 }
 
@@ -571,11 +618,21 @@ fn charge_key_work(work: &mut usize) -> Result<()> {
     Ok(())
 }
 
+struct DecodedImage {
+    width: u32,
+    height: u32,
+    rgba: std::sync::Arc<[u8]>,
+}
+
 struct Reader<'d, 'a, 'l> {
     doc: &'d gltf::Document,
     buffers: Buffers<'a, 'l>,
     meshes: Vec<MeshData>,
     looks: Vec<Option<Look>>,
+    textures: Vec<Option<MeshTexture>>,
+    decoded_images: HashMap<usize, Option<DecodedImage>>,
+    decoded_texture_bytes: usize,
+    read_textures: bool,
     plan: MeshPlan,
     /// Instance keys of the components made, to their slots.
     keys: HashMap<u64, usize>,
@@ -744,7 +801,8 @@ impl<'d> Reader<'d, '_, '_> {
         }
         let flip = det3(bake) < 0.0;
         // Primitives by material, in the order they first appear.
-        let mut groups: Vec<(Option<usize>, Vec<Vec3>, Vec<[u32; 3]>)> = Vec::new();
+        // Tuple: (material, positions, normals, uvs, triangles, has_uvs, has_normals).
+        let mut groups: Vec<(Option<usize>, Vec<Vec3>, Vec<[f32; 3]>, Vec<[f32; 2]>, Vec<[u32; 3]>, bool, bool)> = Vec::new();
         for (k, prim) in mesh.primitives().enumerate() {
             let tris = match self.primitive(&prim) {
                 Ok(Some(t)) => t,
@@ -758,24 +816,46 @@ impl<'d> Reader<'d, '_, '_> {
             let at = match groups.iter().position(|g| g.0 == material) {
                 Some(at) => at,
                 None => {
-                    groups.push((material, Vec::new(), Vec::new()));
+                    groups.push((material, Vec::new(), Vec::new(), Vec::new(), Vec::new(), false, false));
                     groups.len() - 1
                 }
             };
             let Some(group) = groups.get_mut(at) else { continue };
             let offset = u32::try_from(group.1.len()).map_err(|_| IoError::Invalid("glTF mesh too large".into()))?;
-            group.1.extend(tris.0.iter().map(|p| tanit_doc::apply_point(bake, *p)));
-            group.2.extend(tris.1.iter().map(|t| {
+            let (pos, nrm, uv, indices) = tris;
+            group.1.extend(pos.iter().map(|p| tanit_doc::apply_point(bake, *p)));
+            if nrm.len() == pos.len() {
+                group.6 = true;
+                group.2.extend(nrm.iter().map(|n| {
+                    let v = tanit_doc::apply_vector(bake, Vec3::new(f64::from(n[0]), f64::from(n[1]), f64::from(n[2])));
+                    let len = (v.x * v.x + v.y * v.y + v.z * v.z).sqrt();
+                    if len.is_finite() && len > 1e-12 {
+                        [(v.x / len) as f32, (v.y / len) as f32, (v.z / len) as f32]
+                    } else {
+                        [0.0, 0.0, 1.0]
+                    }
+                }));
+            } else {
+                group.2.resize(group.1.len(), [0.0, 0.0, 1.0]);
+            }
+            if uv.len() == pos.len() {
+                group.5 = true;
+                group.3.extend(uv);
+            } else {
+                group.3.resize(group.1.len(), [0.0, 0.0]);
+            }
+            group.4.extend(indices.iter().map(|t| {
                 let t = t.map(|i| i + offset);
                 if flip { [t[0], t[2], t[1]] } else { t }
             }));
         }
         let several = groups.len() > 1;
-        for (k, (material, positions, triangles)) in groups.into_iter().enumerate() {
+        for (k, (material, positions, normals, uvs, triangles, has_uvs, has_normals)) in groups.into_iter().enumerate() {
             if triangles.is_empty() {
                 continue;
             }
-            let look = material.and_then(|m| self.doc.materials().nth(m)).map(|m| look_of(&m));
+            let mat_ref = material.and_then(|m| self.doc.materials().nth(m));
+            let look = mat_ref.as_ref().map(look_of);
             let name = if several {
                 let suffix = look.as_ref().map(|l| l.name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| format!("{}", k + 1));
                 format!("{base} ({suffix})")
@@ -786,23 +866,157 @@ impl<'d> Reader<'d, '_, '_> {
                 self.skipped.push(format!("mesh `{name}`: {e}"));
                 continue;
             }
+            let corner_normals: std::sync::Arc<[f64]> = if has_normals && normals.len() == positions.len() {
+                let mut cn = Vec::with_capacity(triangles.len().saturating_mul(9));
+                for t in &triangles {
+                    for &vi in t {
+                        let n = normals.get(vi as usize).copied().unwrap_or([0.0, 0.0, 1.0]);
+                        cn.push(f64::from(n[0]));
+                        cn.push(f64::from(n[1]));
+                        cn.push(f64::from(n[2]));
+                    }
+                }
+                cn.into()
+            } else {
+                Default::default()
+            };
+            let tex = if self.read_textures && has_uvs {
+                mat_ref.as_ref().and_then(|m| {
+                    let pbr = m.pbr_metallic_roughness();
+                    let info = pbr.base_color_texture()?;
+                    let img = self.decode_image(info.texture().source().index())?;
+                    let alpha_blend = matches!(m.alpha_mode(), gltf::material::AlphaMode::Blend);
+                    Some(MeshTexture {
+                        width: img.width,
+                        height: img.height,
+                        rgba: img.rgba,
+                        base_color: pbr.base_color_factor(),
+                        metallic: pbr.metallic_factor(),
+                        roughness: pbr.roughness_factor(),
+                        alpha_blend,
+                        positions: positions.iter().flat_map(|p| [p.x as f32, p.y as f32, p.z as f32]).collect(),
+                        normals: if has_normals { normals.into_iter().flatten().collect() } else { Default::default() },
+                        uvs: uvs.into_iter().flatten().collect(),
+                        triangles: triangles.iter().flatten().copied().collect(),
+                    })
+                })
+            } else {
+                None
+            };
             self.meshes.push(MeshData {
                 name,
                 positions: positions.iter().flat_map(|p| [p.x, p.y, p.z]).collect(),
                 triangles: triangles.iter().flatten().copied().collect(),
                 color: look.as_ref().map(Look::rgb),
-                corner_normals: Default::default(),
+                corner_normals,
                 fan_diagonals: Default::default(),
             });
             self.looks.push(look);
+            self.textures.push(tex);
             self.plan.bodies.push(slot);
         }
         Ok(())
     }
 
-    /// A primitive's vertices (file units) and triangles; `None` for points and lines.
+    /// Decode and cache a glTF image referenced by `baseColorTexture`.
+    fn decode_image(&mut self, index: usize) -> Option<DecodedImage> {
+        if let Some(cached) = self.decoded_images.get(&index) {
+            return cached.as_ref().map(|d| DecodedImage { width: d.width, height: d.height, rgba: std::sync::Arc::clone(&d.rgba) });
+        }
+        let img = self.doc.images().nth(index)?;
+        let raw_bytes: Option<Vec<u8>> = match img.source() {
+            gltf::image::Source::View { view, .. } => {
+                let start = view.offset();
+                let end = start.checked_add(view.length())?;
+                if view.length() > MAX_TEXTURE_BYTES {
+                    self.skipped.push(format!(
+                        "texture {index}: size ({} MiB) exceeds the {} MiB limit and was skipped",
+                        view.length() / (1024 * 1024),
+                        MAX_TEXTURE_BYTES / (1024 * 1024)
+                    ));
+                    None
+                } else {
+                    let data = self.buffers.get(&view.buffer()).ok()?;
+                    data.get(start..end).filter(|s| s.len() <= MAX_TEXTURE_BYTES).map(<[u8]>::to_vec)
+                }
+            }
+            gltf::image::Source::Uri { uri, .. } => {
+                if let Some(rest) = uri.strip_prefix("data:") {
+                    let (_, payload) = rest.split_once(";base64,")?;
+                    match base64(payload) {
+                        Some(b) if b.len() <= MAX_TEXTURE_BYTES => Some(b),
+                        Some(b) => {
+                            self.skipped.push(format!(
+                                "texture {index}: size ({} MiB) exceeds the {} MiB limit and was skipped",
+                                b.len() / (1024 * 1024),
+                                MAX_TEXTURE_BYTES / (1024 * 1024)
+                            ));
+                            None
+                        }
+                        None => None,
+                    }
+                } else {
+                    let rel = relative_path(uri).ok()?;
+                    match (self.buffers.load)(&rel) {
+                        Ok(b) if b.len() <= MAX_TEXTURE_BYTES => Some(b),
+                        Ok(b) => {
+                            self.skipped.push(format!(
+                                "texture {index} ({rel}): size ({} MiB) exceeds the {} MiB limit and was skipped",
+                                b.len() / (1024 * 1024),
+                                MAX_TEXTURE_BYTES / (1024 * 1024)
+                            ));
+                            None
+                        }
+                        Err(e) => {
+                            self.skipped.push(format!("texture {index} ({rel}): could not be read ({e})"));
+                            None
+                        }
+                    }
+                }
+            }
+        };
+        let decoded = raw_bytes.and_then(|bytes| {
+            let mut reader = image::ImageReader::new(std::io::Cursor::new(&bytes)).with_guessed_format().ok()?;
+            let mut limits = image::Limits::default();
+            limits.max_image_width = Some(MAX_TEXTURE_DIM);
+            limits.max_image_height = Some(MAX_TEXTURE_DIM);
+            limits.max_alloc = Some(MAX_TEXTURE_DECODE_ALLOC);
+            reader.limits(limits);
+            let im = match reader.decode() {
+                Ok(im) => im,
+                Err(e) => {
+                    self.skipped.push(format!("texture {index}: exceeded decode limit ({MAX_TEXTURE_DIM} px max) or failed to decode: {e}"));
+                    return None;
+                }
+            };
+            let w = im.width();
+            let h = im.height();
+            if w == 0 || h == 0 || w > MAX_TEXTURE_DIM || h > MAX_TEXTURE_DIM {
+                self.skipped.push(format!("texture {index}: dimensions {w}x{h} exceed the {MAX_TEXTURE_DIM} px limit and were skipped"));
+                return None;
+            }
+            let rgba_bytes = (w as usize).checked_mul(h as usize).and_then(|p| p.checked_mul(4))?;
+            let next_total = self.decoded_texture_bytes.checked_add(rgba_bytes)?;
+            if next_total > MAX_TOTAL_TEXTURE_BYTES {
+                self.skipped.push(format!(
+                    "texture {index}: model texture memory exceeded the {} MiB limit; remaining textures were skipped",
+                    MAX_TOTAL_TEXTURE_BYTES / (1024 * 1024)
+                ));
+                return None;
+            }
+            let rgba = im.to_rgba8();
+            self.decoded_texture_bytes = next_total;
+            Some(DecodedImage { width: rgba.width(), height: rgba.height(), rgba: std::sync::Arc::from(rgba.into_raw()) })
+        });
+        let out = decoded.as_ref().map(|d| DecodedImage { width: d.width, height: d.height, rgba: std::sync::Arc::clone(&d.rgba) });
+        self.decoded_images.insert(index, decoded);
+        out
+    }
+
+    /// A primitive's vertices (file units), optional normals, optional UVs, and triangles; `None`
+    /// for points and lines.
     #[allow(clippy::type_complexity)]
-    fn primitive(&mut self, prim: &gltf::Primitive<'_>) -> std::result::Result<Option<(Vec<Vec3>, Vec<[u32; 3]>)>, String> {
+    fn primitive(&mut self, prim: &gltf::Primitive<'_>) -> std::result::Result<Option<(Vec<Vec3>, Vec<[f32; 3]>, Vec<[f32; 2]>, Vec<[u32; 3]>)>, String> {
         let mode = prim.mode();
         if !matches!(mode, Mode::Triangles | Mode::TriangleStrip | Mode::TriangleFan) {
             return Ok(None);
@@ -811,6 +1025,19 @@ impl<'d> Reader<'d, '_, '_> {
         let raw = self.accessor(&acc, Dimensions::Vec3)?;
         let positions: Vec<Vec3> = raw.as_chunks::<3>().0.iter().map(|c| Vec3::new(c[0], c[1], c[2])).collect();
         let n = positions.len();
+        let normals: Option<Vec<[f32; 3]>> = prim
+            .get(&gltf::Semantic::Normals)
+            .and_then(|a| self.accessor(&a, Dimensions::Vec3).ok())
+            .map(|vals| vals.as_chunks::<3>().0.iter().map(|c| [c[0] as f32, c[1] as f32, c[2] as f32]).collect())
+            .filter(|v: &Vec<[f32; 3]>| v.len() == n);
+        let uvs: Option<Vec<[f32; 2]>> = if self.read_textures {
+            prim.get(&gltf::Semantic::TexCoords(0))
+                .and_then(|a| self.accessor(&a, Dimensions::Vec2).ok())
+                .map(|vals| vals.as_chunks::<2>().0.iter().map(|c| [c[0] as f32, c[1] as f32]).collect())
+                .filter(|v: &Vec<[f32; 2]>| v.len() == n)
+        } else {
+            None
+        };
         let indices: Vec<u32> = match prim.indices() {
             Some(a) => {
                 if !matches!(a.data_type(), DataType::U8 | DataType::U16 | DataType::U32) {
@@ -846,11 +1073,19 @@ impl<'d> Reader<'d, '_, '_> {
         // Only the vertices used.
         let mut map: HashMap<u32, u32> = HashMap::new();
         let mut used = Vec::new();
+        let mut used_nrm = Vec::new();
+        let mut used_uv = Vec::new();
         for t in &mut tris {
             for i in t.iter_mut() {
                 let next = used.len() as u32;
                 *i = *map.entry(*i).or_insert_with(|| {
                     used.push(positions.get(*i as usize).copied().unwrap_or(Vec3::ZERO));
+                    if let Some(ns) = &normals {
+                        used_nrm.push(ns.get(*i as usize).copied().unwrap_or([0.0, 0.0, 1.0]));
+                    }
+                    if let Some(us) = &uvs {
+                        used_uv.push(us.get(*i as usize).copied().unwrap_or([0.0, 0.0]));
+                    }
                     next
                 });
             }
@@ -860,7 +1095,7 @@ impl<'d> Reader<'d, '_, '_> {
         if self.vertices > MAX_VERTICES || self.triangles > MAX_TRIANGLES {
             return Err(format!("more than {MAX_TRIANGLES} triangles or {MAX_VERTICES} vertices in all"));
         }
-        Ok(Some((used, tris)))
+        Ok(Some((used, used_nrm, used_uv, tris)))
     }
 
     /// An accessor's values (`dims` per element) as numbers; normalized integers as fractions.

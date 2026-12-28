@@ -832,7 +832,8 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             // 3. Pick filters dropup trigger
             let filter_active = app.viewport.context_menu.is_some() && app.menu.target == Target::SelectionMode;
             let filter_btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
-            let filter_resp = show_status_icon_button(ui, filter_btn_rect, "pick_btn_filter", "filter", filter_active, false, "Pick filters", &t);
+            let filter_resp =
+                show_status_icon_button(ui, filter_btn_rect, "pick_btn_filter", "pick_filter", filter_active, false, "Pick filters", &t);
             tanit_ui_registry::publish_target("status:pick_filters", filter_btn_rect);
             if filter_resp.clicked() {
                 let target = Target::SelectionMode;
@@ -849,27 +850,56 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             ui.painter().vline(x_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
             x_cursor += 8.0 * s;
 
-            // Shading mode buttons
-            let current_style = app.ui.visual_style; // 0: shaded_with_edges, 1: shaded, 2: wireframe, 3: hidden_edges
+            // Shading mode buttons (0..=5)
+            let current_style = app.ui.visual_style;
             let shading_modes = [
-                ("style_shaded_edges", "Shaded with edges", current_style == 0),
-                ("style_shaded", "Shaded", current_style == 1),
-                ("style_wireframe", "Wireframe", current_style == 2),
-                ("style_hidden_edges", "Shaded with hidden edges", current_style == 3),
+                ("shaded_edges", "shaded_with_edges", "Shaded with edges", current_style == 0),
+                ("shaded", "shaded", "Shaded", current_style == 1),
+                ("wireframe", "wireframe", "Wireframe", current_style == 2),
+                ("hidden_edges", "shaded_with_hidden_edges", "Shaded with hidden edges", current_style == 3),
+                ("textured", "textured", "Textured", current_style == 4),
+                ("rendered", "rendered", "Rendered (live viewport render)", current_style == 5),
             ];
 
-            for (mode, label, active) in shading_modes {
+            for (mode, cmd_style, label, active) in shading_modes {
                 let btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(SHADING_BTN_WIDTH * s, 20.0 * s));
                 let resp = show_status_icon_button(ui, btn_rect, &format!("shade_btn_{mode}"), mode, active, false, label, &t);
                 if resp.clicked() {
-                    let cmd_style = match mode {
-                        "style_shaded_edges" => "shaded_with_edges",
-                        "style_shaded" => "shaded",
-                        "style_wireframe" => "wireframe",
-                        "style_hidden_edges" => "shaded_with_hidden_edges",
+                    let style_name = |idx: u8| match idx {
+                        1 => "shaded",
+                        2 => "wireframe",
+                        3 => "shaded_with_hidden_edges",
                         _ => "shaded_with_edges",
                     };
-                    let _ = app.run("view.visual_style", serde_json::json!({"style": cmd_style}));
+                    match mode {
+                        "textured" => {
+                            if current_style == 4 {
+                                let prev = if app.ui.previous_visual_style < 4 { app.ui.previous_visual_style } else { 0 };
+                                let _ = app.run("view.visual_style", serde_json::json!({"style": style_name(prev)}));
+                            } else if app.session.doc.appearances.mesh_textures.is_empty() {
+                                app.set_status("Model has no texture", false);
+                            } else {
+                                if current_style < 4 {
+                                    app.ui.previous_visual_style = current_style;
+                                }
+                                let _ = app.run("view.visual_style", serde_json::json!({"style": "textured"}));
+                            }
+                        }
+                        "rendered" => {
+                            if current_style == 5 {
+                                let prev = if app.ui.previous_visual_style < 4 { app.ui.previous_visual_style } else { 0 };
+                                let _ = app.run("view.visual_style", serde_json::json!({"style": style_name(prev)}));
+                            } else {
+                                if current_style < 4 {
+                                    app.ui.previous_visual_style = current_style;
+                                }
+                                let _ = app.run("view.visual_style", serde_json::json!({"style": "rendered"}));
+                            }
+                        }
+                        _ => {
+                            let _ = app.run("view.visual_style", serde_json::json!({"style": cmd_style}));
+                        }
+                    }
                 }
                 x_cursor += 26.0 * s;
             }
@@ -931,16 +961,70 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
                     _ => false,
                 });
             let isolate_enabled = can_iso || isolating;
-            let isolate_icon = if isolating { "unisolate" } else { "isolate" };
             let isolate_tooltip = if isolating { "Exit Isolation" } else { "Isolate" };
 
             let isolate_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
             let isolate_resp =
-                show_status_icon_button(ui, isolate_rect, "status_btn_isolate", isolate_icon, isolate_active, !isolate_enabled, isolate_tooltip, &t);
+                show_status_icon_button(ui, isolate_rect, "status_btn_isolate", "isolate", isolate_active, !isolate_enabled, isolate_tooltip, &t);
             tanit_ui_registry::publish_target("status:isolate", isolate_rect);
             if isolate_resp.clicked() && isolate_enabled {
                 let command = if isolating { "browser.unisolate" } else { "browser.isolate" };
                 let _ = app.run(command, serde_json::json!({}));
+            }
+            x_cursor += 26.0 * s;
+
+            let fit_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
+            let fit_resp = show_status_icon_button(ui, fit_rect, "status_btn_fit_all", "fit_all", false, false, "Fit all", &t);
+            tanit_ui_registry::publish_target("status:fit_all", fit_rect);
+            if fit_resp.clicked() {
+                let _ = app.run("view.fit", serde_json::json!({}));
+            }
+            x_cursor += 26.0 * s;
+
+            // Divider before grid / projection / home buttons
+            x_cursor += 4.0 * s;
+            ui.painter().vline(x_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
+            x_cursor += 8.0 * s;
+
+            // Grid toggle button
+            let grid_on = if let Some(_sketch) = crate::sketch_view::active_sketch(app) {
+                !crate::viewport::active_view(app).hide_grid
+            } else {
+                app.ui.show_grid
+            };
+            let grid_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
+            let grid_resp = show_status_icon_button(ui, grid_rect, "status_btn_grid", "grid", grid_on, false, "Grid", &t);
+            tanit_ui_registry::publish_target("status:grid", grid_rect);
+            if grid_resp.clicked() {
+                let _ = app.run("view.grid", serde_json::json!({"on": !grid_on}));
+            }
+            x_cursor += 26.0 * s;
+
+            // Projection toggle buttons: Perspective & Orthographic (mutually exclusive)
+            let is_persp = app.perspective_view();
+            let persp_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
+            let persp_resp = show_status_icon_button(ui, persp_rect, "status_btn_perspective", "perspective", is_persp, false, "Perspective", &t);
+            tanit_ui_registry::publish_target("status:perspective", persp_rect);
+            if persp_resp.clicked() && !is_persp {
+                let _ = app.run("view.perspective", serde_json::json!({"enabled": true}));
+            }
+            x_cursor += 26.0 * s;
+
+            let ortho_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
+            let ortho_resp = show_status_icon_button(ui, ortho_rect, "status_btn_orthographic", "isometric", !is_persp, false, "Orthographic", &t);
+            tanit_ui_registry::publish_target("status:orthographic", ortho_rect);
+            if ortho_resp.clicked() && is_persp {
+                let _ = app.run("view.perspective", serde_json::json!({"enabled": false}));
+            }
+            x_cursor += 26.0 * s;
+
+            // Home view button (same action as navigation cube Home; green when current camera matches Home)
+            let at_home = is_home_view(app);
+            let home_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
+            let home_resp = show_status_icon_button(ui, home_rect, "status_btn_home", "home", at_home, false, "Home view", &t);
+            tanit_ui_registry::publish_target("status:home", home_rect);
+            if home_resp.clicked() {
+                app.animate_view("home");
             }
             x_cursor += 26.0 * s;
 
@@ -1455,7 +1539,41 @@ fn paint_shading_icon(painter: &egui::Painter, rect: Rect, mode: &str, color: Co
         | "select_components_on"
         | "select_sketch_on"
         | "garage_off"
-        | "garage_on" => {
+        | "garage_on"
+        | "pick_filter_off"
+        | "pick_filter_on"
+        | "shaded_edges_off"
+        | "shaded_edges_on"
+        | "shaded_off"
+        | "shaded_on"
+        | "wireframe_off"
+        | "wireframe_on"
+        | "hidden_edges_off"
+        | "hidden_edges_on"
+        | "textured_off"
+        | "textured_on"
+        | "rendered_off"
+        | "rendered_on"
+        | "orbit_off"
+        | "orbit_on"
+        | "pan_off"
+        | "pan_on"
+        | "zoom_off"
+        | "zoom_on"
+        | "spin_off"
+        | "spin_on"
+        | "isolate_off"
+        | "isolate_on"
+        | "fit_all_off"
+        | "fit_all_on"
+        | "grid_off"
+        | "grid_on"
+        | "perspective_off"
+        | "perspective_on"
+        | "isometric_off"
+        | "isometric_on"
+        | "home_off"
+        | "home_on" => {
             let icon_rect = Rect::from_center_size(c, egui::Vec2::splat(16.0_f32.min(rect.width()).min(rect.height())));
             crate::icons::paint_icon(painter, icon_rect, mode, 1.0);
         }
@@ -1500,6 +1618,28 @@ fn paint_grid_control_icon(painter: &egui::Painter, rect: Rect, key: &str, fill_
     }
 }
 
+/// Returns true when the active camera matches the design's saved Home view or default ISO Home.
+fn is_home_view(app: &SolveApp) -> bool {
+    const ANG_EPS: f64 = 0.02;
+    let angle_diff = |a: f64, b: f64| (a - b).sin().atan2((a - b).cos()).abs();
+    if let Some(target) = tanit_engine::view::home_view(&app.session) {
+        let ang_ok = angle_diff(app.cam.yaw, target.yaw) < ANG_EPS
+            && angle_diff(app.cam.pitch, target.pitch) < ANG_EPS
+            && angle_diff(app.cam.roll, target.roll) < ANG_EPS;
+        let dist_tol = target.distance.abs().max(1.0) * 0.02;
+        let dist_ok = (app.cam.distance - target.distance).abs() < dist_tol;
+        let d = app.cam.target - target.target;
+        let target_ok = (d.x * d.x + d.y * d.y + d.z * d.z).sqrt() < dist_tol;
+        ang_ok && dist_ok && target_ok
+    } else {
+        let mut iso = app.cam;
+        iso.set_view(tanit_viewport::StandardView::Iso);
+        angle_diff(app.cam.yaw, iso.yaw) < ANG_EPS
+            && angle_diff(app.cam.pitch, iso.pitch) < ANG_EPS
+            && angle_diff(app.cam.roll, iso.roll) < ANG_EPS
+    }
+}
+
 fn show_status_icon_button(
     ui: &mut egui::Ui,
     rect: Rect,
@@ -1541,6 +1681,40 @@ fn show_status_icon_button(
         ("select_parts", true) => "select_parts_on",
         ("select_components", true) => "select_components_on",
         ("select_sketch", true) => "select_sketch_on",
+        ("pick_filter", true) => "pick_filter_on",
+        ("pick_filter", false) => "pick_filter_off",
+        ("shaded_edges", true) => "shaded_edges_on",
+        ("shaded_edges", false) => "shaded_edges_off",
+        ("shaded", true) => "shaded_on",
+        ("shaded", false) => "shaded_off",
+        ("wireframe", true) => "wireframe_on",
+        ("wireframe", false) => "wireframe_off",
+        ("hidden_edges", true) => "hidden_edges_on",
+        ("hidden_edges", false) => "hidden_edges_off",
+        ("textured", true) => "textured_on",
+        ("textured", false) => "textured_off",
+        ("rendered", true) => "rendered_on",
+        ("rendered", false) => "rendered_off",
+        ("orbit", true) => "orbit_on",
+        ("orbit", false) => "orbit_off",
+        ("pan", true) => "pan_on",
+        ("pan", false) => "pan_off",
+        ("zoom", true) => "zoom_on",
+        ("zoom", false) => "zoom_off",
+        ("spin", true) => "spin_on",
+        ("spin", false) => "spin_off",
+        ("isolate", true) => "isolate_on",
+        ("isolate", false) => "isolate_off",
+        ("fit_all", _) if response.hovered() || response.is_pointer_button_down_on() => "fit_all_on",
+        ("fit_all", _) => "fit_all_off",
+        ("grid", true) => "grid_on",
+        ("grid", false) => "grid_off",
+        ("perspective", true) => "perspective_on",
+        ("perspective", false) => "perspective_off",
+        ("isometric", true) => "isometric_on",
+        ("isometric", false) => "isometric_off",
+        ("home", true) => "home_on",
+        ("home", false) => "home_off",
         _ => mode,
     };
 

@@ -20,7 +20,12 @@ workspace_version() {
     /^\[/ { in_pkg = ($0 == "[workspace.package]") ; next }
     in_pkg && $1 == "version" { gsub(/[" ]/, "", $3); print $3; exit }
   ' "$ROOT/Cargo.toml")
-  if [[ "$v" =~ ^([0-9]+(\.[0-9]+)*)-([a-zA-Z]+)$ ]]; then
+  if [[ "$v" =~ ^([0-9]+\.[0-9]+)\.0-([a-zA-Z]+)$ ]]; then
+    iter="${BASH_REMATCH[1]}"
+    code="${BASH_REMATCH[2]}"
+    code_cap="$(tr '[:lower:]' '[:upper:]' <<<"${code:0:1}")${code:1}"
+    echo "v${code_cap}${iter}"
+  elif [[ "$v" =~ ^([0-9]+(\.[0-9]+)*)-([a-zA-Z]+)$ ]]; then
     iter="${BASH_REMATCH[1]}"
     code="${BASH_REMATCH[3]}"
     code_cap="$(tr '[:lower:]' '[:upper:]' <<<"${code:0:1}")${code:1}"
@@ -28,7 +33,7 @@ workspace_version() {
   elif [[ "$v" =~ ^v ]]; then
     echo "$v"
   else
-    echo "v${v:-1.0.0-alpha}"
+    echo "v${v:-1.5.0-alpha}"
   fi
 }
 

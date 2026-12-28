@@ -681,7 +681,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, _focused_v
         item_rect = item_rect.translate(vec2(0.0, 28.0));
 
         let is_persp = app.perspective_view();
-        if render_item(ui, item_rect, "Parallel", !is_persp) {
+        if render_item(ui, item_rect, "Orthographic", !is_persp) {
             let _ = app.run("view.perspective", json!({ "enabled": false }));
             ui.data_mut(|d| d.insert_temp(menu_id, false));
         }

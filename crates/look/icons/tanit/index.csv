@@ -703,3 +703,37 @@ cad/design/icons/surface_midsurface.svg,Surface Midsurface,surface_midsurface
 cad/design/icons/surface_offset_curve.svg,Surface Offset Curve,surface_offset_curve
 cad/design/icons/warning.svg,Warning,warning
 top-bar/parts-library.svg,parts-library,-
+status-bar/fit_all_off.svg,Fit All Off,-
+status-bar/fit_all_on.svg,Fit All On,-
+status-bar/hidden_edges_off.svg,Hidden Edges Off,-
+status-bar/hidden_edges_on.svg,Hidden Edges On,-
+status-bar/isolate_off.svg,Isolate Off,-
+status-bar/isolate_on.svg,Isolate On,-
+status-bar/orbit_off.svg,Orbit Off,-
+status-bar/orbit_on.svg,Orbit On,-
+status-bar/pan_off.svg,Pan Off,-
+status-bar/pan_on.svg,Pan On,-
+status-bar/pick_filter_off.svg,Pick Filter Off,-
+status-bar/pick_filter_on.svg,Pick Filter On,-
+status-bar/rendered_off.svg,Rendered Off,-
+status-bar/rendered_on.svg,Rendered On,-
+status-bar/shaded_edges_off.svg,Shaded Edges Off,-
+status-bar/shaded_edges_on.svg,Shaded Edges On,-
+status-bar/shaded_off.svg,Shaded Off,-
+status-bar/shaded_on.svg,Shaded On,-
+status-bar/spin_off.svg,Spin Off,-
+status-bar/spin_on.svg,Spin On,-
+status-bar/textured_off.svg,Textured Off,-
+status-bar/textured_on.svg,Textured On,-
+status-bar/wireframe_off.svg,Wireframe Off,-
+status-bar/wireframe_on.svg,Wireframe On,-
+status-bar/zoom_off.svg,Zoom Off,-
+status-bar/zoom_on.svg,Zoom On,-
+status-bar/grid_off.svg,Grid Off,-
+status-bar/grid_on.svg,Grid On,-
+status-bar/home_off.svg,Home Off,-
+status-bar/home_on.svg,Home On,-
+status-bar/isometric_off.svg,Orthographic Off,-
+status-bar/isometric_on.svg,Orthographic On,-
+status-bar/perspective_off.svg,Perspective Off,-
+status-bar/perspective_on.svg,Perspective On,-

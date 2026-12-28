@@ -426,7 +426,9 @@ fn visual_style(_s: &mut Session, p: &Value) -> Result<Value> {
         Some("shaded") => VisualStyle::Shaded,
         Some("wireframe") => VisualStyle::Wireframe,
         Some("shaded_with_hidden_edges") => VisualStyle::ShadedWithHiddenEdges,
-        _ => return Err(bad(cmd, "style must be shaded_with_edges, shaded, wireframe or shaded_with_hidden_edges")),
+        Some("textured") => VisualStyle::Textured,
+        Some("rendered") => VisualStyle::Rendered,
+        _ => return Err(bad(cmd, "style must be shaded_with_edges, shaded, wireframe, shaded_with_hidden_edges, textured or rendered")),
     };
     typed_reply(cmd, VisualStyleResult { style, index: style.index(), param_warnings: Vec::new() })
 }
