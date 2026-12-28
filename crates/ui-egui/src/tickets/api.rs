@@ -305,7 +305,8 @@ pub fn create_supabase_report(report: &super::payload::Outgoing) -> Request {
         })
     });
 
-    supabase_request("POST", "reports", Some(payload_body))
+    // Request only public columns back so column-level SELECT grants on `reports` allow INSERT RETURNING.
+    supabase_request("POST", "reports?select=id,ticket_number", Some(payload_body))
 }
 
 /// A report draft for `ticket` (the same fields as a ticket): sends to TANIT Supabase.

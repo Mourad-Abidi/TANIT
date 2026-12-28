@@ -875,8 +875,9 @@ fn sent_links(ui: &mut Ui, url: &str) {
 
 /// Sending: progress and Cancel. Done: Thanks with the ticket number and link. Failed: the reason,
 /// Retry and Copy details. Never nothing.
-fn after_send(app: &mut SolveApp, ui: &mut Ui, id: u64, phase: Phase) -> bool {
+fn after_send(app: &mut SolveApp, ui: &mut Ui, id: u64, phase: Phase) -> (bool, bool) {
     let mut close_now = false;
+    let mut open_github = false;
     match phase {
         Phase::Form => {}
         Phase::Sending { done, total } => {
@@ -927,10 +928,16 @@ fn after_send(app: &mut SolveApp, ui: &mut Ui, id: u64, phase: Phase) -> bool {
                         api::server()
                     ));
                 }
+                let r = ui_kit::button(ui, "Open on GitHub", ui_kit::Button::Normal);
+                crate::scenario::publish_target("report:error_github", r.rect);
+                if r.clicked() {
+                    open_github = true;
+                }
             });
+            note(ui, "report.error_github_note", "You can still file this as a public GitHub issue if the report server is unavailable.");
         }
     }
-    close_now
+    (close_now, open_github)
 }
 
 /// Retake brings the whole report up to date, not only its picture; what was typed and ticked
@@ -951,6 +958,7 @@ pub(super) fn show(app: &mut SolveApp, draft: &mut Draft, ctx: &egui::Context) -
     let mut attach = false;
     let mut github = false;
     let mut cancel_close = false;
+    let mut error_github = false;
     let t = tanit_theme::Tokens::get();
     let screen = ctx.content_rect();
     let cards = (((screen.width() - 2.0 * t.space_16) / t.form_card_width) * 1.5).clamp(0.75, 2.5);
@@ -966,7 +974,7 @@ pub(super) fn show(app: &mut SolveApp, draft: &mut Draft, ctx: &egui::Context) -
         .actions(ok, tr!("report.close"), None)
         .show(ctx, on_form && app.tickets.sending.is_none(), |ui| {
             if !on_form {
-                cancel_close = after_send(app, ui, ticket.id, current);
+                (cancel_close, error_github) = after_send(app, ui, ticket.id, current);
                 return;
             }
             let chrome = ui_kit::header_height() + t.form_footer_height + 6.0 * t.space_8;
@@ -1115,7 +1123,10 @@ pub(super) fn show(app: &mut SolveApp, draft: &mut Draft, ctx: &egui::Context) -
             }
         });
     }
-    if github {
+    if github || error_github {
+        if error_github {
+            app.tickets.outcome = None;
+        }
         // The public GitHub draft, as before tickets: same answers.
         draft.github = true;
         draft.title.clone_from(&ticket.form.title);
