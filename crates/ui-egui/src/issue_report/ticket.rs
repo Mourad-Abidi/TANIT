@@ -879,7 +879,8 @@ fn sent_links(ui: &mut Ui, url: &str) {
 
 /// Sending: progress and Cancel. Done: Thanks with the ticket number and link. Failed: the reason,
 /// Retry and Copy details. Never nothing.
-fn after_send(app: &mut SolveApp, ui: &mut Ui, id: u64, phase: Phase) {
+fn after_send(app: &mut SolveApp, ui: &mut Ui, id: u64, phase: Phase) -> bool {
+    let mut close_now = false;
     match phase {
         Phase::Form => {}
         Phase::Sending { done, total } => {
@@ -893,6 +894,8 @@ fn after_send(app: &mut SolveApp, ui: &mut Ui, id: u64, phase: Phase) {
             crate::scenario::publish_target("report:cancel_send", r.rect);
             if r.clicked() {
                 tickets::cancel(app);
+                app.tickets.outcome = None;
+                close_now = true;
             }
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
         }
@@ -931,6 +934,7 @@ fn after_send(app: &mut SolveApp, ui: &mut Ui, id: u64, phase: Phase) {
             });
         }
     }
+    close_now
 }
 
 /// Retake brings the whole report up to date, not only its picture; what was typed and ticked
@@ -950,6 +954,7 @@ pub(super) fn show(app: &mut SolveApp, draft: &mut Draft, ctx: &egui::Context) -
     let mut retake = false;
     let mut attach = false;
     let mut github = false;
+    let mut cancel_close = false;
     let t = tanit_theme::Tokens::get();
     let screen = ctx.content_rect();
     let cards = (((screen.width() - 2.0 * t.space_16) / t.form_card_width) * 1.5).clamp(0.75, 2.5);
@@ -965,7 +970,7 @@ pub(super) fn show(app: &mut SolveApp, draft: &mut Draft, ctx: &egui::Context) -
         .actions(ok, tr!("report.close"), None)
         .show(ctx, on_form && app.tickets.sending.is_none(), |ui| {
             if !on_form {
-                after_send(app, ui, ticket.id, current);
+                cancel_close = after_send(app, ui, ticket.id, current);
                 return;
             }
             let chrome = ui_kit::header_height() + t.form_footer_height + 6.0 * t.space_8;
@@ -992,19 +997,21 @@ pub(super) fn show(app: &mut SolveApp, draft: &mut Draft, ctx: &egui::Context) -
                                 ticket.form.kind = payload::Kind::ALL.get(kind).copied().unwrap_or_default();
                             }
                         });
-                        let urgency_label = match ticket.form.urgency {
-                            1 => "Low",
-                            2 => "Normal",
-                            3 => "Elevated",
-                            4 => "High",
-                            _ => "Critical",
-                        };
-                        ui_kit::row(ui, &format!("Urgency ({urgency_label})"), |ui| {
-                            let mut u = ticket.form.urgency as f32;
-                            if ui_kit::slider(ui, &mut u, 1.0..=5.0, ui_kit::Slider::default()).changed() {
-                                ticket.form.urgency = u.round().clamp(1.0, 5.0) as u8;
-                            }
-                        });
+                        if matches!(ticket.form.kind, payload::Kind::Bug | payload::Kind::Security) {
+                            let urgency_label = match ticket.form.urgency {
+                                1 => "Low",
+                                2 => "Normal",
+                                3 => "Elevated",
+                                4 => "High",
+                                _ => "Critical",
+                            };
+                            ui_kit::row(ui, &format!("Urgency ({urgency_label})"), |ui| {
+                                let mut u = ticket.form.urgency as f32;
+                                if ui_kit::slider(ui, &mut u, 1.0..=5.0, ui_kit::Slider::default()).changed() {
+                                    ticket.form.urgency = u.round().clamp(1.0, 5.0) as u8;
+                                }
+                            });
+                        }
                         heading(ui, "report.summary");
                         let r = ui_kit::bounded_cell_editor(
                             ui,
@@ -1118,10 +1125,14 @@ pub(super) fn show(app: &mut SolveApp, draft: &mut Draft, ctx: &egui::Context) -
         draft.title.clone_from(&ticket.form.title);
         draft.description = without_unanswered(&ticket.form.description);
     }
+    let ticket_id = ticket.id;
     draft.ticket = Some(ticket);
-    let close = closed || action == ui_kit::Action::Cancel;
+    let close = closed || action == ui_kit::Action::Cancel || cancel_close;
     if close {
-        // Closing keeps a report that is being sent going; it is the person's to cancel.
+        if app.tickets.sending.is_none() && app.tickets.owner == ticket_id {
+            app.tickets.outcome = None;
+        }
+        // Closing discards this dialog state so reopening starts cleanly.
         draft.ticket = None;
     }
     (retake, close)

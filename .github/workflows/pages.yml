@@ -5,6 +5,13 @@ on:
     branches:
       - main
       - master
+    paths:
+      - "apps/tanit-web/**"
+      - "crates/**"
+      - "solidcore/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/pages.yml"
   workflow_dispatch: {}
 
 # Permissions required for GitHub Pages deployment with OpenID Connect (OIDC) token
@@ -26,15 +33,27 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Cache the compiled WASM output separately from landing HTML so editing
+      # apps/tanit-web/landing/*.html skips the entire Rust/WASM build.
+      - name: Restore cached WebAssembly app
+        id: wasm-cache
+        uses: actions/cache@v4
+        with:
+          path: apps/tanit-web/dist/app
+          key: wasm-app-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'apps/tanit-web/Cargo.toml', 'apps/tanit-web/Trunk.toml', 'apps/tanit-web/build.rs', 'apps/tanit-web/index.html', 'apps/tanit-web/sw.js', 'apps/tanit-web/compute-worker.js', 'apps/tanit-web/manifest.webmanifest', 'apps/tanit-web/src/**', 'crates/**', 'solidcore/**') }}
+
       - name: Install Rust toolchain
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
 
       - name: Rust Cache
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@v2
 
       - name: Install Trunk & WASM tools
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
         uses: taiki-e/install-action@v2
         with:
           tool: trunk,wasm-bindgen-cli,wasm-opt
@@ -43,19 +62,22 @@ jobs:
       # NOTE: If the repository is later renamed to tanit-engineering.github.io (root domain),
       # change --public-url "/TANIT/app/" to --public-url "/app/" below.
       - name: Build WebAssembly app with Trunk
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
         run: |
           trunk build --release --public-url "/TANIT/app/" --dist dist/app
         working-directory: apps/tanit-web
 
+      # Generate offline assets (sw.js with file hashes and build.json) for /app/ service worker
+      - name: Run xtask web-offline post-build
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
+        run: |
+          cargo xtask web-offline apps/tanit-web/dist/app
+
       # Place landing page & root pages at root (apps/tanit-web/landing/*.html -> https://tanit-engineering.github.io/TANIT/)
       - name: Copy Landing Page to root dist
         run: |
+          mkdir -p apps/tanit-web/dist
           cp apps/tanit-web/landing/*.html apps/tanit-web/dist/
-
-      # Generate offline assets (sw.js with file hashes and build.json) for /app/ service worker
-      - name: Run xtask web-offline post-build
-        run: |
-          cargo xtask web-offline apps/tanit-web/dist/app
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

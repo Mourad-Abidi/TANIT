@@ -274,9 +274,11 @@ pub fn build_via(form: &Form, ticks: Ticks, evidence: &Evidence, client: &str, v
         "title": cut(form.title.trim(), MAX_TITLE),
         "body": cut(&form.description, MAX_DESCRIPTION),
         "type": form.kind.id(),
-        "urgency": form.urgency.clamp(1, 5),
         "consent": consent,
     });
+    if matches!(form.kind, Kind::Bug | Kind::Security) {
+        ticket["urgency"] = json!(form.urgency.clamp(1, 5));
+    }
     if form.email_opt_in {
         let email = form.email.trim();
         if !email.is_empty() {
