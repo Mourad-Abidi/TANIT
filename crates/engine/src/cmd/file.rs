@@ -2589,7 +2589,16 @@ fn open(s: &mut Session, p: &Value) -> Result<Value> {
             let r = if geometry == tanit_io::UsdGeometry::Exact {
                 add_usd_exact(&mut fresh, path, None, mesh_up(p, path, "doc.open")?, mesh_origin(p, "doc.open")?)?
             } else {
-                add_mesh(&mut fresh, path, None, mesh_up(p, path, "doc.open")?, units, mesh_origin(p, "doc.open")?, None, mesh_textures(p, "doc.open")?)?
+                add_mesh(
+                    &mut fresh,
+                    path,
+                    None,
+                    mesh_up(p, path, "doc.open")?,
+                    units,
+                    mesh_origin(p, "doc.open")?,
+                    None,
+                    mesh_textures(p, "doc.open")?,
+                )?
             };
             (fresh, r)
         };

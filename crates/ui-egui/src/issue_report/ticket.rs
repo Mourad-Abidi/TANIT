@@ -209,6 +209,15 @@ pub fn log_lines(app: &SolveApp) -> Vec<String> {
     lines
 }
 
+/// Replace a legacy `.sc` suffix with `.tn` for user-facing display/attachment names.
+fn display_design_name(name: String) -> String {
+    if let Some(stem) = name.strip_suffix(".sc") {
+        format!("{stem}.tn")
+    } else {
+        name
+    }
+}
+
 /// The design's file name as it goes with a report.
 fn design_name(app: &SolveApp) -> String {
     app.session
@@ -216,10 +225,11 @@ fn design_name(app: &SolveApp) -> String {
         .as_deref()
         .and_then(|p| std::path::Path::new(p).file_name().map(|n| n.to_string_lossy().into_owned()))
         .filter(|n| n.ends_with(".tn") || n.ends_with(".sc"))
+        .map(display_design_name)
         .unwrap_or_else(|| {
             let n: String =
                 app.session.doc.name.chars().filter(|c| !matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')).take(80).collect();
-            format!("{}.sc", if n.trim().is_empty() { "design" } else { n.trim() })
+            format!("{}.tn", if n.trim().is_empty() { "design" } else { n.trim() })
         })
 }
 
@@ -349,7 +359,7 @@ fn design_for(app: &SolveApp, crash: Option<&Value>) -> DesignChoice {
         let name = base
             .and_then(|f| f.rsplit(['/', '\\']).next())
             .filter(|n| n.ends_with(".tn") || n.ends_with(".sc"))
-            .map_or_else(|| "crashed-session.sc".to_string(), |n| super::limited(n, 120));
+            .map_or_else(|| "crashed-session.tn".to_string(), |n| display_design_name(super::limited(n, 120)));
         return (Some((name, bytes)), Some("report.design_from_crash"), Some("the crashed session's design, from the crash report"));
     }
     let blank = app.session.path.is_none() && app.session.doc.features.is_empty();
@@ -363,7 +373,7 @@ fn design_for(app: &SolveApp, crash: Option<&Value>) -> DesignChoice {
             && let Ok((doc, _)) = tanit_engine::recovery::load(dir, &entry.id)
         {
             let name: String = entry.name.chars().filter(|c| !matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')).take(80).collect();
-            let name = format!("{}.sc", if name.trim().is_empty() { "recovered" } else { name.trim() });
+            let name = format!("{}.tn", if name.trim().is_empty() { "recovered" } else { name.trim() });
             // A container, as the design's own file is: it carries binary data a JSON design can't.
             if let Ok(bytes) = tanit_engine::io::write_design_container_as_is(&doc) {
                 return (
@@ -586,7 +596,7 @@ pub fn new_ticket(app: &mut SolveApp, draft: &Draft, ctx: Option<&egui::Context>
         }
         _ => (draft.title.clone(), draft.description.clone()),
     };
-    let mut form = payload::Form { app: api::DEFAULT_APP.into(), title, description, kind: payload::Kind::Bug };
+    let mut form = payload::Form { app: api::DEFAULT_APP.into(), title, description, kind: payload::Kind::Bug, ..Default::default() };
     // The crash report's details start ticked (the person can untick them). The model starts
     // ticked only when the person ticked it on their last report: their choice, kept for the next.
     let mut ticks = payload::Ticks { design: app.preferences.report_include_design, ..Default::default() };
@@ -710,20 +720,37 @@ fn attachments(app: &SolveApp, draft: &mut Draft, ticket: &mut TicketDraft, ui: 
         note(ui, "report.log_note", tr!("report.log_empty"));
     } else {
         note(ui, "report.log_note", &tr!("report.log_note", count = &ev.log.len().to_string()));
-        shown(ui, "report-log", tr!("report.log_show"), &ev.log.join("\n"));
     }
 
     check(ui, "report.system", &mut ticket.ticks.system);
     note(ui, "report.system_note", tr!("report.system_note"));
-    shown(ui, "report-system", tr!("report.system_show"), &ev.system);
 
     check(ui, "report.repro", &mut ticket.ticks.repro);
     note(ui, "report.repro_note", tr!("report.repro_note"));
-    shown(ui, "report-repro", tr!("report.repro_show"), &payload::repro_text(ev, ticket.ticks.design && ev.design.is_some()));
 
     if ev.crash.is_some() {
         check(ui, "report.crash", &mut ticket.ticks.crash);
         note(ui, "report.crash_note", tr!("report.crash_note"));
+    }
+
+    // Single consolidated preview instead of repeating "Show what is sent" on every row.
+    let mut preview = String::new();
+    if ticket.ticks.system && !ev.system.is_empty() {
+        preview.push_str("=== System info ===\n");
+        preview.push_str(ev.system.trim_end());
+        preview.push_str("\n\n");
+    }
+    if ticket.ticks.repro {
+        preview.push_str("=== Failed operation details ===\n");
+        preview.push_str(&payload::repro_text(ev, ticket.ticks.design && ev.design.is_some()));
+        preview.push_str("\n\n");
+    }
+    if ticket.ticks.log && !ev.log.is_empty() {
+        preview.push_str("=== Log ===\n");
+        preview.push_str(&ev.log.join("\n"));
+    }
+    if !preview.trim().is_empty() {
+        shown(ui, "report-preview-all", tr!("report.repro_show"), preview.trim_end());
     }
     (retake, attach)
 }
@@ -819,8 +846,39 @@ fn link_with_copy(ui: &mut Ui, url: &str) {
     }
 }
 
-/// Sending: progress and Cancel. Done: Thanks with the link. Failed: the reason, Retry and Copy
-/// details. Never nothing.
+/// Extract the ticket number from a `?q=<ticket>` website URL, if present.
+fn ticket_number_from_url(url: &str) -> Option<&str> {
+    let query = url.split_once('?')?.1.split('#').next().unwrap_or("");
+    query.split('&').find_map(|kv| kv.strip_prefix("q=")).filter(|v| !v.is_empty())
+}
+
+/// The ticket number, website link, Copy buttons, and a secondary GitHub option.
+fn sent_links(ui: &mut Ui, url: &str) {
+    if let Some(num) = ticket_number_from_url(url) {
+        let label = format!("#{num}");
+        ui.horizontal_wrapped(|ui| {
+            ui_kit::text(ui, &format!("Ticket number: {label}"), ui_kit::Text::Heading("report.ticket_number"));
+            let r = ui_kit::button(ui, "Copy number", ui_kit::Button::Normal);
+            if r.clicked() {
+                ui.ctx().copy_text(label);
+            }
+        });
+    }
+    link_with_copy(ui, url);
+    let r = ui_kit::button(ui, tr!("report.open_again"), ui_kit::Button::Normal);
+    crate::scenario::publish_target("report:open_again", r.rect);
+    if r.clicked() {
+        ui.ctx().open_url(egui::OpenUrl::new_tab(url.to_string()));
+    }
+    ui_kit::divider(ui, "report-github-side");
+    ui.horizontal_wrapped(|ui| {
+        note(ui, "report.github_side_note", "For repository issues or security advisories:");
+        ui.hyperlink_to("Open a GitHub issue", format!("{}/issues/new", api::TANIT_GITHUB_REPO));
+    });
+}
+
+/// Sending: progress and Cancel. Done: Thanks with the ticket number and link. Failed: the reason,
+/// Retry and Copy details. Never nothing.
 fn after_send(app: &mut SolveApp, ui: &mut Ui, id: u64, phase: Phase) {
     match phase {
         Phase::Form => {}
@@ -841,22 +899,12 @@ fn after_send(app: &mut SolveApp, ui: &mut Ui, id: u64, phase: Phase) {
         Phase::Opened(url) => {
             ui_kit::text(ui, tr!("report.thanks"), ui_kit::Text::Heading("report.thanks"));
             note(ui, "report.opened", tr!("report.opened"));
-            link_with_copy(ui, &url);
-            let r = ui_kit::button(ui, tr!("report.open_again"), ui_kit::Button::Normal);
-            crate::scenario::publish_target("report:open_again", r.rect);
-            if r.clicked() {
-                ui.ctx().open_url(egui::OpenUrl::new_tab(url));
-            }
+            sent_links(ui, &url);
         }
         Phase::AlreadySent(url) => {
             ui_kit::text(ui, tr!("report.already_sent_title"), ui_kit::Text::Heading("report.already_sent_title"));
             note(ui, "report.already_sent", tr!("report.already_sent"));
-            link_with_copy(ui, &url);
-            let r = ui_kit::button(ui, tr!("report.open_again"), ui_kit::Button::Normal);
-            crate::scenario::publish_target("report:open_again", r.rect);
-            if r.clicked() {
-                ui.ctx().open_url(egui::OpenUrl::new_tab(url));
-            }
+            sent_links(ui, &url);
         }
         Phase::Error { why, kept } => {
             ui_kit::text(ui, tr!("report.error_title"), ui_kit::Text::Heading("report.error_title"));
@@ -904,7 +952,7 @@ pub(super) fn show(app: &mut SolveApp, draft: &mut Draft, ctx: &egui::Context) -
     let mut github = false;
     let t = tanit_theme::Tokens::get();
     let screen = ctx.content_rect();
-    let cards = ((screen.width() - 2.0 * t.space_16) / t.form_card_width).clamp(0.5, 2.0);
+    let cards = (((screen.width() - 2.0 * t.space_16) / t.form_card_width) * 1.5).clamp(0.75, 2.5);
     let current = phase(app, ticket.id);
     let on_form = matches!(current, Phase::Form);
     // Once sent (or sending), the form makes way for how it goes: Send is gone until it closes.
@@ -931,17 +979,30 @@ pub(super) fn show(app: &mut SolveApp, draft: &mut Draft, ctx: &egui::Context) -
                     .show(ui, |ui| {
                         ui_kit::row(ui, tr!("report.type"), |ui| {
                             let mut kind = payload::Kind::ALL.iter().position(|k| *k == ticket.form.kind).unwrap_or(0);
-                            let labels = [tr!("report.type_bug"), tr!("report.type_feature"), tr!("report.type_question")];
+                            let labels = [tr!("report.type_bug"), tr!("report.type_feature"), tr!("report.type_question"), "Security"];
                             if ui_kit::segmented(
                                 ui,
                                 &mut kind,
                                 &labels,
                                 ui_kit::Segments {
-                                    targets: &["report:type:bug", "report:type:feature", "report:type:question"],
+                                    targets: &["report:type:bug", "report:type:feature", "report:type:question", "report:type:security"],
                                     ..Default::default()
                                 },
                             ) {
                                 ticket.form.kind = payload::Kind::ALL.get(kind).copied().unwrap_or_default();
+                            }
+                        });
+                        let urgency_label = match ticket.form.urgency {
+                            1 => "Low",
+                            2 => "Normal",
+                            3 => "Elevated",
+                            4 => "High",
+                            _ => "Critical",
+                        };
+                        ui_kit::row(ui, &format!("Urgency ({urgency_label})"), |ui| {
+                            let mut u = ticket.form.urgency as f32;
+                            if ui_kit::slider(ui, &mut u, 1.0..=5.0, ui_kit::Slider::default()).changed() {
+                                ticket.form.urgency = u.round().clamp(1.0, 5.0) as u8;
                             }
                         });
                         heading(ui, "report.summary");
@@ -968,11 +1029,64 @@ pub(super) fn show(app: &mut SolveApp, draft: &mut Draft, ctx: &egui::Context) -
                             r.request_focus();
                             draft.focus_requested = true;
                         }
+                        ui_kit::section(ui, "report-email-opt", "Email notifications & ticket access (optional)", false, |ui| {
+                            ui_kit::checkbox(ui, "Send me updates & let me edit/delete this ticket by email", &mut ticket.form.email_opt_in);
+                            if ticket.form.email_opt_in {
+                                ui_kit::bounded_cell_editor(
+                                    ui,
+                                    Id::unique("ticket_report_email"),
+                                    &mut ticket.form.email,
+                                    "you@example.com",
+                                    false,
+                                    254,
+                                );
+                                note(
+                                    ui,
+                                    "report.email_privacy",
+                                    "Private: never shown publicly on the website. Used only for status updates and verifying you if you update or delete your ticket.",
+                                );
+                            }
+                        });
+                        if !app.tickets.sent.is_empty() {
+                            let title = format!("Your previous tickets ({})", app.tickets.sent.len());
+                            let items: Vec<(String, String, String)> = app
+                                .tickets
+                                .sent
+                                .iter()
+                                .rev()
+                                .take(10)
+                                .map(|s| {
+                                    let num = if s.ticket_number.is_empty() {
+                                        ticket_number_from_url(&s.url).unwrap_or("ticket").to_string()
+                                    } else {
+                                        s.ticket_number.clone()
+                                    };
+                                    let label = if s.title.is_empty() { format!("#{num}") } else { format!("#{num} · {}", s.title) };
+                                    (label, s.url.clone(), num)
+                                })
+                                .collect();
+                            ui_kit::section(ui, "report-history", &title, true, |ui| {
+                                for (label, url, _) in items {
+                                    ui.horizontal(|ui| {
+                                        let r = ui_kit::button(ui, "Open", ui_kit::Button::Normal);
+                                        if r.clicked() {
+                                            ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                                        }
+                                        note(ui, "report.history_item", &label);
+                                    });
+                                }
+                            });
+                        }
                         ui_kit::divider(ui, "report-model");
                         model_box(&mut ticket, ui);
                         ui_kit::divider(ui, "report-attach");
                         (retake, attach) = attachments(app, draft, &mut ticket, ui);
                         ui_kit::divider(ui, "report-other");
+                        note(
+                            ui,
+                            "report.website_note",
+                            "App bugs, features and feedback are sent to the TANIT website. GitHub issues are reserved for repository issues and security advisories.",
+                        );
                         let r = ui.link(tr!("report.github_instead"));
                         crate::scenario::publish_target("report:github", r.rect);
                         github = r.clicked();

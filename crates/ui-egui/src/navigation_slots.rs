@@ -38,8 +38,7 @@ pub(crate) const VISUAL_STYLES: [(&str, &str); 6] = [
 ];
 
 /// Each visual style's icon, in [`VISUAL_STYLES`] order.
-const VISUAL_STYLE_ICONS: [&str; 6] =
-    ["style_shaded_edges", "style_shaded", "style_wireframe", "style_hidden_edges", "textured_off", "rendered_off"];
+const VISUAL_STYLE_ICONS: [&str; 6] = ["style_shaded_edges", "style_shaded", "style_wireframe", "style_hidden_edges", "textured_off", "rendered_off"];
 
 /// The icon of visual style `style`; the first style's for an unknown one.
 pub(crate) fn visual_style_icon(style: u8) -> &'static str {

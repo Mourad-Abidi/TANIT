@@ -32,6 +32,7 @@ fn ask_of(r: &Request, saved: bool) -> Ask {
     let kind = match p.get("type").and_then(Value::as_str) {
         Some("feature") => payload::Kind::Feature,
         Some("question") => payload::Kind::Question,
+        Some("security") => payload::Kind::Security,
         _ => payload::Kind::Bug,
     };
     Ask {
