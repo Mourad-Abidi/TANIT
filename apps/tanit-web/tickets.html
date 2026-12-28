@@ -51,8 +51,13 @@ dialog.tdlg::backdrop{background:rgba(1,4,9,.62)}html:has(dialog[open]){overflow
 .dg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 20px;margin-bottom:16px}.dg dt{font-size:12px;color:var(--dim)}.dg dd{font-weight:600;overflow-wrap:anywhere}
 .dgi h3.sh{font-size:14px;margin:0 0 8px}
 .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:16px}
-.shots a{display:block;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg)}.shots a:hover{border-color:var(--accent)}
+.shots button.shot{display:block;padding:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg);cursor:pointer;width:100%}.shots button.shot:hover{border-color:var(--accent)}
 .shots img{display:block;width:100%;height:110px;object-fit:cover}
+.lightbox{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;background:rgba(1,4,9,.9)}.lightbox[hidden]{display:none}
+.lightbox .lb-stage{position:relative;display:flex;align-items:center;justify-content:center;width:100%;max-width:1100px;flex:1;min-height:0}
+.lightbox img{max-width:100%;max-height:78dvh;object-fit:contain;border-radius:10px;border:1px solid var(--border);background:#0d1117}
+.lightbox .lb-nav{position:absolute;top:50%;transform:translateY(-50%);min-width:44px;min-height:44px;border-radius:99px;font-size:20px;line-height:1;padding:0}.lightbox .lb-prev{left:8px}.lightbox .lb-next{right:8px}
+.lightbox .lb-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;width:100%;max-width:1100px;color:#e6edf3;font-size:13px}.lightbox .lb-cap{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:50vw}
 .txts{display:grid;gap:8px;margin-bottom:16px}
 .txtcard{border:1px solid var(--border);border-radius:10px;background:var(--bg);overflow:hidden}
 .txtcard .th{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border);font-size:13px;color:var(--dim)}
@@ -60,7 +65,9 @@ dialog.tdlg::backdrop{background:rgba(1,4,9,.62)}html:has(dialog[open]){overflow
 .txtcard .th a{color:var(--blue);font-size:12px;white-space:nowrap}.txtcard .th a:hover{text-decoration:underline}
 .txtcard pre{margin:0;padding:10px 12px;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;color:var(--text)}
 .files{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
-.files a{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);font-size:13px}.files a:hover{border-color:var(--accent)}
+.files a,.files button.fbtn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:500 13px Inter,sans-serif;cursor:pointer}.files a:hover,.files button.fbtn:hover{border-color:var(--accent)}
+.mchoice{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(1,4,9,.62)}.mchoice[hidden]{display:none}
+.mchoice .mc{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;width:min(420px,100%);display:grid;gap:12px}.mchoice h3{font-size:17px;margin:0;overflow-wrap:anywhere}.mchoice p{color:var(--dim);font-size:14px;margin:0}
 .cmt{border-left:3px solid var(--accent);background:var(--bg);border-radius:0 10px 10px 0;padding:10px 14px;margin-bottom:8px}
 .cmt .ch{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--dim)}.cmt .ch b{color:var(--text)}
 .cmt p{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
@@ -170,14 +177,17 @@ function isPrivateFile(f,name){
  return false;
 }
 function attachmentsOf(t){
- const seen=new Set(),images=[],texts=[],others=[];
+ const seen=new Set(),images=[],texts=[],models=[],others=[];
  const designPublic=Boolean(t.payload&&t.payload.consent&&t.payload.consent.design_public);
  const add=(raw,name,mime,fallbackUrl="",meta=null)=>{
   const label=redact(name||fileName(storageUrl(raw)||"","attachment"));
   if(isPrivateFile(meta,label))return;
-  if(meta&&String(meta.kind||"").toLowerCase()==="design"&&meta.public!==true&&!designPublic)return;
+  const kind=String((meta&&meta.kind)||"").toLowerCase();
+  const isModel=kind==="design"||/\.(tn|sc|solidcraft)$/i.test(label);
+  if(isModel&&!(meta&&meta.public===true)&&!designPublic)return;
   const u=storageUrl(raw)||fallbackUrl;if(!u||seen.has(u))return;seen.add(u);
-  if(isImg(u,mime))images.push({url:u,fallback:fallbackUrl,name:label});
+  if(isModel)models.push({url:u,fallback:fallbackUrl,name:label.replace(/\.sc$/i,".tn")});
+  else if(isImg(u,mime))images.push({url:u,fallback:fallbackUrl,name:label});
   else if(isTxt(u,mime))texts.push({url:u,fallback:fallbackUrl,name:label});
   else others.push({url:u,fallback:fallbackUrl,name:label});
  };
@@ -194,15 +204,15 @@ function attachmentsOf(t){
    }
   }
  }
- return{images,texts,others};
+ return{images,texts,models,others};
 }
 function filtered(){const q=tf.q.trim().toLowerCase().replace(/^#/,"");return T.filter(t=>(tf.type=="all"||(t.type||"").toLowerCase()==tf.type)&&(tf.status=="all"||(t.status||"open").toLowerCase()==tf.status)&&(!q||redact(t.title||"").toLowerCase().includes(q)||redact(t.description||"").toLowerCase().includes(q)||String(t.id).toLowerCase().startsWith(q)||String(t.ticket_number||"").toLowerCase().startsWith(q)))}
 function renderList(){const all=filtered(),rows=all.slice(0,tf.shown),open=T.filter(t=>skey(t.status)=="open").length;
  $("t-count").textContent=T.length?`${all.length} of ${T.length} tickets · ${open} open`:"";
- $("t-list").innerHTML=rows.length?rows.map(t=>{const ty=(t.type||"other"),st=(t.status||"open"),dt=t.created_at?dayStr(new Date(t.created_at)):"",at=attachmentsOf(t),na=at.images.length,nt=at.texts.length+at.others.length,nc=(C[t.id]||[]).length;
+ $("t-list").innerHTML=rows.length?rows.map(t=>{const ty=(t.type||"other"),st=(t.status||"open"),dt=t.created_at?dayStr(new Date(t.created_at)):"",at=attachmentsOf(t),na=at.images.length,nm=at.models.length,nt=at.texts.length+at.others.length,nc=(C[t.id]||[]).length;
   const isUrg=tkey(ty)==="bug"||tkey(ty)==="security";
   const urg=isUrg&&Number(t.urgency)>=3?` · ${urgencyLabel(t.urgency)} urgency`:"";
-  const ex=(na?` · ${na} screenshot${na>1?"s":""}`:"")+(nt?` · ${nt} file${nt>1?"s":""}`:"")+(nc?` · ${nc} note${nc>1?"s":""}`:"");
+  const ex=(na?` · ${na} screenshot${na>1?"s":""}`:"")+(nm?` · ${nm} model${nm>1?"s":""}`:"")+(nt?` · ${nt} file${nt>1?"s":""}`:"")+(nc?` · ${nc} note${nc>1?"s":""}`:"");
   return`<button type="button" class="panel tk" data-id="${esc(t.id)}" aria-haspopup="dialog"><span class="ttl"><span class="tag" data-k="${tkey(ty)}">${esc(ty)}</span><span>${esc(redact(t.title))}</span></span><span class="tag" data-k="${skey(st)}">${esc(st)}</span><span class="pv">${esc(redact(t.description))}</span><span class="meta">#${esc(short(t))} · Created ${esc(dt)}${urg}${ex}</span></button>`}).join(""):`<div class="panel notice">${T.length?"No tickets match these filters.":"No tickets yet."}</div>`;
  $("t-more").hidden=all.length<=tf.shown}
 function buildFilters(){const ty=[...new Set(T.map(t=>(t.type||"").toLowerCase()).filter(Boolean))],st=[...new Set(T.map(t=>(t.status||"open").toLowerCase()))];
@@ -242,13 +252,64 @@ function openTicket(id){
  const at=attachmentsOf(t),cm=C[t.id]||[];
  const isUrg=tkey(ty)==="bug"||tkey(ty)==="security";
  const F=[["Ticket number","#"+short(t)],["Type",ty],["Status",st],isUrg?["Urgency",urgencyLabel(t.urgency)]:null,["Created",d?d.toLocaleString(undefined,{weekday:"long",year:"numeric",month:"long",day:"numeric",hour:"numeric",minute:"2-digit"})+(ago>0?` (${ago} day${ago>1?"s":""} ago)`:" (today)"):""],["App version",t.app_version],["Platform",t.platform],["Architecture",t.architecture],["Full ID",t.id]].filter(f=>f&&f[1]);
- const imgHtml=at.images.length?`<h3 class="sh">Screenshots</h3><div class="shots">${at.images.map((x,i)=>`<a href="${esc(x.url)}" target="_blank" rel="noopener"><img src="${esc(x.url)}" data-fb="${esc(x.fallback||"")}" alt="${esc(x.name||"Screenshot "+(i+1))}" loading="lazy"></a>`).join("")}</div>`:"";
+ const imgHtml=at.images.length?`<h3 class="sh">Screenshots</h3><div class="shots">${at.images.map((x,i)=>`<button type="button" class="shot" data-shot="${i}" aria-label="View ${esc(x.name||"screenshot "+(i+1))}"><img src="${esc(x.url)}" data-fb="${esc(x.fallback||"")}" alt="${esc(x.name||"Screenshot "+(i+1))}" loading="lazy"></button>`).join("")}</div>`:"";
  const txtHtml=at.texts.length?`<h3 class="sh">Text attachments</h3><div class="txts">${at.texts.map((x,i)=>`<div class="txtcard"><div class="th"><b title="${esc(x.name)}">${esc(x.name)}</b><a href="${esc(x.url)}" target="_blank" rel="noopener">Open file</a></div><pre id="t-txt-${i}">Loading preview…</pre></div>`).join("")}</div>`:"";
+ const modHtml=at.models.length?`<h3 class="sh">Public model${at.models.length>1?"s":""}</h3><div class="files">${at.models.map((x,i)=>`<button type="button" class="fbtn" data-model="${i}">📦 ${esc(x.name)}</button>`).join("")}</div>`:"";
  const othHtml=at.others.length?`<h3 class="sh">Files</h3><div class="files">${at.others.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">📎 ${esc(x.name)}</a>`).join("")}</div>`:"";
  const urgSelect=isUrg?`<select id="tm-urg">${[1,2,3,4,5].map(n=>`<option value="${n}"${Number(t.urgency||2)==n?" selected":""}>Urgency: ${urgencyLabel(n)}</option>`).join("")}</select>`:"";
  const manageHtml=`<details class="manage"><summary>Manage this ticket (requires the email you submitted)</summary><div class="mb"><input type="email" id="tm-email" placeholder="Email used when submitting this ticket" autocomplete="off"><input type="text" id="tm-title" value="${esc(t.title||"")}" placeholder="Updated title"><textarea id="tm-desc" rows="3" placeholder="Updated description">${esc(t.description||"")}</textarea>${urgSelect}<div class="row"><button type="button" class="btn primary" id="tm-upd">Update ticket</button><button type="button" class="btn danger" id="tm-del">Delete ticket</button></div><div class="mmsg dim" id="tm-msg"></div></div></details>`;
- $("t-dbody").innerHTML=`<div class="dh"><div class="row"><span class="tag" data-k="${tkey(ty)}">${esc(ty)}</span><span class="tag" data-k="${skey(st)}">${esc(st)}</span></div><div class="row"><button type="button" class="btn" id="t-copy">Copy number</button><button type="button" class="btn" id="t-close">Close</button></div></div><h2 id="t-dt">${esc(redact(t.title))}</h2><p class="sub">#${esc(short(t))}</p><div class="dd">${esc(redact(t.description))}</div>${imgHtml}${txtHtml}${othHtml}<h3 class="sh">Team notes${cm.length?` (${cm.length})`:""}</h3>${cm.length?cm.map(c=>`<div class="cmt"><div class="ch"><b>${esc(c.author||"TANIT team")}</b><span>${esc(c.created_at?new Date(c.created_at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}):"")}</span></div><p>${esc(redact(c.body))}</p></div>`).join(""):`<p class="dim" style="font-size:14px;margin-bottom:16px">No notes from the team yet.</p>`}<dl class="dg">${F.map(f=>`<div><dt>${f[0]}</dt><dd style="text-transform:${f[0]=="Type"||f[0]=="Status"?"capitalize":"none"}">${esc(f[1])}</dd></div>`).join("")}</dl>${manageHtml}<p class="fine" style="margin:0">Email addresses, IP addresses, logs and system details sent with the report are private and not shown here.</p>`;
- dlg.querySelectorAll(".shots img").forEach(i=>i.onerror=()=>{const fb=i.getAttribute("data-fb");if(fb&&i.src!==fb){i.src=fb;const a=i.closest("a");if(a)a.href=fb;return}i.closest("a")?.remove()});
+ $("t-dbody").innerHTML=`<div class="dh"><div class="row"><span class="tag" data-k="${tkey(ty)}">${esc(ty)}</span><span class="tag" data-k="${skey(st)}">${esc(st)}</span></div><div class="row"><button type="button" class="btn" id="t-copy">Copy number</button><button type="button" class="btn" id="t-close">Close</button></div></div><h2 id="t-dt">${esc(redact(t.title))}</h2><p class="sub">#${esc(short(t))}</p><div class="dd">${esc(redact(t.description))}</div>${imgHtml}${modHtml}${txtHtml}${othHtml}<h3 class="sh">Team notes${cm.length?` (${cm.length})`:""}</h3>${cm.length?cm.map(c=>`<div class="cmt"><div class="ch"><b>${esc(c.author||"TANIT team")}</b><span>${esc(c.created_at?new Date(c.created_at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}):"")}</span></div><p>${esc(redact(c.body))}</p></div>`).join(""):`<p class="dim" style="font-size:14px;margin-bottom:16px">No notes from the team yet.</p>`}<dl class="dg">${F.map(f=>`<div><dt>${f[0]}</dt><dd style="text-transform:${f[0]=="Type"||f[0]=="Status"?"capitalize":"none"}">${esc(f[1])}</dd></div>`).join("")}</dl>${manageHtml}<p class="fine" style="margin:0">Email addresses, IP addresses, logs and system details sent with the report are private and not shown here.</p>`;
+ dlg.querySelectorAll(".shots img").forEach(i=>i.onerror=()=>{const fb=i.getAttribute("data-fb");if(fb&&i.src!==fb){i.src=fb;const idx=Number(i.closest("button.shot")?.dataset.shot);if(at.images[idx])at.images[idx].url=fb;return}i.closest("button.shot")?.remove()});
+ const openLightbox=startIdx=>{
+  const imgs=at.images.filter(Boolean);if(!imgs.length)return;
+  let idx=Math.max(0,Math.min(imgs.length-1,startIdx));
+  let lb=document.getElementById("img-lb");
+  if(!lb){lb=document.createElement("div");lb.id="img-lb";lb.className="lightbox";lb.setAttribute("role","dialog");lb.setAttribute("aria-label","Screenshot viewer");dlg.appendChild(lb)}
+  const render=()=>{
+   const cur=imgs[idx];
+   const multi=imgs.length>1;
+   lb.innerHTML=`<div class="lb-stage">${multi?`<button type="button" class="btn lb-nav lb-prev" id="lb-prev" aria-label="Previous image">‹</button>`:""}<img id="lb-img" src="${esc(cur.url)}" alt="${esc(cur.name||"Screenshot")}">${multi?`<button type="button" class="btn lb-nav lb-next" id="lb-next" aria-label="Next image">›</button>`:""}</div><div class="lb-bar"><span class="lb-cap">${multi?`${idx+1} / ${imgs.length} · `:""}${esc(cur.name||"Screenshot")}</span><div class="row"><a class="btn" href="${esc(cur.url)}" target="_blank" rel="noopener">Open original</a><button type="button" class="btn primary" id="lb-close">Close</button></div></div>`;
+   const im=$("lb-img");if(im&&cur.fallback)im.onerror=()=>{if(im.src!==cur.fallback)im.src=cur.fallback};
+   const prev=$("lb-prev"),next=$("lb-next"),cl=$("lb-close");
+   if(prev)prev.onclick=e=>{e.stopPropagation();idx=(idx-1+imgs.length)%imgs.length;render()};
+   if(next)next.onclick=e=>{e.stopPropagation();idx=(idx+1)%imgs.length;render()};
+   if(cl)cl.onclick=close;
+  };
+  const onKey=e=>{
+   if(lb.hidden)return;
+   if(e.key==="ArrowLeft"){idx=(idx-1+imgs.length)%imgs.length;render()}
+   else if(e.key==="ArrowRight"){idx=(idx+1)%imgs.length;render()}
+   else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close()}
+  };
+  const close=()=>{lb.hidden=true;document.removeEventListener("keydown",onKey,true)};
+  lb.onclick=e=>{if(e.target===lb||e.target.classList.contains("lb-stage"))close()};
+  let touchStartX=0;
+  lb.ontouchstart=e=>{if(e.touches.length===1)touchStartX=e.touches[0].clientX};
+  lb.ontouchend=e=>{
+   if(e.changedTouches.length===1&&imgs.length>1){
+    const dx=e.changedTouches[0].clientX-touchStartX;
+    if(dx>50){idx=(idx-1+imgs.length)%imgs.length;render()}
+    else if(dx<-50){idx=(idx+1)%imgs.length;render()}
+   }
+  };
+  lb.hidden=false;
+  document.addEventListener("keydown",onKey,true);
+  render();
+ };
+ dlg.querySelectorAll("button.shot").forEach(btn=>btn.onclick=()=>openLightbox(Number(btn.dataset.shot)));
+ dlg.querySelectorAll("[data-model]").forEach(btn=>btn.onclick=()=>{
+  const m=at.models[Number(btn.dataset.model)];if(!m)return;
+  const isHttp=/^https?:\/\//.test(m.url);
+  const appOpen=isHttp?`./app/?open=${encodeURIComponent(m.url)}`:"";
+  let ov=document.getElementById("m-choice");
+  if(!ov){ov=document.createElement("div");ov.id="m-choice";ov.className="mchoice";dlg.appendChild(ov)}
+  ov.hidden=false;
+  ov.innerHTML=`<div class="mc" role="dialog" aria-label="Open model"><h3>${esc(m.name)}</h3><p>Open this public model in TANIT in your browser, or download it to your device.</p><div class="row">${appOpen?`<a class="btn primary" href="${esc(appOpen)}" target="_blank" rel="noopener" id="mc-open">Open in TANIT</a>`:""}<a class="btn${appOpen?"":" primary"}" href="${esc(m.url)}" download="${esc(m.name)}" id="mc-dl">Download</a><button type="button" class="btn" id="mc-cancel">Cancel</button></div></div>`;
+  ov.onclick=e=>{if(e.target===ov)ov.hidden=true};
+  const cancelBtn=document.getElementById("mc-cancel");if(cancelBtn)cancelBtn.onclick=()=>{ov.hidden=true};
+  const openBtn=document.getElementById("mc-open");if(openBtn)openBtn.onclick=()=>{ov.hidden=true};
+  const dlBtn=document.getElementById("mc-dl");if(dlBtn)dlBtn.onclick=()=>{ov.hidden=true};
+ });
  at.texts.forEach((x,i)=>{const el=$(`t-txt-${i}`);if(el)loadTxtPreview(x.url,el)});
  const tmMsg=$("tm-msg");
  $("tm-upd").onclick=async()=>{

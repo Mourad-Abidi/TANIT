@@ -128,25 +128,30 @@ function keys(start,gran){const out=[],e=new Date(),t=new Date(start+"T00:00:00Z
 function addNested(map,obj){
  if(!obj||typeof obj!="object")return 0;
  let tot=0;
- const walk=(node,keyHint)=>{
-  for(const [k,v] of Object.entries(node)){
-   if(typeof v==="number"){if(v>0){const name=keyHint||k;map.set(name,(map.get(name)||0)+v);tot+=v}}
-   else if(v&&typeof v==="object"){
-    const vals=Object.values(v);
-    if(vals.every(x=>typeof x==="number")){
-     const isSrc=k==="ui"||k==="agent"||k==="script";
-     if(isSrc){for(const [ck,cv] of Object.entries(v)){const n=Number(cv)||0;if(n>0){map.set(ck,(map.get(ck)||0)+n);tot+=n}}}
-     else{const sum=vals.reduce((a,x)=>a+(Number(x)||0),0);if(sum>0){map.set(k,(map.get(k)||0)+sum);tot+=sum}}
-    }else walk(v,k==="ui"||k==="agent"||k==="script"?null:k);
+ for(const [src,cmds] of Object.entries(obj)){
+  if(cmds&&typeof cmds==="object"){
+   for(const [cmd,val] of Object.entries(cmds)){
+    if(typeof val==="number"&&val>0){map.set(cmd,(map.get(cmd)||0)+val);tot+=val}
+    else if(val&&typeof val==="object"){
+     let sum=0;
+     for(const v2 of Object.values(val)){const n=Number(v2)||0;if(n>0)sum+=n}
+     if(sum>0){map.set(cmd,(map.get(cmd)||0)+sum);tot+=sum}
+    }
    }
+  }else if(typeof cmds==="number"&&cmds>0){
+   map.set(src,(map.get(src)||0)+cmds);tot+=cmds;
   }
- };
- walk(obj,null);
+ }
  return tot;
 }
 function addBucketMs(map,obj){
  if(!obj||typeof obj!="object")return;
- const mid={ "<10":5,"10-50":30,"50-100":75,"100-500":300,"500-1000":750,"1000-5000":3000,"5000+":7000,"<1":0.5,"1-5":3,"5-15":10,"15-60":37,"60-300":180,"300+":450 };
+ const mid={
+  "0-100ms":50,"100ms-1s":500,"1s-10s":5500,"10s+":15000,
+  "<1s":0.5,"1-5s":3,"5-15s":10,"15-60s":37.5,"1-5m":180,"5m+":450,
+  "<10":5,"10-50":30,"50-100":75,"100-500":300,"500-1000":750,"1000-5000":3000,"5000+":7000,
+  "<1":0.5,"1-5":3,"5-15":10,"15-60":37.5,"60-300":180,"300+":450
+ };
  for(const [k,v] of Object.entries(obj)){
   if(typeof v==="number"&&v>0)map.set(k,(map.get(k)||0)+v);
   else if(v&&typeof v==="object"){
