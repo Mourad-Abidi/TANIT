@@ -107,8 +107,7 @@ async function fetchMetrics() {
   try {
     const res = await fetch(`${SB_URL}/rest/v1/usage_statistics?order=created_at.desc&select=*`, {
       headers: {
-        "apikey": SB_KEY,
-        "Authorization": `Bearer ${SB_KEY}`
+        "apikey": SB_KEY
       }
     });
     if (res.ok) {
@@ -255,7 +254,6 @@ async function sendMetricsNow() {
       method: "POST",
       headers: {
         "apikey": SB_KEY,
-        "Authorization": `Bearer ${SB_KEY}`,
         "Content-Type": "application/json",
         "Prefer": "return=minimal"
       },
@@ -275,8 +273,7 @@ $("delete-my-data-btn").onclick = async () => {
     const res = await fetch(`${SB_URL}/rest/v1/usage_statistics?install_id=eq.${id}`, {
       method: "DELETE",
       headers: {
-        "apikey": SB_KEY,
-        "Authorization": `Bearer ${SB_KEY}`
+        "apikey": SB_KEY
       }
     });
     if (res.ok) {

@@ -829,11 +829,7 @@ impl<'d> Reader<'d, '_, '_> {
                 group.2.extend(nrm.iter().map(|n| {
                     let v = tanit_doc::apply_vector(bake, Vec3::new(f64::from(n[0]), f64::from(n[1]), f64::from(n[2])));
                     let len = (v.x * v.x + v.y * v.y + v.z * v.z).sqrt();
-                    if len.is_finite() && len > 1e-12 {
-                        [(v.x / len) as f32, (v.y / len) as f32, (v.z / len) as f32]
-                    } else {
-                        [0.0, 0.0, 1.0]
-                    }
+                    if len.is_finite() && len > 1e-12 { [(v.x / len) as f32, (v.y / len) as f32, (v.z / len) as f32] } else { [0.0, 0.0, 1.0] }
                 }));
             } else {
                 group.2.resize(group.1.len(), [0.0, 0.0, 1.0]);
@@ -1016,7 +1012,10 @@ impl<'d> Reader<'d, '_, '_> {
     /// A primitive's vertices (file units), optional normals, optional UVs, and triangles; `None`
     /// for points and lines.
     #[allow(clippy::type_complexity)]
-    fn primitive(&mut self, prim: &gltf::Primitive<'_>) -> std::result::Result<Option<(Vec<Vec3>, Vec<[f32; 3]>, Vec<[f32; 2]>, Vec<[u32; 3]>)>, String> {
+    fn primitive(
+        &mut self,
+        prim: &gltf::Primitive<'_>,
+    ) -> std::result::Result<Option<(Vec<Vec3>, Vec<[f32; 3]>, Vec<[f32; 2]>, Vec<[u32; 3]>)>, String> {
         let mode = prim.mode();
         if !matches!(mode, Mode::Triangles | Mode::TriangleStrip | Mode::TriangleFan) {
             return Ok(None);

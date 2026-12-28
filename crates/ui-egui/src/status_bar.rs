@@ -1634,9 +1634,7 @@ fn is_home_view(app: &SolveApp) -> bool {
     } else {
         let mut iso = app.cam;
         iso.set_view(tanit_viewport::StandardView::Iso);
-        angle_diff(app.cam.yaw, iso.yaw) < ANG_EPS
-            && angle_diff(app.cam.pitch, iso.pitch) < ANG_EPS
-            && angle_diff(app.cam.roll, iso.roll) < ANG_EPS
+        angle_diff(app.cam.yaw, iso.yaw) < ANG_EPS && angle_diff(app.cam.pitch, iso.pitch) < ANG_EPS && angle_diff(app.cam.roll, iso.roll) < ANG_EPS
     }
 }
 

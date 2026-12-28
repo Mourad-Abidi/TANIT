@@ -141,8 +141,7 @@ async function fetchReports() {
   try {
     const res = await fetch(`${SB_URL}/rest/v1/reports?order=created_at.desc&select=*`, {
       headers: {
-        "apikey": SB_KEY,
-        "Authorization": `Bearer ${SB_KEY}`
+        "apikey": SB_KEY
       }
     });
     if (res.ok) {
@@ -214,7 +213,6 @@ $("ticket-form").onsubmit = async (e) => {
         method: "POST",
         headers: {
           "apikey": SB_KEY,
-          "Authorization": `Bearer ${SB_KEY}`,
           "Content-Type": file.type || "application/octet-stream",
           "x-upsert": "true"
         },
@@ -249,7 +247,6 @@ $("ticket-form").onsubmit = async (e) => {
       method: "POST",
       headers: {
         "apikey": SB_KEY,
-        "Authorization": `Bearer ${SB_KEY}`,
         "Content-Type": "application/json",
         "Prefer": "return=minimal"
       },
