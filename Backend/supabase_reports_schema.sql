@@ -35,6 +35,9 @@ CREATE POLICY "Allow public read on reports" ON public.reports
     TO anon, authenticated
     USING (true);
 
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT INSERT, SELECT ON public.reports TO anon, authenticated;
+
 -- 2. Create usage_statistics table
 CREATE TABLE IF NOT EXISTS public.usage_statistics (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -75,6 +78,8 @@ CREATE POLICY "Allow anonymous deletion by install_id" ON public.usage_statistic
     FOR DELETE
     TO anon, authenticated
     USING (true);
+
+GRANT INSERT, SELECT, DELETE ON public.usage_statistics TO anon, authenticated;
 
 -- 3. Create TANIT_report Storage Bucket & Security Policies
 INSERT INTO storage.buckets (id, name, public)
