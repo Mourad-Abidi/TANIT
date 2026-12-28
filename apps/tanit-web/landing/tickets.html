@@ -162,14 +162,24 @@ const fileExt=u=>{const clean=u.split("?")[0].split("#")[0];const m=clean.match(
 const isImg=(u,mime="")=>/^data:image\//.test(u)||/^image\//.test(mime)||["png","jpg","jpeg","gif","webp","bmp","svg","avif"].includes(fileExt(u));
 const isTxt=(u,mime="")=>/^text\//.test(mime)||mime==="application/json"||["txt","log","md","csv","json"].includes(fileExt(u));
 const fileName=(u,fallback)=>{try{const p=decodeURIComponent(u.split("?")[0].split("/").pop()||"");return p||fallback}catch{return fallback}};
+function isPrivateFile(f,name){
+ const kind=String((f&&f.kind)||"").toLowerCase();
+ const n=String(name||"").toLowerCase();
+ if(kind==="log"||kind==="crash"||n==="log.txt"||n.endsWith(".log")||/^crash-.*\.json$/.test(n))return true;
+ if(f&&typeof f==="object"&&f.public===false)return true;
+ return false;
+}
 function attachmentsOf(t){
  const seen=new Set(),images=[],texts=[],others=[];
- const add=(raw,name,mime)=>{
-  const u=storageUrl(raw);if(!u||seen.has(u))return;seen.add(u);
-  const label=redact(name||fileName(u,"attachment"));
-  if(isImg(u,mime))images.push({url:u,name:label});
-  else if(isTxt(u,mime))texts.push({url:u,name:label});
-  else others.push({url:u,name:label});
+ const designPublic=Boolean(t.payload&&t.payload.consent&&t.payload.consent.design_public);
+ const add=(raw,name,mime,fallbackUrl="",meta=null)=>{
+  const label=redact(name||fileName(storageUrl(raw)||"","attachment"));
+  if(isPrivateFile(meta,label))return;
+  if(meta&&String(meta.kind||"").toLowerCase()==="design"&&meta.public!==true&&!designPublic)return;
+  const u=storageUrl(raw)||fallbackUrl;if(!u||seen.has(u))return;seen.add(u);
+  if(isImg(u,mime))images.push({url:u,fallback:fallbackUrl,name:label});
+  else if(isTxt(u,mime))texts.push({url:u,fallback:fallbackUrl,name:label});
+  else others.push({url:u,fallback:fallbackUrl,name:label});
  };
  if(Array.isArray(t.screenshots))t.screenshots.forEach(s=>add(s));
  if(t.payload&&typeof t.payload=="object"){
@@ -177,7 +187,11 @@ function attachmentsOf(t){
   if(Array.isArray(t.payload.files))for(const f of t.payload.files){
    if(!f)continue;
    if(typeof f==="string")add(f);
-   else add(f.storage_url||f.url||f.path||"",f.name||"",f.type||f.mime||"");
+   else{
+    const mime=f.content_type||f.type||f.mime||"";
+    const fb=(f.data_base64&&mime)?`data:${mime};base64,${f.data_base64}`:"";
+    add(f.storage_url||f.url||f.storage_path||f.path||"",f.name||"",mime,fb,f);
+   }
   }
  }
  return{images,texts,others};
@@ -228,13 +242,13 @@ function openTicket(id){
  const at=attachmentsOf(t),cm=C[t.id]||[];
  const isUrg=tkey(ty)==="bug"||tkey(ty)==="security";
  const F=[["Ticket number","#"+short(t)],["Type",ty],["Status",st],isUrg?["Urgency",urgencyLabel(t.urgency)]:null,["Created",d?d.toLocaleString(undefined,{weekday:"long",year:"numeric",month:"long",day:"numeric",hour:"numeric",minute:"2-digit"})+(ago>0?` (${ago} day${ago>1?"s":""} ago)`:" (today)"):""],["App version",t.app_version],["Platform",t.platform],["Architecture",t.architecture],["Full ID",t.id]].filter(f=>f&&f[1]);
- const imgHtml=at.images.length?`<h3 class="sh">Screenshots</h3><div class="shots">${at.images.map((x,i)=>`<a href="${esc(x.url)}" target="_blank" rel="noopener"><img src="${esc(x.url)}" alt="${esc(x.name||"Screenshot "+(i+1))}" loading="lazy"></a>`).join("")}</div>`:"";
+ const imgHtml=at.images.length?`<h3 class="sh">Screenshots</h3><div class="shots">${at.images.map((x,i)=>`<a href="${esc(x.url)}" target="_blank" rel="noopener"><img src="${esc(x.url)}" data-fb="${esc(x.fallback||"")}" alt="${esc(x.name||"Screenshot "+(i+1))}" loading="lazy"></a>`).join("")}</div>`:"";
  const txtHtml=at.texts.length?`<h3 class="sh">Text attachments</h3><div class="txts">${at.texts.map((x,i)=>`<div class="txtcard"><div class="th"><b title="${esc(x.name)}">${esc(x.name)}</b><a href="${esc(x.url)}" target="_blank" rel="noopener">Open file</a></div><pre id="t-txt-${i}">Loading preview…</pre></div>`).join("")}</div>`:"";
  const othHtml=at.others.length?`<h3 class="sh">Files</h3><div class="files">${at.others.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">📎 ${esc(x.name)}</a>`).join("")}</div>`:"";
  const urgSelect=isUrg?`<select id="tm-urg">${[1,2,3,4,5].map(n=>`<option value="${n}"${Number(t.urgency||2)==n?" selected":""}>Urgency: ${urgencyLabel(n)}</option>`).join("")}</select>`:"";
  const manageHtml=`<details class="manage"><summary>Manage this ticket (requires the email you submitted)</summary><div class="mb"><input type="email" id="tm-email" placeholder="Email used when submitting this ticket" autocomplete="off"><input type="text" id="tm-title" value="${esc(t.title||"")}" placeholder="Updated title"><textarea id="tm-desc" rows="3" placeholder="Updated description">${esc(t.description||"")}</textarea>${urgSelect}<div class="row"><button type="button" class="btn primary" id="tm-upd">Update ticket</button><button type="button" class="btn danger" id="tm-del">Delete ticket</button></div><div class="mmsg dim" id="tm-msg"></div></div></details>`;
  $("t-dbody").innerHTML=`<div class="dh"><div class="row"><span class="tag" data-k="${tkey(ty)}">${esc(ty)}</span><span class="tag" data-k="${skey(st)}">${esc(st)}</span></div><div class="row"><button type="button" class="btn" id="t-copy">Copy number</button><button type="button" class="btn" id="t-close">Close</button></div></div><h2 id="t-dt">${esc(redact(t.title))}</h2><p class="sub">#${esc(short(t))}</p><div class="dd">${esc(redact(t.description))}</div>${imgHtml}${txtHtml}${othHtml}<h3 class="sh">Team notes${cm.length?` (${cm.length})`:""}</h3>${cm.length?cm.map(c=>`<div class="cmt"><div class="ch"><b>${esc(c.author||"TANIT team")}</b><span>${esc(c.created_at?new Date(c.created_at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}):"")}</span></div><p>${esc(redact(c.body))}</p></div>`).join(""):`<p class="dim" style="font-size:14px;margin-bottom:16px">No notes from the team yet.</p>`}<dl class="dg">${F.map(f=>`<div><dt>${f[0]}</dt><dd style="text-transform:${f[0]=="Type"||f[0]=="Status"?"capitalize":"none"}">${esc(f[1])}</dd></div>`).join("")}</dl>${manageHtml}<p class="fine" style="margin:0">Email addresses, IP addresses, logs and system details sent with the report are private and not shown here.</p>`;
- dlg.querySelectorAll(".shots img").forEach(i=>i.onerror=()=>i.closest("a")?.remove());
+ dlg.querySelectorAll(".shots img").forEach(i=>i.onerror=()=>{const fb=i.getAttribute("data-fb");if(fb&&i.src!==fb){i.src=fb;const a=i.closest("a");if(a)a.href=fb;return}i.closest("a")?.remove()});
  at.texts.forEach((x,i)=>{const el=$(`t-txt-${i}`);if(el)loadTxtPreview(x.url,el)});
  const tmMsg=$("tm-msg");
  $("tm-upd").onclick=async()=>{
