@@ -113,12 +113,18 @@ pub const MAX_IMAGES: usize = 5;
 /// The largest picture a report takes from the person: the same as the design it attaches.
 pub const MAX_IMAGE_BYTES: usize = tanit_engine::crash::MAX_DESIGN_BYTES;
 
-/// The type of a picture a report takes, by its bytes rather than its name: PNG or JPEG only.
+/// The type of a picture a report takes, by its bytes rather than its name: PNG, JPEG, WEBP, GIF, or BMP.
 pub fn image_type(bytes: &[u8]) -> Option<&'static str> {
     if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]) {
         Some("image/png")
     } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
         Some("image/jpeg")
+    } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        Some("image/gif")
+    } else if bytes.starts_with(b"BM") {
+        Some("image/bmp")
     } else {
         None
     }

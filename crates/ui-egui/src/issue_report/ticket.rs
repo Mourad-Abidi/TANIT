@@ -41,6 +41,8 @@ pub struct TicketDraft {
     pub images: Vec<(String, Vec<u8>)>,
     /// Why the last picture chosen was not attached.
     pub image_refused: Option<String>,
+    /// Active image in the lightbox popup viewer (0: screenshot, 1..=N: attached images).
+    pub lightbox_index: Option<usize>,
 }
 
 /// Whether this build can file reports on the ticket server (the GitHub draft otherwise).
@@ -619,6 +621,7 @@ pub fn new_ticket(app: &mut SolveApp, draft: &Draft, ctx: Option<&egui::Context>
         id,
         images: Vec::new(),
         image_refused: None,
+        lightbox_index: None,
     }
 }
 
@@ -681,9 +684,13 @@ fn attachments(app: &SolveApp, draft: &mut Draft, ticket: &mut TicketDraft, ui: 
     heading(ui, "report.attach");
     check(ui, "report.screenshot", &mut ticket.ticks.screenshot);
     let image = draft.view.clone().or_else(|| draft.image.clone());
+    let screenshot_present = image.is_some();
     if let Some(image) = image {
         let texture = draft.texture.get_or_insert_with(|| ui.ctx().load_texture("ticket-report-view", image, egui::TextureOptions::LINEAR)).clone();
-        ui.add(egui::Image::new(&texture).max_size(vec2(220.0, 124.0)).maintain_aspect_ratio(true));
+        let btn = ui.add(egui::Image::new(&texture).max_size(vec2(220.0, 124.0)).maintain_aspect_ratio(true).sense(egui::Sense::click()));
+        if btn.clicked() {
+            ticket.lightbox_index = Some(0);
+        }
     } else if !draft.note.is_empty() {
         note(ui, "report.screenshot_state", &draft.note);
     }
@@ -695,12 +702,21 @@ fn attachments(app: &SolveApp, draft: &mut Draft, ticket: &mut TicketDraft, ui: 
     note(ui, "report.image_note", tr!("report.image_note"));
     let mut removed = None;
     for (i, (name, bytes)) in ticket.images.iter().enumerate() {
-        // The button first: the name after it wraps in what is left of the row.
         ui.horizontal(|ui| {
             let r = ui_kit::button(ui, tr!("report.image_remove"), ui_kit::Button::Enabled(app.tickets.sending.is_none()));
             crate::scenario::publish_target(&format!("report:image_remove:{i}"), r.rect);
             if r.clicked() {
                 removed = Some(i);
+            }
+            if let Ok(img) = image::load_from_memory(bytes) {
+                let rgba = img.to_rgba8();
+                let color_img = ColorImage::from_rgba_unmultiplied([rgba.width() as usize, rgba.height() as usize], rgba.as_raw());
+                let tex = ui.ctx().load_texture(format!("ticket-image-{i}"), color_img, egui::TextureOptions::LINEAR);
+                let btn = ui.add(egui::Image::new(&tex).max_size(vec2(80.0, 48.0)).maintain_aspect_ratio(true).sense(egui::Sense::click()));
+                let idx = if screenshot_present { 1 + i } else { i };
+                if btn.clicked() {
+                    ticket.lightbox_index = Some(idx);
+                }
             }
             note(ui, "report.image_file", &tr!("report.design_file", name = name, size = &payload::size_text(bytes.len())));
         });
@@ -1121,10 +1137,10 @@ pub(super) fn show(app: &mut SolveApp, draft: &mut Draft, ctx: &egui::Context) -
         tickets::send_for(app, report, ticket.id);
     }
     if attach {
-        // Through the app's Open dialog (the browser's file chooser on the web); the picture joins
-        // the report when the person has chosen it.
-        app.pick_open_for(&["png", "jpg", "jpeg"], |app, path| {
-            if let Some(path) = path {
+        // Through the app's Open dialog (the browser's multi-file chooser on the web); each chosen
+        // picture joins the report up to MAX_IMAGES.
+        app.pick_files("Images", &["png", "jpg", "jpeg", "webp", "gif", "bmp"], |app, paths| {
+            for path in paths {
                 attach_image(app, &path);
             }
         });
@@ -1138,6 +1154,58 @@ pub(super) fn show(app: &mut SolveApp, draft: &mut Draft, ctx: &egui::Context) -
         draft.title.clone_from(&ticket.form.title);
         draft.description = without_unanswered(&ticket.form.description);
     }
+
+    if let Some(cur_idx) = ticket.lightbox_index {
+        let mut sources: Vec<(String, egui::TextureHandle)> = Vec::new();
+        let screenshot = draft.view.clone().or_else(|| draft.image.clone());
+        if let Some(image) = screenshot {
+            let tex = draft.texture.get_or_insert_with(|| ctx.load_texture("ticket-report-view", image, egui::TextureOptions::LINEAR)).clone();
+            sources.push((tr_by_id("report.screenshot").to_string(), tex));
+        }
+        for (i, (name, bytes)) in ticket.images.iter().enumerate() {
+            if let Ok(img) = image::load_from_memory(bytes) {
+                let rgba = img.to_rgba8();
+                let color_img = ColorImage::from_rgba_unmultiplied([rgba.width() as usize, rgba.height() as usize], rgba.as_raw());
+                let tex = ctx.load_texture(format!("ticket-lightbox-{i}"), color_img, egui::TextureOptions::LINEAR);
+                sources.push((name.clone(), tex));
+            }
+        }
+
+        if sources.is_empty() {
+            ticket.lightbox_index = None;
+        } else {
+            let active_idx = cur_idx.min(sources.len() - 1);
+            let (title, tex) = &sources[active_idx];
+            egui::Window::new("Image Viewer")
+                .id(Id::unique("ticket_lightbox_window"))
+                .title_bar(false)
+                .collapsible(false)
+                .resizable(true)
+                .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
+                .show(ctx, |ui| {
+                    ui.vertical_centered(|ui| {
+                        ui.label(egui::RichText::new(format!("{} / {} · {}", active_idx + 1, sources.len(), title)).strong());
+                        ui.add_space(8.0);
+                        let max_size = vec2(screen.width() * 0.75, screen.height() * 0.7);
+                        ui.add(egui::Image::new(tex).max_size(max_size).maintain_aspect_ratio(true));
+                        ui.add_space(8.0);
+                        ui.horizontal(|ui| {
+                            if (ui.button(" ‹ ").clicked() || ui.input(|i| i.key_pressed(egui::Key::ArrowLeft))) && sources.len() > 1 {
+                                ticket.lightbox_index = Some((active_idx + sources.len() - 1) % sources.len());
+                            }
+                            ui.label(format!("{} / {}", active_idx + 1, sources.len()));
+                            if (ui.button(" › ").clicked() || ui.input(|i| i.key_pressed(egui::Key::ArrowRight))) && sources.len() > 1 {
+                                ticket.lightbox_index = Some((active_idx + 1) % sources.len());
+                            }
+                            if ui.button(" Close ").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                                ticket.lightbox_index = None;
+                            }
+                        });
+                    });
+                });
+        }
+    }
+
     let ticket_id = ticket.id;
     draft.ticket = Some(ticket);
     let close = closed || action == ui_kit::Action::Cancel || cancel_close;

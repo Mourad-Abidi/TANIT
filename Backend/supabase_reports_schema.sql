@@ -127,6 +127,8 @@ CREATE TABLE IF NOT EXISTS public.usage_statistics (
     created_at TIMESTAMPTZ DEFAULT now()
 );
 
+ALTER TABLE public.usage_statistics ADD COLUMN IF NOT EXISTS v INT DEFAULT 1;
+
 -- Enable Row Level Security (RLS) on usage_statistics table
 ALTER TABLE public.usage_statistics ENABLE ROW LEVEL SECURITY;
 

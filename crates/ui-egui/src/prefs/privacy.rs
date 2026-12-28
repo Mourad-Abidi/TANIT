@@ -82,6 +82,13 @@ fn usage(app: &mut SolveApp, ui: &mut egui::Ui) {
         if show.clicked() {
             app.usage.show_report = !app.usage.show_report;
         }
+        let send_now = ui_kit::button(ui, tr!(app, "prefs.privacy.send_now"), ui_kit::Button::Enabled(on));
+        crate::scenario::publish_target("prefs:usage_statistics:send_now", send_now.rect);
+        if on && send_now.clicked() {
+            let ok = usage_stats::send_now(app);
+            let text = if ok { tr!(app, "prefs.privacy.send_done").to_string() } else { tr!(app, "prefs.privacy.send_failed").to_string() };
+            app.set_status(text, false);
+        }
     });
     // Said in place too, so nobody wonders whether the click worked.
     if !app.usage.store.forget.is_empty() {

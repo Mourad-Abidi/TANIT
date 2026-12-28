@@ -29,7 +29,7 @@ use crate::SolveApp;
 use crate::agent_chat::backend::HttpRequest;
 
 /// Where reports go: TANIT Supabase endpoint for usage statistics.
-pub const ENDPOINT: &str = "https://ooynbkvqxulzpueglhle.supabase.co/rest/v1/usage_statistics";
+pub const ENDPOINT: &str = "https://ooynbkvqxulzpueglhle.supabase.co/rest/v1/usage_statistics?select=id";
 
 /// Where Delete my data goes: TANIT Supabase endpoint for deleting by install_id.
 pub const INSTALL_ENDPOINT: &str = "https://ooynbkvqxulzpueglhle.supabase.co/rest/v1/usage_statistics?install_id=eq.";
@@ -61,8 +61,8 @@ pub const KEEP_DAYS: i64 = 7;
 /// After a failed try, the next one waits this long (a start always tries once).
 pub const RETRY_HOURS: f64 = 24.0;
 
-/// The first try waits this long after start, so it sends shortly after launching.
-pub const FIRST_TRY_SECONDS: f64 = 5.0;
+/// The first try waits this long after start, so early operations and tools are included.
+pub const FIRST_TRY_SECONDS: f64 = 30.0;
 
 /// The most commands one day keeps per bucket and source; there are fewer registered commands.
 pub const MAX_COMMANDS: usize = 2000;
@@ -88,6 +88,7 @@ const DAY_MINUTES: u32 = 24 * 60;
 /// One day of one installation, as it is sent: these fields and nothing else.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Report {
+    #[serde(skip_serializing)]
     pub v: u32,
     /// [`Store::install_id`].
     pub install_id: String,
@@ -561,13 +562,11 @@ fn forget(app: &mut SolveApp, now: f64) {
     let Some(id) = app.usage.store.forget.first().cloned() else { return };
     let Some(http) = app.services.usage_http.clone() else { return };
     let key = crate::tickets::api::api_key();
-    let request = HttpRequest {
-        method: "DELETE",
-        url: format!("{INSTALL_ENDPOINT}{id}"),
-        headers: vec![("apikey".into(), key.clone()), ("Authorization".into(), format!("Bearer {key}"))],
-        body: None,
-        timeout_s: 30,
-    };
+    let mut headers = vec![("apikey".into(), key.clone())];
+    if !key.starts_with("sb_publishable_") {
+        headers.push(("Authorization".into(), format!("Bearer {key}")));
+    }
+    let request = HttpRequest { method: "DELETE", url: format!("{INSTALL_ENDPOINT}{id}"), headers, body: None, timeout_s: 30 };
     app.usage.last_delete_try = Some(now);
     app.usage.deleting = Some((id, crate::tickets::Call::start(&http, request)));
 }
@@ -615,21 +614,83 @@ fn send(app: &mut SolveApp, today: &str, now: f64) {
     let Some((day, counted)) = app.usage.store.days.iter().find(|(day, _)| day.as_str() <= today) else { return };
     let Ok(body) = serde_json::to_vec(&report(&app.usage.store, day, counted)) else { return };
     let key = crate::tickets::api::api_key();
-    let request = HttpRequest {
-        method: "POST",
-        url: ENDPOINT.into(),
-        headers: vec![
-            ("Accept".into(), "application/json".into()),
-            ("Content-Type".into(), "application/json".into()),
-            ("apikey".into(), key.clone()),
-            ("Authorization".into(), format!("Bearer {key}")),
-            ("Prefer".into(), "return=minimal".into()),
-        ],
-        body: Some(body),
-        timeout_s: 30,
-    };
+    let mut headers = vec![
+        ("Accept".into(), "application/json".into()),
+        ("Content-Type".into(), "application/json".into()),
+        ("apikey".into(), key.clone()),
+        ("Prefer".into(), "return=minimal".into()),
+    ];
+    if !key.starts_with("sb_publishable_") {
+        headers.push(("Authorization".into(), format!("Bearer {key}")));
+    }
+    let request = HttpRequest { method: "POST", url: ENDPOINT.into(), headers, body: Some(body), timeout_s: 30 };
     app.usage.last_try = Some(now);
     app.usage.sending = Some((day.clone(), crate::tickets::Call::start(&http, request)));
+}
+
+/// Force posting usage statistics immediately (e.g. from the Privacy preferences Send Now button).
+pub fn send_now(app: &mut SolveApp) -> bool {
+    agree(app);
+    if !may_send() {
+        return false;
+    }
+    let unix = unix_seconds();
+    let today_number = unix.div_euclid(86_400);
+    let today = date(today_number);
+    if app.usage.store.install_id.is_empty() {
+        if let Some(id) = new_id() {
+            app.usage.store.install_id = id;
+        } else {
+            return false;
+        }
+    }
+    let counted = tanit_engine::usage::take();
+    let day = app.usage.store.days.entry(today.clone()).or_default();
+    for ((source, id, kind), n) in counted.failures {
+        let ids = day.failed.entry(source.name().to_string()).or_default();
+        if ids.len() < MAX_COMMANDS || ids.contains_key(id) {
+            let kinds = ids.entry(id.to_string()).or_default();
+            if kinds.len() < MAX_KINDS || kinds.contains_key(&kind) {
+                let count = kinds.entry(kind).or_default();
+                *count = count.saturating_add(n);
+            }
+        }
+    }
+    for ((id, bucket), n) in counted.compute {
+        if day.compute_ms.len() < MAX_COMMANDS || day.compute_ms.contains_key(id) {
+            let count = day.compute_ms.entry(id.to_string()).or_default().entry(bucket.to_string()).or_default();
+            *count = count.saturating_add(n);
+        }
+    }
+    for ((bucket, source, id), n) in counted.counts {
+        let counts = match bucket {
+            tanit_engine::usage::Bucket::Operations => &mut day.operations,
+            tanit_engine::usage::Bucket::Tools => &mut day.tools,
+        };
+        let ids = counts.entry(source.name().to_string()).or_default();
+        if ids.len() < MAX_COMMANDS || ids.contains_key(id) {
+            let count = ids.entry(id.to_string()).or_default();
+            *count = count.saturating_add(n);
+        }
+    }
+
+    let Some(http) = app.services.usage_http.clone() else { return false };
+    let Some((day_key, counted)) = app.usage.store.days.iter().find(|(d, _)| d.as_str() <= today.as_str()) else { return false };
+    let Ok(body) = serde_json::to_vec(&report(&app.usage.store, day_key, counted)) else { return false };
+    let key = crate::tickets::api::api_key();
+    let mut headers = vec![
+        ("Accept".into(), "application/json".into()),
+        ("Content-Type".into(), "application/json".into()),
+        ("apikey".into(), key.clone()),
+        ("Prefer".into(), "return=minimal".into()),
+    ];
+    if !key.starts_with("sb_publishable_") {
+        headers.push(("Authorization".into(), format!("Bearer {key}")));
+    }
+    let request = HttpRequest { method: "POST", url: ENDPOINT.into(), headers, body: Some(body), timeout_s: 30 };
+    app.usage.last_try = Some(0.0);
+    app.usage.sending = Some((day_key.clone(), crate::tickets::Call::start(&http, request)));
+    true
 }
 
 /// The server took the report (2xx) or will never take it (4xx other than 429).
