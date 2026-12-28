@@ -217,6 +217,39 @@ async function fetchMetricsData(r){
  const rows=await sb("/rest/v1/usage_statistics?select=install_id,day,version,os,arch,platform,active_minutes,operations,tools,failed,compute_ms,dialog_s&order=day.asc&limit=10000");
  return aggregateMetrics(Array.isArray(rows)?rows:[],r);
 }
+function classifyAssetPlatform(name){
+ const n=String(name||"").toLowerCase();
+ if(n.includes("win")||n.endsWith(".msi")||n.endsWith(".exe"))return"Windows";
+ if(n.includes("mac")||n.includes("darwin")||n.endsWith(".dmg"))return"macOS";
+ if(n.includes("linux")||n.endsWith(".appimage")||n.endsWith(".snap")||n.endsWith(".deb")||n.endsWith(".rpm")||n.endsWith(".flatpak")||n.endsWith(".pkg.tar.zst"))return"Linux";
+ return"Other";
+}
+function isMetadataAsset(name){
+ const n=String(name||"").toLowerCase();
+ return n.includes("sha256")||n.endsWith(".sig")||n.endsWith(".asc")||n.endsWith(".zsync")||n.endsWith(".blockmap")||n.endsWith(".txt");
+}
+async function fetchGithubDownloads(){
+ try{
+  const rows=await sb("/rest/v1/release_downloads?select=tag,asset_name,platform,download_count,updated_at&limit=5000");
+  if(!Array.isArray(rows)||!rows.length)return null;
+  let total=0;
+  const byPlatform=new Map(),byRelease=new Map(),byAsset=new Map();
+  for(const row of rows){
+   const name=row.asset_name||"";
+   const count=Number(row.download_count)||0;
+   if(!name||count<=0||isMetadataAsset(name))continue;
+   const tag=row.tag||"untagged";
+   const plat=row.platform||classifyAssetPlatform(name);
+   total+=count;
+   byPlatform.set(plat,(byPlatform.get(plat)||0)+count);
+   byRelease.set(tag,(byRelease.get(tag)||0)+count);
+   byAsset.set(name,(byAsset.get(name)||0)+count);
+  }
+  if(!total)return null;
+  const sort=map=>[...map.entries()].map(([k,n])=>({k,n})).sort((a,b)=>b.n-a.n);
+  return{total,platforms:sort(byPlatform),releases:sort(byRelease).slice(0,10),assets:sort(byAsset).slice(0,10)};
+ }catch{return null}
+}
 const lbl=k=>k.length==7?k:k.slice(5);
 const CW=480,CH=170,PL=36,PB=22,PT=10,CWI=CW-PL,CHI=CH-PB-PT;
 const gridY=(lo,hi)=>[0,.5,1].map(t=>{const y=PT+CHI-t*CHI;return`<line x1="${PL}" x2="${CW}" y1="${y}" y2="${y}"/><text x="${PL-6}" y="${y+4}" text-anchor="end">${cf.format(lo+(hi-lo)*t)}</text>`}).join("");
@@ -243,22 +276,28 @@ function donut(items,label,cols=PAL,f=fmt){if(!items?.some(x=>x.n))return`<p cla
 function list(items,f=fmt,cls=""){if(!items?.length)return`<p class="dim">No data yet.</p>`;const m=Math.max(...items.map(x=>x.n))||1;
  return`<ul class="bars ${cls}">`+items.map(x=>`<li><span title="${esc(x.k)}">${esc(x.k)}</span><i style="--w:${Math.max(2,x.n/m*100).toFixed(1)}%"></i><em>${f(x.n)}</em></li>`).join("")+`</ul>`}
 const mcard=(t,b,w)=>`<div class="panel card${w?" wide":""}"><h3>${t}</h3>${b}</div>`;
-function renderMetrics(m){const gran=m.gran||"day",unit=gran=="month"?"month":"day",ks=keys(m.since,gran),mm=new Map((m.daily||[]).map(x=>[x.day,x])),
+function renderMetrics(m,gh){const gran=m.gran||"day",unit=gran=="month"?"month":"day",ks=keys(m.since,gran),mm=new Map((m.daily||[]).map(x=>[x.day,x])),
  d=ks.map(k=>{const x=mm.get(k)||{installs:0,minutes:0};return{day:k,installs:x.installs,minutes:x.minutes,hours:x.minutes/60}}),fr=m.operations_total?m.failed_total/m.operations_total*100:0,RL=RANGES[mRange][0];
  const nm=new Map((m.new_daily||[]).map(x=>[x.day,x.n]));let run=m.installs_before??Math.max(0,m.total_installs-m.new_installs);d.forEach(x=>{run+=nm.get(x.day)||0;x.total=run});
  const ok=Math.max(0,m.operations_total-m.failed_total);
  const K=[["Total installs",fmt(m.total_installs)],[`Active installs, ${RL}`,fmt(m.active_installs)],[`New installs, ${RL}`,fmt(m.new_installs)],["Active today",fmt(m.today_installs)],[`Time in app, ${RL}`,mins(m.active_minutes)],[`Operations run, ${RL}`,fmt(m.operations_total)],["Failure rate",m.operations_total?fr.toFixed(1)+"%":"n/a"]];
+ if(gh)K.push(["GitHub downloads",fmt(gh.total)]);
  $("m-kpis").innerHTML=K.map(([a,b])=>`<div class="panel kpi"><small>${a}</small><b>${b}</b></div>`).join("");
  const ts=d.length>1?mcard(`Active installs per ${unit}`,chart(d,"installs",`Active installs per ${unit}`,fmt))+mcard(`Hours in app per ${unit}`,chart(d,"hours",`Hours in app per ${unit}`,v=>v.toFixed(1)+" h"))+mcard("Total installs over time",line(d,"total","Total installs over time",fmt)):"";
- $("m-cards").innerHTML=ts+
+ const ghCards=gh?mcard("GitHub downloads by platform",donut(gh.platforms,"GitHub downloads by platform"))+mcard("Downloads by release",list(gh.releases))+mcard("Top downloaded assets",list(gh.assets)):"";
+ $("m-cards").innerHTML=ts+ghCards+
   mcard("Time in app per active day",hist(m.hist_minutes,"Histogram of time in app per install per day"))+mcard("Days active per install",hist(m.hist_days,"Histogram of days active per install"))+mcard("Operation outcomes",donut([{k:"Succeeded",n:ok},{k:"Failed",n:m.failed_total||0}],"Operation outcomes",["var(--accent)","var(--red)"]))+
   mcard("Operating systems",donut(m.os,"Operating systems"))+mcard("Versions",donut(m.versions,"Versions"))+mcard("Architectures",donut(m.arch,"Architectures"))+
   mcard("Platforms",list(m.platform))+mcard("Top operations",list(m.operations))+mcard("Top tools",list(m.tools))+
   mcard("Most failed operations",list(m.failed,fmt,"bad"))+mcard("Compute time by operation",list(m.compute,dur))+mcard("Time spent in dialogs",list(m.dialog,s=>dur(s*1000)));
- $("m-foot").textContent="Installs are counted by distinct install ID. Breakdowns count each install once per version, system or architecture it reported in the range. Histograms count install-days and installs. Ranges longer than 120 days are grouped by month. Days are in UTC."}
-let mRange="all",mTok=0;
+ $("m-foot").textContent="Installs are counted by distinct install ID. GitHub downloads are summed across all published releases (Windows, macOS, Linux, and other packages, excluding checksums and signatures). Breakdowns count each install once per version, system or architecture it reported in the range. Histograms count install-days and installs. Ranges longer than 120 days are grouped by month. Days are in UTC."}
+let mRange="all",mTok=0,ghCache=null,ghFetched=false;
 async function loadMetrics(){const tok=++mTok;$("m-note").innerHTML=live?"":demoNote;
- try{const m=await fetchMetricsData(mRange);if(tok==mTok)renderMetrics(m)}
+ try{
+  const ghPromise=ghFetched?Promise.resolve(ghCache):fetchGithubDownloads().then(x=>{ghFetched=true;ghCache=x;return x});
+  const [m,gh]=await Promise.all([fetchMetricsData(mRange),ghPromise]);
+  if(tok==mTok)renderMetrics(m,gh);
+ }
  catch(e){if(tok==mTok){$("m-note").innerHTML=errNote(e);$("m-kpis").innerHTML=$("m-cards").innerHTML=""}}}
 $("m-range").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;mRange=b.dataset.r;[...$("m-range").children].forEach(x=>x.setAttribute("aria-pressed",x==b));loadMetrics()});
 loadMetrics();
