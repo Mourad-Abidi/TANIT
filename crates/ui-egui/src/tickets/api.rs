@@ -289,7 +289,12 @@ pub fn create_supabase_report(report: &super::payload::Outgoing) -> Request {
         files_meta.push(meta);
     }
 
-    let urgency = ticket.get("urgency").and_then(Value::as_u64).unwrap_or(2).clamp(1, 5);
+    let is_urgent_kind = matches!(report_type, "bug" | "security");
+    let urgency = if is_urgent_kind {
+        json!(ticket.get("urgency").and_then(Value::as_u64).unwrap_or(2).clamp(1, 5))
+    } else {
+        Value::Null
+    };
     let email = ticket.get("email").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(|s| json!(s.trim())).unwrap_or(Value::Null);
     let payload_body = json!({
         "type": report_type,
