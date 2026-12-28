@@ -109,13 +109,42 @@ pub enum Outcome {
 /// How long a report that reached the server is offered again instead of being sent twice.
 pub const REPEAT_WINDOW_MS: f64 = 30.0 * 60.0 * 1000.0;
 
-/// A report that reached the server: what makes it the same report, its draft's page, and when.
-#[derive(Clone, Debug)]
+/// A report that reached the server: what makes it the same report, its website link, and when.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Sent {
     pub same: String,
     pub url: String,
     /// When, in [`crate::now_ms`]'s milliseconds.
     pub at_ms: f64,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub ticket_number: String,
+    #[serde(default)]
+    pub kind: String,
+}
+
+/// Path where local submitted-ticket history is kept (never holds emails or private data).
+fn history_path(queue_dir: &std::path::Path) -> PathBuf {
+    queue_dir.parent().unwrap_or(queue_dir).join("report-history.json")
+}
+
+fn load_history(queue_dir: Option<&std::path::Path>) -> Vec<Sent> {
+    let Some(dir) = queue_dir else { return Vec::new() };
+    let Ok(bytes) = std::fs::read(history_path(dir)) else { return Vec::new() };
+    serde_json::from_slice(&bytes).unwrap_or_default()
+}
+
+fn save_history(queue_dir: Option<&std::path::Path>, sent: &[Sent]) {
+    let Some(dir) = queue_dir else { return };
+    let path = history_path(dir);
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let keep = sent.len().saturating_sub(50);
+    if let Ok(json) = serde_json::to_vec(&sent[keep..]) {
+        let _ = std::fs::write(path, json);
+    }
 }
 
 /// What makes two reports the same one (#17556, #21201): the title and description typed, the
@@ -155,7 +184,9 @@ pub struct Tickets {
 
 impl Tickets {
     pub fn new() -> Self {
-        Self { queue_dir: if cfg!(test) { None } else { queue::default_dir() }, ..Default::default() }
+        let queue_dir = if cfg!(test) { None } else { queue::default_dir() };
+        let sent = load_history(queue_dir.as_deref());
+        Self { queue_dir, sent, ..Default::default() }
     }
 }
 
@@ -320,7 +351,11 @@ fn finish(app: &mut SolveApp, s: Sending) {
     match s.draft {
         Some(draft) => {
             log(app, "opened in the browser");
-            app.tickets.sent.push(Sent { same: same_report(&s.report), url: draft.url.clone(), at_ms: crate::now_ms() });
+            let ticket_number = api::short_ticket_number(&draft.id);
+            let title = s.report.ticket["title"].as_str().unwrap_or("Report").to_string();
+            let kind = s.report.ticket["type"].as_str().unwrap_or("bug").to_string();
+            app.tickets.sent.push(Sent { same: same_report(&s.report), url: draft.url.clone(), at_ms: crate::now_ms(), title, ticket_number, kind });
+            save_history(app.tickets.queue_dir.as_deref(), &app.tickets.sent);
             app.tickets.open_url = Some(draft.url.clone());
             app.tickets.outcome = Some(Outcome::Opened(draft.url));
         }

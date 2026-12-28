@@ -11,15 +11,17 @@ pub enum Kind {
     Bug,
     Feature,
     Question,
+    Security,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 3] = [Kind::Bug, Kind::Feature, Kind::Question];
+    pub const ALL: [Kind; 4] = [Kind::Bug, Kind::Feature, Kind::Question, Kind::Security];
     pub fn id(self) -> &'static str {
         match self {
             Self::Bug => "bug",
             Self::Feature => "feature",
             Self::Question => "question",
+            Self::Security => "security",
         }
     }
 }
@@ -137,12 +139,31 @@ pub struct Outgoing {
 }
 
 /// What the user typed.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Form {
     pub app: String,
     pub kind: Kind,
     pub title: String,
     pub description: String,
+    /// Optional contact email (never shown publicly; only sent when `email_opt_in` is true).
+    pub email: String,
+    pub email_opt_in: bool,
+    /// Urgency level from 1 (Low) to 5 (Critical).
+    pub urgency: u8,
+}
+
+impl Default for Form {
+    fn default() -> Self {
+        Self {
+            app: String::new(),
+            kind: Kind::default(),
+            title: String::new(),
+            description: String::new(),
+            email: String::new(),
+            email_opt_in: false,
+            urgency: 2,
+        }
+    }
 }
 
 /// The longest title the server takes.
@@ -253,8 +274,15 @@ pub fn build_via(form: &Form, ticks: Ticks, evidence: &Evidence, client: &str, v
         "title": cut(form.title.trim(), MAX_TITLE),
         "body": cut(&form.description, MAX_DESCRIPTION),
         "type": form.kind.id(),
+        "urgency": form.urgency.clamp(1, 5),
         "consent": consent,
     });
+    if form.email_opt_in {
+        let email = form.email.trim();
+        if !email.is_empty() {
+            ticket["email"] = json!(cut(email, 254));
+        }
+    }
     if ticks.system {
         let mut system = evidence.system_fields.clone();
         system.insert("text".into(), json!(evidence.system));

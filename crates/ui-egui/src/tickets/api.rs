@@ -22,6 +22,23 @@ pub const CLIENT_ID: &str = "tanit";
 pub const DEFAULT_APP: &str = "tanit";
 /// Official TANIT GitHub Repository
 pub const TANIT_GITHUB_REPO: &str = "https://github.com/Tanit-Engineering/TANIT";
+/// Public TANIT Tickets page (where users track their submitted report by ticket number).
+pub const TANIT_TICKETS_URL: &str = "https://tanit-engineering.github.io/TANIT/tickets.html";
+
+/// First 8 characters of a report UUID, used as the public ticket number.
+pub fn short_ticket_number(id: &str) -> String {
+    id.trim_start_matches('#').chars().take(8).collect()
+}
+
+/// Website link that opens the Tickets page filtered to `ticket_number`.
+pub fn ticket_url(id: &str) -> String {
+    let short = short_ticket_number(id);
+    if short.is_empty() {
+        TANIT_TICKETS_URL.to_string()
+    } else {
+        format!("{TANIT_TICKETS_URL}?q={short}")
+    }
+}
 
 /// Resolve active API key (defaults to publishable key, or env override if provided).
 pub fn api_key() -> String {
@@ -104,12 +121,15 @@ pub fn supabase_request(method: &'static str, table: &str, body: Option<Value>) 
     let base = server();
     let url = format!("{}{table}", if base.ends_with('/') { base } else { format!("{base}/") });
     let key = api_key();
+    let prefer = if method == "POST" && table.starts_with("reports") { "return=representation" } else { "return=minimal" };
     let mut headers = vec![
         ("Accept".to_string(), "application/json".to_string()),
         ("apikey".to_string(), key.clone()),
-        ("Authorization".to_string(), format!("Bearer {key}")),
-        ("Prefer".to_string(), "return=minimal".to_string()),
+        ("Prefer".to_string(), prefer.to_string()),
     ];
+    if !key.starts_with("sb_publishable_") {
+        headers.push(("Authorization".to_string(), format!("Bearer {key}")));
+    }
     if body.is_some() {
         headers.push(("Content-Type".into(), "application/json".into()));
     }
@@ -122,13 +142,15 @@ pub fn create_storage_upload(file_path: &str, content_type: &str, bytes: &[u8]) 
     let domain = base.split_once("/rest/").map(|(d, _)| d).unwrap_or(SUPABASE_URL);
     let url = format!("{domain}/storage/v1/object/{STORAGE_BUCKET}/{file_path}");
     let key = api_key();
-    let headers = vec![
+    let mut headers = vec![
         ("Accept".to_string(), "application/json".to_string()),
         ("apikey".to_string(), key.clone()),
-        ("Authorization".to_string(), format!("Bearer {key}")),
         ("Content-Type".to_string(), content_type.to_string()),
         ("x-upsert".to_string(), "true".to_string()),
     ];
+    if !key.starts_with("sb_publishable_") {
+        headers.push(("Authorization".to_string(), format!("Bearer {key}")));
+    }
     Request { method: "POST", url, headers, body: Some(bytes.to_vec()), timeout_s: 120 }
 }
 
@@ -267,11 +289,14 @@ pub fn create_supabase_report(report: &super::payload::Outgoing) -> Request {
         files_meta.push(meta);
     }
 
+    let urgency = ticket.get("urgency").and_then(Value::as_u64).unwrap_or(2).clamp(1, 5);
+    let email = ticket.get("email").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(|s| json!(s.trim())).unwrap_or(Value::Null);
     let payload_body = json!({
         "type": report_type,
         "title": title,
         "description": description,
-        "email": Value::Null,
+        "email": email,
+        "urgency": urgency,
         "app_version": app_version,
         "platform": os,
         "architecture": arch,
@@ -310,19 +335,21 @@ impl std::fmt::Debug for Draft {
 }
 
 pub fn parse_draft(v: &Value) -> Result<Draft, Failure> {
-    if v.is_null() || v == &Value::Null {
+    if v.is_null() {
         let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         let id = format!("rep-{}", now);
-        return Ok(Draft { id, upload_token: "supabase_direct".to_string(), url: format!("{TANIT_GITHUB_REPO}/issues") });
+        return Ok(Draft { url: ticket_url(&id), id, upload_token: "supabase_direct".to_string() });
     }
-    let item = if let Some(arr) = v.as_array() { arr.first().cloned().unwrap_or(v.clone()) } else { v.clone() };
+    let item = if let Some(arr) = v.as_array() { arr.first().cloned().unwrap_or_else(|| v.clone()) } else { v.clone() };
     if let Some(id) = item.get("id").and_then(Value::as_str) {
-        Ok(Draft { id: id.to_string(), upload_token: "supabase_direct".to_string(), url: format!("{TANIT_GITHUB_REPO}/issues") })
+        let shown = item.get("ticket_number").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(id);
+        Ok(Draft { url: ticket_url(shown), id: id.to_string(), upload_token: "supabase_direct".to_string() })
     } else if let Some(id) = text(v, "draft_id") {
-        Ok(Draft { id, upload_token: "supabase_direct".to_string(), url: format!("{TANIT_GITHUB_REPO}/issues") })
+        Ok(Draft { url: ticket_url(&id), id, upload_token: "supabase_direct".to_string() })
     } else {
         let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-        Ok(Draft { id: format!("rep-{}", now), upload_token: "supabase_direct".to_string(), url: format!("{TANIT_GITHUB_REPO}/issues") })
+        let id = format!("rep-{}", now);
+        Ok(Draft { url: ticket_url(&id), id, upload_token: "supabase_direct".to_string() })
     }
 }
 
