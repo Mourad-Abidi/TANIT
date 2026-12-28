@@ -258,11 +258,15 @@ pub fn create_supabase_report(report: &super::payload::Outgoing) -> Request {
     let arch = std::env::consts::ARCH;
     let timestamp = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
 
+    let design_public = ticket.get("consent").and_then(|c| c.get("design_public")).and_then(Value::as_bool).unwrap_or(false);
+    let design_delete_on_resolve = ticket.get("consent").and_then(|c| c.get("design_delete_on_resolve")).and_then(Value::as_bool).unwrap_or(true);
     let mut logs = String::new();
     let mut files_meta = Vec::new();
     for (i, file) in report.files.iter().enumerate() {
-        let storage_path = format!("reports/{timestamp}_{}_{}", i, file.name);
+        let storage_path = file.upload.clone().unwrap_or_else(|| format!("reports/{timestamp}_{}_{}", i, file.name));
         let public_url = storage_public_url(&storage_path);
+        let is_log = file.kind == "log" || file.name == "log.txt";
+        let is_private_kind = is_log || file.kind == "crash" || (file.kind == "design" && !design_public);
 
         let mut meta = json!({
             "name": file.name,
@@ -271,12 +275,17 @@ pub fn create_supabase_report(report: &super::payload::Outgoing) -> Request {
             "size": file.bytes.len(),
             "storage_bucket": STORAGE_BUCKET,
             "storage_path": storage_path,
-            "storage_url": public_url,
+            "storage_url": if is_private_kind { Value::Null } else { json!(public_url) },
+            "public": !is_private_kind,
         });
-        if file.kind == "log" || file.name == "log.txt" {
+        if file.kind == "design" {
+            meta["delete_on_resolve"] = json!(design_delete_on_resolve);
+        }
+        if is_log {
             logs = String::from_utf8_lossy(&file.bytes).to_string();
         }
-        if !file.bytes.is_empty() && file.bytes.len() <= 5 * 1024 * 1024 {
+        // Only embed base64 previews for public non-log, non-crash attachments (e.g. screenshots).
+        if !is_private_kind && !file.bytes.is_empty() && file.bytes.len() <= 5 * 1024 * 1024 {
             meta["data_base64"] = json!(b64_encode(&file.bytes));
         }
         files_meta.push(meta);

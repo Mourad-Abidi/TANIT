@@ -653,7 +653,13 @@ fn model_box(ticket: &mut TicketDraft, ui: &mut Ui) {
         }
         return;
     };
-    check(ui, "report.design", &mut ticket.ticks.design);
+    ui.horizontal_wrapped(|ui| {
+        check(ui, "report.design", &mut ticket.ticks.design);
+        if ticket.ticks.design {
+            ui_kit::checkbox(ui, "Make public", &mut ticket.ticks.design_public);
+            ui_kit::checkbox(ui, "Delete when resolved", &mut ticket.ticks.design_delete_on_resolve);
+        }
+    });
     note(ui, "report.design_note", tr!("report.design_note"));
     note(ui, "report.design_file", &tr!("report.design_file", name = &name, size = &payload::size_text(bytes.len())));
     if let Some(id) = ticket.evidence.design_from {

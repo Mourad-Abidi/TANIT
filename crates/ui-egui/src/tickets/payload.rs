@@ -37,12 +37,23 @@ pub struct Ticks {
     pub log: bool,
     pub screenshot: bool,
     pub design: bool,
+    pub design_public: bool,
+    pub design_delete_on_resolve: bool,
     pub crash: bool,
 }
 
 impl Default for Ticks {
     fn default() -> Self {
-        Self { system: true, repro: true, log: true, screenshot: true, design: false, crash: true }
+        Self {
+            system: true,
+            repro: true,
+            log: true,
+            screenshot: true,
+            design: false,
+            design_public: false,
+            design_delete_on_resolve: true,
+            crash: true,
+        }
     }
 }
 
@@ -244,6 +255,8 @@ pub fn build_via(form: &Form, ticks: Ticks, evidence: &Evidence, client: &str, v
         log: ticks.log && !evidence.log.is_empty(),
         screenshot: ticks.screenshot && evidence.screenshot.is_some(),
         design: ticks.design && evidence.design.is_some(),
+        design_public: ticks.design && evidence.design.is_some() && ticks.design_public,
+        design_delete_on_resolve: ticks.design && evidence.design.is_some() && ticks.design_delete_on_resolve,
         crash: ticks.crash && evidence.crash.is_some(),
     };
     let kinds: Vec<&str> = [
@@ -259,7 +272,13 @@ pub fn build_via(form: &Form, ticks: Ticks, evidence: &Evidence, client: &str, v
     .filter_map(|(on, k)| on.then_some(k))
     .collect();
     let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    let mut consent = json!({ "kinds": kinds, "at": tanit_engine::crash::utc(now), "client": client });
+    let mut consent = json!({
+        "kinds": kinds,
+        "at": tanit_engine::crash::utc(now),
+        "client": client,
+        "design_public": ticks.design_public,
+        "design_delete_on_resolve": ticks.design_delete_on_resolve,
+    });
     match via {
         Via::Dialog => consent["via"] = json!("dialog"),
         Via::Agent { confirmed_by } => {

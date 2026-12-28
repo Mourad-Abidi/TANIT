@@ -273,6 +273,10 @@ fn start(app: &mut SolveApp, mut report: payload::Outgoing, folder: Option<PathB
     report.filed = None;
     app.tickets.last = Some(report.clone());
     let total = 1 + report.files.iter().map(|f| f.bytes.len()).sum::<usize>();
+    let timestamp = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    for (i, f) in report.files.iter_mut().enumerate() {
+        f.upload = Some(format!("reports/{timestamp}_{}_{}", i, f.name));
+    }
     log(app, format!("sending \"{}\" with {} attachment(s)", report.ticket["title"].as_str().unwrap_or_default(), report.files.len()));
     let initial_step = match next_file(&report, 0) {
         Some(step) => step,
@@ -456,7 +460,7 @@ fn request(s: &Sending, _token: &str) -> HttpRequest {
         Step::Open(i) => {
             let timestamp = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
             if let Some(f) = s.report.files.get(i) {
-                let storage_path = format!("reports/{timestamp}_{}_{}", i, f.name);
+                let storage_path = f.upload.clone().unwrap_or_else(|| format!("reports/{timestamp}_{}_{}", i, f.name));
                 api::create_storage_upload(&storage_path, &f.content_type, &f.bytes)
             } else {
                 api::create_supabase_report(&s.report)

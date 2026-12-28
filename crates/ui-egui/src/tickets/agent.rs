@@ -43,6 +43,8 @@ fn ask_of(r: &Request, saved: bool) -> Ask {
             log: flag(p, "log", true),
             screenshot: flag(p, "screenshot", true),
             design: flag(p, "design", saved),
+            design_public: false,
+            design_delete_on_resolve: true,
             crash: flag(p, "crash", false),
         },
         kind,
