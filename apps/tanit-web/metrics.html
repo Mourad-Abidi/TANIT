@@ -46,6 +46,12 @@ main{max-width:1180px;margin:auto}
 .leg{list-style:none;display:grid;gap:7px;flex:1 1 150px;min-width:0;font-size:13px}.leg li{display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:center}
 .leg i{width:10px;height:10px;border-radius:3px}.leg span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.leg em{font-style:normal;color:var(--dim);font-variant-numeric:tabular-nums}
 .fine{color:var(--dim);font-size:13px;margin-top:16px;max-width:75ch}
+.m-msg{margin-top:32px;font-size:15px;font-weight:500;color:var(--text);max-width:75ch}
+details.info-drop{margin-top:12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);max-width:85ch;overflow:hidden}
+details.info-drop summary{padding:12px 16px;cursor:pointer;font-weight:600;font-size:14px;color:var(--text);user-select:none}
+details.info-drop summary:hover{color:var(--accent)}
+details.info-drop .ib{padding:0 16px 14px;color:var(--dim);font-size:14px;line-height:1.6}
+details.info-drop .ib p{margin-bottom:8px}details.info-drop .ib p:last-child{margin-bottom:0}
 footer{max-width:1180px;margin:88px auto 0;padding:24px;color:var(--dim);font-size:13px}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:24px;margin-bottom:24px}.cols b{display:block;color:var(--text);margin-bottom:6px}.cols a{display:block;padding:2px 0}.cols a:hover{color:var(--accent)}
 @media(max-width:980px){
@@ -74,7 +80,9 @@ footer{max-width:1180px;margin:88px auto 0;padding:24px;color:var(--dim);font-si
 <div id="m-note" aria-live="polite"></div>
 <div class="kpis" id="m-kpis"></div>
 <div class="cards" id="m-cards"></div>
-<p class="fine" id="m-foot"></p>
+<p class="m-msg">Enabling statistics makes a real difference. Every bit of data helps us build a better TANIT. Thank you for contributing to its development.</p>
+<details class="info-drop"><summary>Why These Statistics Matter</summary><div class="ib"><p>What you see here is everything TANIT collects in terms of application statistics. Nothing is hidden behind the scenes — all collected statistics are presented here, openly and transparently.</p><p>By keeping statistics enabled, you help us develop TANIT. Every reported metric helps us understand how the application is used, identify failures, track latency and performance bottlenecks, and discover which features users rely on most.</p><p>This information allows us to focus our development efforts where they matter most, fix problems faster, improve performance, and make better decisions about TANIT's future.</p></div></details>
+<details class="info-drop"><summary>Metrics installs</summary><div class="ib"><p id="m-foot">Installs are counted by distinct install ID. GitHub downloads are summed across all published releases (Windows, macOS, Linux, and other packages, excluding checksums and signatures). Breakdowns count each install once per version, system or architecture it reported in the range. Histograms count install-days and installs. Ranges longer than 120 days are grouped by month. Days are in UTC.</p></div></details>
 </main>
 <footer><div class="cols"><div><b>TANIT</b>The unified engineering suite</div>
 <div><b>Product</b><a href="./landing/index.html#download">Download</a><a href="./landing/index.html#modules">Modules</a><a href="./landing/index.html#build">Build from source</a><a href="./metrics.html">Metrics</a><a href="./tickets.html">Tickets</a></div>

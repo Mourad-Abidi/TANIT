@@ -3035,7 +3035,16 @@ mod tests {
     #[test]
     fn ticket_report_payload_carries_only_the_ticked_boxes() {
         let evidence = evidence_with_design();
-        let ticks = payload::Ticks { system: false, repro: false, log: true, screenshot: false, design: false, design_public: false, design_delete_on_resolve: false, crash: false };
+        let ticks = payload::Ticks {
+            system: false,
+            repro: false,
+            log: true,
+            screenshot: false,
+            design: false,
+            design_public: false,
+            design_delete_on_resolve: false,
+            crash: false,
+        };
         let out = payload::build(&form(), ticks, &evidence, "solidcraft test");
         let t = &out.ticket;
         assert!(t.get("system").is_none() && t.get("appVersion").is_none() && t.get("os").is_none(), "system info unticked: {t}");
@@ -3045,7 +3054,16 @@ mod tests {
         assert_eq!((t["consent"]["via"].as_str(), t["consent"]["client"].as_str()), (Some("dialog"), Some("solidcraft test")));
         assert_eq!((t["app"].as_str(), t["type"].as_str(), t["title"].as_str()), (Some("solidcraft"), Some("bug"), Some("Fillet fails")));
 
-        let all = payload::Ticks { system: true, repro: true, log: true, screenshot: true, design: true, design_public: false, design_delete_on_resolve: false, crash: true };
+        let all = payload::Ticks {
+            system: true,
+            repro: true,
+            log: true,
+            screenshot: true,
+            design: true,
+            design_public: false,
+            design_delete_on_resolve: false,
+            crash: true,
+        };
         let out = payload::build(&form(), all, &evidence, "solidcraft test");
         assert_eq!(out.ticket["system"]["text"], json!(evidence.system), "the exact text the dialog shows");
         let failing = &out.ticket["repro"]["failing"];
@@ -3576,7 +3594,16 @@ mod tests {
         let sent = |app: &mut SolveApp, error: &str| {
             let draft = draft_for(app, None, Some(error));
             let t = ticket::new_ticket(app, &draft, None);
-            let all = payload::Ticks { system: true, repro: true, log: true, screenshot: true, design: true, design_public: false, design_delete_on_resolve: false, crash: true };
+            let all = payload::Ticks {
+                system: true,
+                repro: true,
+                log: true,
+                screenshot: true,
+                design: true,
+                design_public: false,
+                design_delete_on_resolve: false,
+                crash: true,
+            };
             payload::build(&t.form, all, &t.evidence, "solidcraft test").ticket["repro"]["failing"].clone()
         };
         let as_json = |c: &tanit_engine::kernel::ErrorCode| json!({"call": c.call, "kind": c.kind, "operation": c.operation});
