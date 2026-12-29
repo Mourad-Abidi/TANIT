@@ -24,6 +24,8 @@ Backend/
 /target-snapshot
 /plan/
 /dist/
+/bin/
+/licenses/
 
 # pixi environments (pixi.toml; the lock file is committed)
 /.pixi/

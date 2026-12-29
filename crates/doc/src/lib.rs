@@ -150,6 +150,7 @@ pub mod shaft_spline;
 pub mod sheet;
 mod sheet_hardware;
 pub mod sheet_library;
+pub mod sim_study;
 mod sheet_plain_threads;
 mod sheet_surface;
 mod sheet_surface_bead;

@@ -424,6 +424,7 @@ pub mod settings_profiles;
 mod settings_profiles_tests;
 pub mod sheet_rule_library;
 pub(crate) mod sheet_views;
+pub(crate) mod sim;
 pub mod shell;
 #[cfg(test)]
 mod shell_face_sketch_ui_tests;
@@ -1387,6 +1388,8 @@ pub struct SolveApp {
     pub(crate) model_workspace: workspace::ModelWorkspace,
     /// Active physics-based simulation workspace.
     pub(crate) sim_workspace: workspace::SimWorkspace,
+    /// Dynamic simulation studies, pluggable mesher/solver state, and viewport overlays.
+    pub(crate) sim: sim::SimState,
     /// Digit keys currently held on the physical numpad, so top-row workspace shortcuts (1–5)
     /// ignore the numpad.
     pub numpad_digits: std::collections::BTreeSet<egui::Key>,
@@ -1576,6 +1579,7 @@ impl SolveApp {
             drawing_workspace: Default::default(),
             model_workspace: Default::default(),
             sim_workspace: Default::default(),
+            sim: Default::default(),
             numpad_digits: Default::default(),
             tool: None,
             ink_color: None,
@@ -2398,6 +2402,14 @@ impl SolveApp {
             }
             reply
         });
+        if self.session.revision != revision
+            && r.is_ok()
+            && !id.starts_with("sim.")
+            && !id.starts_with("view.")
+            && !id.starts_with("select.")
+        {
+            sim::invalidate_cad_dependent_studies(self, &[]);
+        }
         self.after_command(id, &params, revision, selected_before, r)
     }
 
@@ -3294,6 +3306,9 @@ impl SolveApp {
         // A tool can be started outside the frame's scope (a direct `start`, a shortcut in
         // `logic`): build its hint in the user's language, not the thread default.
         let _language = tanit_ui_text::scope(&self.preferences.language);
+        if id.starts_with("sim.") && sim::handle_command(self, id) {
+            return;
+        }
         if id == brush_3d::ERASE {
             brush_3d::select_mode(self, brush_3d::Mode::Erase);
             return;
@@ -6384,6 +6399,7 @@ impl SolveApp {
         if self.view_windows.child_tool_owner(self.docs.current_tab()).is_none() {
             view_confirm::show(self, ui.ctx());
             dialogs::show(self, ui.ctx());
+            sim::panels::draw(self, ui.ctx());
         } else {
             self.viewport.host_confirm = None;
         }

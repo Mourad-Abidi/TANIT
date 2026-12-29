@@ -257,6 +257,14 @@ pub(crate) fn show(app: &mut SolveApp, ui: &mut egui::Ui, painter: &egui::Painte
         app.viewport.notes.selected = None;
     }
     crate::viewport::draw_notes(app, painter, proj);
+    let eye_pos = proj.cam.eye();
+    crate::sim::overlay::paint_sim_overlay(app, ui, painter, tile, [eye_pos.x, eye_pos.y, eye_pos.z], |p| {
+        let wp: cad_values::Vec3 = [p[0] as f64, p[1] as f64, p[2] as f64].into();
+        let screen = proj.to_screen(wp)?;
+        let c = proj.vp.apply(wp);
+        let depth = (c[2] / c[3]) as f32;
+        Some((screen, depth))
+    });
     editor(app, ui, painter, proj);
 }
 

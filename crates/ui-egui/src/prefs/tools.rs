@@ -79,6 +79,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
             setting::remember_dialog_values(app, ui);
             setting::fillet_legacy_radius(app, ui);
         });
+        simulation_engines_section(app, ui);
         ui_kit::settings_section(ui, "joint_move", tr!(app, "joint_move.settings"), |ui| {
             tool_group(ui, "", ui_kit::paint_assembly_move, |ui| {
                 ui.horizontal_wrapped(|ui| {
@@ -317,5 +318,95 @@ fn extrude_start(app: &mut SolveApp, ui: &mut egui::Ui) {
                 crate::scenario::publish_target("prefs:extrude_custom_distance", response.rect);
             });
         });
+    });
+}
+
+/// Settings section for configuring Simulation (SIM) mesher and solver folders and executable paths.
+fn simulation_engines_section(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui_kit::settings_section(ui, "simulation_engines", "Simulation Engines (Meshers & Solvers)", |ui| {
+        let label_width = 160.0;
+        ui_kit::settings_form(ui, label_width, |ui| {
+            ui_kit::text_row(ui, "Meshers Folder", &mut app.preferences.sim_meshers_dir, "Auto (<exe_dir>/bin, bin/, PATH)");
+            ui_kit::text_row(ui, "Gmsh Executable", &mut app.preferences.sim_gmsh_path, "Auto (gmsh)");
+            ui_kit::text_row(ui, "Netgen Executable", &mut app.preferences.sim_netgen_path, "Auto (netgen)");
+
+            ui.separator();
+
+            ui_kit::text_row(ui, "Solvers Folder", &mut app.preferences.sim_solvers_dir, "Auto (<exe_dir>/bin, bin/, PATH)");
+            ui_kit::text_row(ui, "CalculiX (ccx)", &mut app.preferences.sim_calculix_path, "Auto (ccx)");
+            ui_kit::text_row(ui, "Elmer (ElmerSolver)", &mut app.preferences.sim_elmer_path, "Auto (ElmerSolver)");
+            ui_kit::text_row(ui, "Mystran Executable", &mut app.preferences.sim_mystran_path, "Auto (mystran)");
+            ui_kit::text_row(ui, "Z88 (z88r)", &mut app.preferences.sim_z88_path, "Auto (z88r)");
+        });
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            ui.add_space(Tokens::get().space_8);
+            ui_kit::text(ui, "Detected Engines", ui_kit::Text::Heading("prefs_sim_detected"));
+            let status_row = |ui: &mut egui::Ui, name: &str, found: Option<std::path::PathBuf>| {
+                let (badge, tone) = match found {
+                    Some(p) => (format!("Found: {}", p.display()), ui_kit::SettingsBadgeTone::Success),
+                    None => ("Not found".to_string(), ui_kit::SettingsBadgeTone::Warning),
+                };
+                ui.horizontal_wrapped(|ui| {
+                    ui_kit::text(ui, name, ui_kit::Text::Inline);
+                    ui_kit::settings_state_badge(ui, &badge, tone);
+                });
+            };
+            status_row(
+                ui,
+                "Gmsh",
+                crate::sim::mesher::CliMeshEngine::find_binary_configured(
+                    crate::sim::mesher::MeshBackend::Gmsh,
+                    &app.preferences.sim_meshers_dir,
+                    &app.preferences.sim_gmsh_path,
+                ),
+            );
+            status_row(
+                ui,
+                "Netgen",
+                crate::sim::mesher::CliMeshEngine::find_binary_configured(
+                    crate::sim::mesher::MeshBackend::Netgen,
+                    &app.preferences.sim_meshers_dir,
+                    &app.preferences.sim_netgen_path,
+                ),
+            );
+            status_row(
+                ui,
+                "CalculiX",
+                crate::sim::solver::CliPhysicsSolver::find_binary_configured(
+                    crate::sim::solver::SolverBackend::Calculix,
+                    &app.preferences.sim_solvers_dir,
+                    &app.preferences.sim_calculix_path,
+                ),
+            );
+            status_row(
+                ui,
+                "Elmer",
+                crate::sim::solver::CliPhysicsSolver::find_binary_configured(
+                    crate::sim::solver::SolverBackend::Elmer,
+                    &app.preferences.sim_solvers_dir,
+                    &app.preferences.sim_elmer_path,
+                ),
+            );
+            status_row(
+                ui,
+                "Mystran",
+                crate::sim::solver::CliPhysicsSolver::find_binary_configured(
+                    crate::sim::solver::SolverBackend::Mystran,
+                    &app.preferences.sim_solvers_dir,
+                    &app.preferences.sim_mystran_path,
+                ),
+            );
+            status_row(
+                ui,
+                "Z88",
+                crate::sim::solver::CliPhysicsSolver::find_binary_configured(
+                    crate::sim::solver::SolverBackend::Z88,
+                    &app.preferences.sim_solvers_dir,
+                    &app.preferences.sim_z88_path,
+                ),
+            );
+        }
     });
 }

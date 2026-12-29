@@ -183,6 +183,24 @@ pub enum Target {
         doc_id: String,
         env: String,
     },
+    /// A dynamic simulation study node (`SIM1`, `SIM2`, ...).
+    SimStudy {
+        doc_id: String,
+        study_id: String,
+    },
+    /// A schema folder under a simulation study (`geometry`, `materials`, `mesh`, ...).
+    SimFolder {
+        doc_id: String,
+        study_id: String,
+        folder_key: String,
+    },
+    /// A leaf item inside a simulation study folder.
+    SimItem {
+        doc_id: String,
+        study_id: String,
+        folder_key: String,
+        item_name: String,
+    },
     /// The quick menu at the cursor: the commands that take the selection (#5501).
     Quick,
     /// The Parts Library header's Sort by button: the card orders (#23334).
@@ -828,11 +846,86 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
             act("proj.new_cam", "New CAM", "cam"),
         ],
         Target::ProjectEnvironment { kind } => {
-            let env = tanit_engine::doc::project_model::EnvironmentKind::from_key(kind);
-            let label = env.map_or_else(|| "New Document".to_string(), |e| format!("New {} Document", e.label()));
-            let icon = env.map_or("folder", |e| e.icon());
-            vec![act("proj.env.new_doc", &label, icon).with(json!({"env": kind}))]
+            if kind == "sim" {
+                vec![
+                    act("sim.ctx.new_structural", "New Structural (FEM) Study", "sim"),
+                    act("sim.ctx.new_cfd", "New CFD (Fluid) Study", "sim"),
+                    act("sim.ctx.new_thermal", "New Thermal Study", "sim"),
+                    act("sim.ctx.new_em", "New EM Study", "sim"),
+                ]
+            } else {
+                let env = tanit_engine::doc::project_model::EnvironmentKind::from_key(kind);
+                let label = env.map_or_else(|| "New Document".to_string(), |e| format!("New {} Document", e.label()));
+                let icon = env.map_or("folder", |e| e.icon());
+                vec![act("proj.env.new_doc", &label, icon).with(json!({"env": kind}))]
+            }
         }
+        Target::SimStudy { doc_id, study_id } => vec![
+            act("sim.ctx.activate_study", "Activate Study", "perspective").with(json!({"doc_id": doc_id, "study_id": study_id})),
+            act("sim.solid_material", "Assign Material…", "solid-material"),
+            act("sim.mesh_gmsh", "Mesh with Gmsh…", "mesh-from-shape-by-gmsh"),
+            act("sim.run_solver", "Run Solver", "run-solver"),
+            act("sim.ctx.duplicate_study", "Duplicate Study", "duplicate").with(json!({"doc_id": doc_id, "study_id": study_id})),
+            act("sim.ctx.delete_study", "Delete Study", "delete").with(json!({"doc_id": doc_id, "study_id": study_id})),
+        ],
+        Target::SimFolder { doc_id, study_id, folder_key } => {
+            let ctx = json!({"doc_id": doc_id, "study_id": study_id});
+            match folder_key.as_str() {
+                "geometry" | "fluid_domain" => vec![
+                    act("sim.ctx.refresh_geometry", "Refresh Linked Bodies", "refresh").with(ctx.clone()),
+                    act("sim.ctx.toggle_cad_visibility", "Show / Hide CAD Bodies", "eye").with(ctx),
+                    act("sim.solid_material", "Assign Material…", "solid-material"),
+                ],
+                "materials" => vec![
+                    act("sim.solid_material", "Assign Material…", "solid-material"),
+                    act("sim.ctx.clear_materials", "Clear Materials", "delete").with(ctx),
+                ],
+                "mesh" => vec![
+                    act("sim.mesh_gmsh", "Mesh with Gmsh…", "mesh-from-shape-by-gmsh"),
+                    act("sim.mesh_netgen", "Mesh with Netgen…", "mesh-from-shape-by-netgen"),
+                    act("sim.ctx.toggle_solid_mesh", "Toggle Yellow Solid Mesh", "show-result").with(ctx.clone()),
+                    act("sim.ctx.toggle_mesh_overlay", "Show / Hide Mesh Overlay", "eye").with(ctx),
+                    act("sim.display_mesh_info", "Display Mesh Info", "display-mesh-info"),
+                    act("sim.clear_fem_mesh", "Clear Mesh", "delete"),
+                ],
+                "constraints" => vec![
+                    act("sim.fixed_bc", "Add Fixed Support", "fixed-bc"),
+                    act("sim.displacement_bc", "Add Displacement BC", "displacement-bc"),
+                    act("sim.spring_bc", "Add Spring BC", "spring-bc"),
+                    act("sim.ctx.clear_constraints", "Clear Constraints", "delete").with(ctx),
+                ],
+                "loads" => vec![
+                    act("sim.force_load", "Add Force Load", "force-load"),
+                    act("sim.pressure_load", "Add Pressure Load", "pressure-load"),
+                    act("sim.gravity_load", "Add Gravity Load", "gravity-load"),
+                    act("sim.ctx.clear_loads", "Clear Loads", "delete").with(ctx),
+                ],
+                "results" => vec![
+                    act("sim.show_result", "Show / Hide Contour", "show-result"),
+                    act("sim.ctx.activate_field", "Show Von Mises Stress", "show-result").with(json!({"item_name": "Von Mises Stress"})),
+                    act("sim.ctx.activate_field", "Show Total Displacement", "show-result").with(json!({"item_name": "Total Displacement"})),
+                    act("sim.ctx.reset_legend", "Reset Legend Position", "refresh"),
+                    act("sim.purge_results", "Purge Results", "purge-results"),
+                ],
+                _ => vec![
+                    act("sim.solver_calculix", "Open Solver Panel…", "solver-calculix"),
+                    act("sim.run_solver", "Run Solver", "run-solver"),
+                ],
+            }
+        }
+        Target::SimItem { folder_key, item_name, .. } => match folder_key.as_str() {
+            "geometry" | "fluid_domain" => vec![
+                act("sim.ctx.toggle_body_visibility", "Show / Hide Body", "eye").with(json!({"item_name": item_name})),
+                act("sim.solid_material", "Assign Material…", "solid-material"),
+            ],
+            "materials" => vec![act("sim.solid_material", "Change Material…", "solid-material")],
+            "results" => vec![
+                act("sim.ctx.activate_field", "Display Field", "show-result").with(json!({"item_name": item_name})),
+                act("sim.ctx.reset_legend", "Reset Legend Position", "refresh"),
+                act("sim.purge_results", "Purge Results", "purge-results"),
+            ],
+            _ => vec![act("sim.show_result", "Toggle Contour", "show-result")],
+        },
         Target::ProjectDocument { doc_id, env } => {
             let mut v = vec![act("proj.doc.activate", "Activate", "perspective").with(json!({"doc_id": doc_id}))];
             if env == "data" {
@@ -3830,6 +3923,9 @@ pub fn check_target(app: &SolveApp, target: &Target) -> Result<(), String> {
         Target::ProjectRoot => true,
         Target::ProjectEnvironment { kind } => tanit_engine::doc::project_model::EnvironmentKind::from_key(kind).is_some(),
         Target::ProjectDocument { doc_id, .. } => app.project.document(doc_id).is_some(),
+        Target::SimStudy { doc_id, .. } | Target::SimFolder { doc_id, .. } | Target::SimItem { doc_id, .. } => {
+            app.project.document(doc_id).is_some()
+        }
     };
     if found {
         return Ok(());
