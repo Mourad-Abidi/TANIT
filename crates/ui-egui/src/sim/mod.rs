@@ -12,7 +12,8 @@ use std::sync::{Arc, Mutex};
 
 use tanit_engine::doc::project_model::{EnvironmentDocumentData, EnvironmentKind};
 use tanit_engine::doc::sim_study::{
-    BoundaryCondition, CadBodyLink, ConstraintKind, LoadCondition, LoadKind, MaterialAssignment, SimWorkspace as DocSimWorkspace, SimulationStudy,
+    BoundaryCondition, CadBodyLink, ConstraintKind, LoadCondition, LoadKind, MaterialAssignment, SimGeomKind, SimGeomRef,
+    SimWorkspace as DocSimWorkspace, SimulationStudy,
 };
 
 use crate::SolveApp;
@@ -66,6 +67,130 @@ impl SimJobControl {
     }
 }
 
+/// Direction mode selector for the Load task panel.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LoadDirMode {
+    #[default]
+    NormalToFace,
+    X,
+    NegX,
+    Y,
+    NegY,
+    Z,
+    NegZ,
+    Custom,
+}
+
+impl LoadDirMode {
+    pub const ALL: [Self; 8] = [Self::NormalToFace, Self::X, Self::NegX, Self::Y, Self::NegY, Self::Z, Self::NegZ, Self::Custom];
+    pub const LABELS: [&'static str; 8] = ["Normal to Face", "+X", "-X", "+Y", "-Y", "+Z", "-Z", "Custom"];
+
+    pub fn index(self) -> usize {
+        Self::ALL.iter().position(|&m| m == self).unwrap_or(0)
+    }
+
+    pub fn from_index(i: usize) -> Self {
+        Self::ALL.get(i).copied().unwrap_or(Self::NormalToFace)
+    }
+
+    pub fn vector(self, face_normal: [f32; 3], custom: [f32; 3]) -> [f32; 3] {
+        match self {
+            Self::NormalToFace => normalize3([-face_normal[0], -face_normal[1], -face_normal[2]]),
+            Self::X => [1.0, 0.0, 0.0],
+            Self::NegX => [-1.0, 0.0, 0.0],
+            Self::Y => [0.0, 1.0, 0.0],
+            Self::NegY => [0.0, -1.0, 0.0],
+            Self::Z => [0.0, 0.0, 1.0],
+            Self::NegZ => [0.0, 0.0, -1.0],
+            Self::Custom => normalize3(custom),
+        }
+    }
+}
+
+/// Active draft state for creating or editing a boundary condition in the Constraint task panel.
+#[derive(Clone, Debug)]
+pub struct ConstraintDraft {
+    pub editing_id: Option<String>,
+    pub name: String,
+    pub kind: ConstraintKind,
+    pub refs: Vec<SimGeomRef>,
+    pub displacement: [f64; 3],
+    pub stiffness: f64,
+    pub auto_pick: bool,
+    pub last_selection_len: usize,
+}
+
+impl Default for ConstraintDraft {
+    fn default() -> Self {
+        Self {
+            editing_id: None,
+            name: "Fixed".to_string(),
+            kind: ConstraintKind::Fixed,
+            refs: Vec::new(),
+            displacement: [0.0, 0.0, 0.0],
+            stiffness: 1000.0,
+            auto_pick: true,
+            last_selection_len: 0,
+        }
+    }
+}
+
+/// Active draft state for creating or editing a load in the Load task panel.
+#[derive(Clone, Debug)]
+pub struct LoadDraft {
+    pub editing_id: Option<String>,
+    pub name: String,
+    pub kind: LoadKind,
+    pub magnitude: f64,
+    pub unit: String,
+    pub refs: Vec<SimGeomRef>,
+    pub dir_mode: LoadDirMode,
+    pub custom_dir: [f32; 3],
+    pub reversed: bool,
+    pub auto_pick: bool,
+    pub last_selection_len: usize,
+}
+
+impl Default for LoadDraft {
+    fn default() -> Self {
+        Self {
+            editing_id: None,
+            name: "Force".to_string(),
+            kind: LoadKind::Force,
+            magnitude: 1000.0,
+            unit: "N".to_string(),
+            refs: Vec::new(),
+            dir_mode: LoadDirMode::NegZ,
+            custom_dir: [0.0, 0.0, -1.0],
+            reversed: false,
+            auto_pick: true,
+            last_selection_len: 0,
+        }
+    }
+}
+
+impl LoadDraft {
+    /// Compute the resolved world-space direction vector (applying `reversed`).
+    pub fn resolved_direction(&self) -> [f32; 3] {
+        let face_normal = self.refs.first().map(|r| r.normal).unwrap_or([0.0, 0.0, 1.0]);
+        let base = self.dir_mode.vector(face_normal, self.custom_dir);
+        if self.reversed {
+            [-base[0], -base[1], -base[2]]
+        } else {
+            base
+        }
+    }
+}
+
+fn normalize3(v: [f32; 3]) -> [f32; 3] {
+    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    if len > 1e-6 {
+        [v[0] / len, v[1] / len, v[2] / len]
+    } else {
+        [0.0, 0.0, -1.0]
+    }
+}
+
 /// Active simulation UI and viewport overlay state stored on [`SolveApp`].
 #[derive(Clone, Debug)]
 pub struct SimState {
@@ -98,6 +223,9 @@ pub struct SimState {
     pub material_search: String,
     pub material_use_cad: bool,
     pub material_cad_selected_idx: usize,
+    /// Constraint & Load task panel draft state (with live viewport preview).
+    pub constraint_draft: ConstraintDraft,
+    pub load_draft: LoadDraft,
 }
 
 impl Default for SimState {
@@ -128,6 +256,8 @@ impl Default for SimState {
             material_search: String::new(),
             material_use_cad: false,
             material_cad_selected_idx: 0,
+            constraint_draft: ConstraintDraft::default(),
+            load_draft: LoadDraft::default(),
         }
     }
 }
@@ -444,6 +574,551 @@ pub fn assign_solid_material(app: &mut SolveApp, name: &str) -> bool {
     true
 }
 
+/// Compute an auto-numbered display name (`"Fixed"`, `"Fixed001"`, `"Fixed002"`, ...).
+pub fn next_unique_name(existing: impl Iterator<Item = impl AsRef<str>>, base: &str) -> String {
+    let names: std::collections::HashSet<String> = existing.map(|s| s.as_ref().to_string()).collect();
+    if !names.contains(base) {
+        return base.to_string();
+    }
+    for i in 1..10_000 {
+        let candidate = format!("{base}{i:03}");
+        if !names.contains(&candidate) {
+            return candidate;
+        }
+    }
+    format!("{base}_{}", names.len() + 1)
+}
+
+/// Sample distributed world-space points and outward normal for a single `Sel` entity.
+fn sample_sel_ref(app: &SolveApp, sel: &tanit_engine::Sel) -> Option<SimGeomRef> {
+    let world = app.session.world_state().ok()?;
+    match sel {
+        tanit_engine::Sel::Vertex { body, point } => {
+            let p = [point.x as f32, point.y as f32, point.z as f32];
+            let normal = world
+                .bodies
+                .iter()
+                .find(|b| b.name == *body)
+                .map(|b| {
+                    let bounds = b.mesh_bounds();
+                    let cx = (bounds.min.x + bounds.max.x) * 0.5;
+                    let cy = (bounds.min.y + bounds.max.y) * 0.5;
+                    let cz = (bounds.min.z + bounds.max.z) * 0.5;
+                    normalize3([(point.x - cx) as f32, (point.y - cy) as f32, (point.z - cz) as f32])
+                })
+                .unwrap_or([0.0, 0.0, 1.0]);
+            Some(SimGeomRef {
+                kind: SimGeomKind::Vertex,
+                body_name: body.clone(),
+                index: 0,
+                label: format!("{body}:Vertex"),
+                point: p,
+                normal,
+                samples: vec![p],
+            })
+        }
+        tanit_engine::Sel::Edge { body, index, point } => {
+            let fallback_p = [point.x as f32, point.y as f32, point.z as f32];
+            let mut samples = Vec::new();
+            let mut normal = [0.0, 0.0, 1.0];
+            if let Some(mb) = world.bodies.iter().find(|b| b.name == *body) {
+                let (mesh, placement) = mb.mesh_in_place();
+                if let Some(poly) = mesh.edges.get(*index)
+                    && !poly.is_empty()
+                {
+                    let world_pts: Vec<[f32; 3]> = poly
+                        .iter()
+                        .map(|pt| {
+                            let wp = tanit_engine::doc::apply_point(&placement, *pt);
+                            [wp.x as f32, wp.y as f32, wp.z as f32]
+                        })
+                        .collect();
+                    let target_n = 5usize.min(world_pts.len());
+                    if target_n == 1 {
+                        samples.push(world_pts[0]);
+                    } else {
+                        for k in 0..target_n {
+                            let idx = (k * (world_pts.len() - 1)) / (target_n - 1);
+                            samples.push(world_pts[idx]);
+                        }
+                    }
+                }
+                // Estimate outward normal from adjacent face(s), or away from body center.
+                if let Some(adj_faces) = mesh.edge_faces.get(*index)
+                    && !adj_faces.is_empty()
+                {
+                    let mut nsum = [0.0_f64; 3];
+                    for (t, f) in mesh.triangles.iter().zip(&mesh.tri_face) {
+                        if adj_faces.contains(f)
+                            && let Some([a, b, c]) = mesh.tri(t)
+                        {
+                            let wa = tanit_engine::doc::apply_point(&placement, a);
+                            let wb = tanit_engine::doc::apply_point(&placement, b);
+                            let wc = tanit_engine::doc::apply_point(&placement, c);
+                            let ab = [wb.x - wa.x, wb.y - wa.y, wb.z - wa.z];
+                            let ac = [wc.x - wa.x, wc.y - wa.y, wc.z - wa.z];
+                            nsum[0] += ab[1] * ac[2] - ab[2] * ac[1];
+                            nsum[1] += ab[2] * ac[0] - ab[0] * ac[2];
+                            nsum[2] += ab[0] * ac[1] - ab[1] * ac[0];
+                        }
+                    }
+                    let n = normalize3([nsum[0] as f32, nsum[1] as f32, nsum[2] as f32]);
+                    if n[0] * n[0] + n[1] * n[1] + n[2] * n[2] > 0.1 {
+                        normal = n;
+                    }
+                }
+            }
+            if samples.is_empty() {
+                samples.push(fallback_p);
+            }
+            let center = samples[samples.len() / 2];
+            Some(SimGeomRef {
+                kind: SimGeomKind::Edge,
+                body_name: body.clone(),
+                index: *index,
+                label: format!("{body}:Edge{}", index + 1),
+                point: center,
+                normal,
+                samples,
+            })
+        }
+        tanit_engine::Sel::Face { body, index, point } => {
+            let fallback_p = [point.x as f32, point.y as f32, point.z as f32];
+            let mut nsum = [0.0_f64; 3];
+            let mut tri_pts: Vec<[f64; 3]> = Vec::new();
+            let mut area_sum = 0.0_f64;
+            let mut centroid = [0.0_f64; 3];
+
+            if let Some(mb) = world.bodies.iter().find(|b| b.name == *body) {
+                let (mesh, placement) = mb.mesh_in_place();
+                for (t, f) in mesh.triangles.iter().zip(&mesh.tri_face) {
+                    if *f as usize == *index
+                        && let Some([a, b, c]) = mesh.tri(t)
+                    {
+                        let wa = tanit_engine::doc::apply_point(&placement, a);
+                        let wb = tanit_engine::doc::apply_point(&placement, b);
+                        let wc = tanit_engine::doc::apply_point(&placement, c);
+                        let ab = [wb.x - wa.x, wb.y - wa.y, wb.z - wa.z];
+                        let ac = [wc.x - wa.x, wc.y - wa.y, wc.z - wa.z];
+                        let nx = ab[1] * ac[2] - ab[2] * ac[1];
+                        let ny = ab[2] * ac[0] - ab[0] * ac[2];
+                        let nz = ab[0] * ac[1] - ab[1] * ac[0];
+                        let area = (nx * nx + ny * ny + nz * nz).sqrt() * 0.5;
+                        nsum[0] += nx;
+                        nsum[1] += ny;
+                        nsum[2] += nz;
+                        let tc = [(wa.x + wb.x + wc.x) / 3.0, (wa.y + wb.y + wc.y) / 3.0, (wa.z + wb.z + wc.z) / 3.0];
+                        centroid[0] += tc[0] * area;
+                        centroid[1] += tc[1] * area;
+                        centroid[2] += tc[2] * area;
+                        area_sum += area;
+                        tri_pts.push(tc);
+                        tri_pts.push([wa.x, wa.y, wa.z]);
+                        tri_pts.push([wb.x, wb.y, wb.z]);
+                        tri_pts.push([wc.x, wc.y, wc.z]);
+                    }
+                }
+            }
+
+            let normal = normalize3([nsum[0] as f32, nsum[1] as f32, nsum[2] as f32]);
+            let center = if area_sum > 1e-9 {
+                [(centroid[0] / area_sum) as f32, (centroid[1] / area_sum) as f32, (centroid[2] / area_sum) as f32]
+            } else {
+                fallback_p
+            };
+
+            let samples = distribute_points_on_face(&tri_pts, center, normal, 9);
+            Some(SimGeomRef {
+                kind: SimGeomKind::Face,
+                body_name: body.clone(),
+                index: *index,
+                label: format!("{body}:Face{}", index + 1),
+                point: center,
+                normal,
+                samples,
+            })
+        }
+        tanit_engine::Sel::Body { name } => {
+            let mut center = [0.0_f32; 3];
+            let mut samples = Vec::new();
+            if let Some(mb) = world.bodies.iter().find(|b| b.name == *name) {
+                let b = mb.mesh_bounds();
+                if b.min.x.is_finite() && b.max.x.is_finite() {
+                    let cx = ((b.min.x + b.max.x) * 0.5) as f32;
+                    let cy = ((b.min.y + b.max.y) * 0.5) as f32;
+                    let cz = ((b.min.z + b.max.z) * 0.5) as f32;
+                    center = [cx, cy, cz];
+                    let dx = ((b.max.x - b.min.x) * 0.3) as f32;
+                    let dy = ((b.max.y - b.min.y) * 0.3) as f32;
+                    for sx in [-dx, 0.0, dx] {
+                        for sy in [-dy, 0.0, dy] {
+                            samples.push([cx + sx, cy + sy, b.max.z as f32]);
+                        }
+                    }
+                }
+            }
+            if samples.is_empty() {
+                samples.push(center);
+            }
+            Some(SimGeomRef {
+                kind: SimGeomKind::Body,
+                body_name: name.clone(),
+                index: 0,
+                label: name.clone(),
+                point: center,
+                normal: [0.0, 0.0, 1.0],
+                samples,
+            })
+        }
+        _ => None,
+    }
+}
+
+/// Select up to `max_count` well-spaced points across a face's triangle vertices/centroids.
+fn distribute_points_on_face(pts: &[[f64; 3]], center: [f32; 3], normal: [f32; 3], max_count: usize) -> Vec<[f32; 3]> {
+    if pts.is_empty() {
+        return vec![center];
+    }
+    // Build orthonormal tangent frame `(u, v)` perpendicular to `normal`.
+    let ref_axis = if normal[2].abs() < 0.85 { [0.0_f32, 0.0, 1.0] } else { [1.0, 0.0, 0.0] };
+    let u = normalize3([
+        ref_axis[1] * normal[2] - ref_axis[2] * normal[1],
+        ref_axis[2] * normal[0] - ref_axis[0] * normal[2],
+        ref_axis[0] * normal[1] - ref_axis[1] * normal[0],
+    ]);
+    let v = normalize3([
+        normal[1] * u[2] - normal[2] * u[1],
+        normal[2] * u[0] - normal[0] * u[2],
+        normal[0] * u[1] - normal[1] * u[0],
+    ]);
+
+    let mut min_u = f32::INFINITY;
+    let mut max_u = f32::NEG_INFINITY;
+    let mut min_v = f32::INFINITY;
+    let mut max_v = f32::NEG_INFINITY;
+    let projected: Vec<([f32; 3], f32, f32)> = pts
+        .iter()
+        .map(|p| {
+            let fp = [p[0] as f32, p[1] as f32, p[2] as f32];
+            let d = [fp[0] - center[0], fp[1] - center[1], fp[2] - center[2]];
+            let pu = d[0] * u[0] + d[1] * u[1] + d[2] * u[2];
+            let pv = d[0] * v[0] + d[1] * v[1] + d[2] * v[2];
+            min_u = min_u.min(pu);
+            max_u = max_u.max(pu);
+            min_v = min_v.min(pv);
+            max_v = max_v.max(pv);
+            (fp, pu, pv)
+        })
+        .collect();
+
+    let span_u = (max_u - min_u).max(1e-3);
+    let span_v = (max_v - min_v).max(1e-3);
+
+    // Choose a 3x3 grid for wide faces, or 3x1 along skinny faces.
+    let (nu, nv) = if span_u > span_v * 2.5 {
+        (5, 1)
+    } else if span_v > span_u * 2.5 {
+        (1, 5)
+    } else {
+        (3, 3)
+    };
+
+    let mut out = Vec::with_capacity(max_count);
+    let min_sep = (span_u.min(span_v) * 0.16).max(0.5);
+    let min_sep_sq = min_sep * min_sep;
+
+    for iu in 0..nu {
+        for iv in 0..nv {
+            if out.len() >= max_count {
+                break;
+            }
+            let tu = if nu == 1 { 0.5 } else { 0.16 + 0.68 * (iu as f32 / (nu - 1) as f32) };
+            let tv = if nv == 1 { 0.5 } else { 0.16 + 0.68 * (iv as f32 / (nv - 1) as f32) };
+            let qu = min_u + tu * span_u;
+            let qv = min_v + tv * span_v;
+            if let Some(&(best, _, _)) = projected.iter().min_by(|a, b| {
+                let da = (a.1 - qu) * (a.1 - qu) + (a.2 - qv) * (a.2 - qv);
+                let db = (b.1 - qu) * (b.1 - qu) + (b.2 - qv) * (b.2 - qv);
+                da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+            }) {
+                let too_close = out.iter().any(|q: &[f32; 3]| {
+                    let dx = q[0] - best[0];
+                    let dy = q[1] - best[1];
+                    let dz = q[2] - best[2];
+                    dx * dx + dy * dy + dz * dz < min_sep_sq
+                });
+                if !too_close {
+                    out.push(best);
+                }
+            }
+        }
+    }
+    if out.is_empty() {
+        out.push(center);
+    }
+    out
+}
+
+/// Capture the currently selected viewport entities into `refs` without duplicates.
+pub fn capture_selection_into_refs(app: &SolveApp, refs: &mut Vec<SimGeomRef>) -> usize {
+    let mut added = 0;
+    for sel in &app.session.selection {
+        if let Some(item) = sample_sel_ref(app, sel)
+            && !refs.iter().any(|r| r.kind == item.kind && r.body_name == item.body_name && r.index == item.index && (item.kind != SimGeomKind::Vertex || (r.point[0] - item.point[0]).abs() < 1e-3 && (r.point[1] - item.point[1]).abs() < 1e-3 && (r.point[2] - item.point[2]).abs() < 1e-3))
+        {
+            refs.push(item);
+            added += 1;
+        }
+    }
+    added
+}
+
+/// Open the docked Constraint task panel (optionally pre-filled with current viewport selection).
+pub fn open_constraint_panel(app: &mut SolveApp, kind: ConstraintKind) {
+    if active_study_mut(app).is_none() {
+        create_new_analysis(app, to_doc_workspace(app.sim_workspace), None);
+    }
+    let next_name = overlay::active_study(app)
+        .map(|s| next_unique_name(s.constraints.iter().map(|c| c.name.as_str()), kind.label()))
+        .unwrap_or_else(|| kind.label().to_string());
+    let mut refs = Vec::new();
+    let _ = capture_selection_into_refs(app, &mut refs);
+    app.sim.constraint_draft = ConstraintDraft {
+        editing_id: None,
+        name: next_name,
+        kind,
+        refs,
+        displacement: [0.0, 0.0, 0.0],
+        stiffness: 1000.0,
+        auto_pick: true,
+        last_selection_len: app.session.selection.len(),
+    };
+    app.sim.show_constraints = true;
+    app.sim.show_bc_glyphs = true;
+    app.sim.open_panel = Some(panels::SimTaskPanel::Constraint);
+    app.set_status(format!("Select vertices, edges, or faces for {} and click OK or Apply.", kind.label()), false);
+}
+
+/// Load an existing constraint into the Constraint task panel for editing.
+pub fn edit_constraint(app: &mut SolveApp, bc_id: &str) {
+    let Some(bc) = overlay::active_study(app).and_then(|s| s.constraints.iter().find(|c| c.id == bc_id).cloned()) else {
+        return;
+    };
+    app.sim.constraint_draft = ConstraintDraft {
+        editing_id: Some(bc.id),
+        name: bc.name,
+        kind: bc.kind,
+        refs: bc.refs,
+        displacement: bc.displacement.unwrap_or([0.0, 0.0, 0.0]),
+        stiffness: bc.stiffness.unwrap_or(1000.0),
+        auto_pick: true,
+        last_selection_len: app.session.selection.len(),
+    };
+    app.sim.open_panel = Some(panels::SimTaskPanel::Constraint);
+}
+
+/// Commit the active constraint draft into the study (creates a new constraint or updates the edited one).
+pub fn commit_constraint_draft(app: &mut SolveApp) -> bool {
+    if active_study_mut(app).is_none() {
+        create_new_analysis(app, to_doc_workspace(app.sim_workspace), None);
+    }
+    let draft = app.sim.constraint_draft.clone();
+    let Some(study) = active_study_mut(app) else {
+        return false;
+    };
+    let (glyph_pos, glyph_normal, target_ref) = if let Some(first) = draft.refs.first() {
+        (Some(first.point), Some(first.normal), Some(first.label.clone()))
+    } else {
+        let pos = combined_bounds(study)
+            .map(|b| [((b[0] + b[3]) * 0.5) as f32, ((b[1] + b[4]) * 0.5) as f32, b[2] as f32])
+            .unwrap_or([0.0, 0.0, 0.0]);
+        (Some(pos), Some([0.0, 0.0, -1.0]), study.cad_links.first().map(|b| b.body_name.clone()))
+    };
+    let disp = (draft.kind == ConstraintKind::Displacement).then_some(draft.displacement);
+    let stiff = (draft.kind == ConstraintKind::Spring).then_some(draft.stiffness);
+
+    let (study_name, saved_name) = if let Some(edit_id) = &draft.editing_id
+        && let Some(existing) = study.constraints.iter_mut().find(|c| &c.id == edit_id)
+    {
+        existing.name = if draft.name.trim().is_empty() { draft.kind.label().to_string() } else { draft.name.trim().to_string() };
+        existing.kind = draft.kind;
+        existing.target_ref = target_ref;
+        existing.refs = draft.refs;
+        existing.glyph_pos = glyph_pos;
+        existing.glyph_normal = glyph_normal;
+        existing.displacement = disp;
+        existing.stiffness = stiff;
+        (study.name.clone(), existing.name.clone())
+    } else {
+        let id = format!("{}_bc_{}", study.id, study.constraints.len() + 1);
+        let base_name = if draft.name.trim().is_empty() { draft.kind.label() } else { draft.name.trim() };
+        let name = next_unique_name(study.constraints.iter().map(|c| c.name.as_str()), base_name);
+        study.constraints.push(BoundaryCondition {
+            id,
+            name: name.clone(),
+            kind: draft.kind,
+            target_ref,
+            refs: draft.refs,
+            glyph_pos,
+            glyph_normal,
+            displacement: disp,
+            stiffness: stiff,
+        });
+        (study.name.clone(), name)
+    };
+    app.sim.show_bc_glyphs = true;
+    app.sim.show_constraints = true;
+    // Prepare draft for adding another constraint immediately when user clicks Apply.
+    let next_name = overlay::active_study(app)
+        .map(|s| next_unique_name(s.constraints.iter().map(|c| c.name.as_str()), draft.kind.label()))
+        .unwrap_or_else(|| draft.kind.label().to_string());
+    app.sim.constraint_draft.editing_id = None;
+    app.sim.constraint_draft.name = next_name;
+    app.sim.constraint_draft.refs.clear();
+    app.set_status(format!("{study_name}: saved constraint '{saved_name}'"), false);
+    true
+}
+
+/// Remove a boundary condition from the active study by ID.
+pub fn delete_constraint(app: &mut SolveApp, bc_id: &str) {
+    if let Some(study) = active_study_mut(app) {
+        study.constraints.retain(|c| c.id != bc_id);
+        app.sim.show_bc_glyphs = !study.constraints.is_empty() || !study.loads.is_empty();
+    }
+    if app.sim.constraint_draft.editing_id.as_deref() == Some(bc_id) {
+        app.sim.constraint_draft.editing_id = None;
+    }
+}
+
+/// Open the docked Load task panel (optionally pre-filled with current viewport selection).
+pub fn open_load_panel(app: &mut SolveApp, kind: LoadKind, default_magnitude: f64, default_unit: &str) {
+    if active_study_mut(app).is_none() {
+        create_new_analysis(app, to_doc_workspace(app.sim_workspace), None);
+    }
+    let next_name = overlay::active_study(app)
+        .map(|s| next_unique_name(s.loads.iter().map(|l| l.name.as_str()), kind.label()))
+        .unwrap_or_else(|| kind.label().to_string());
+    let mut refs = Vec::new();
+    let _ = capture_selection_into_refs(app, &mut refs);
+    let dir_mode = if refs.iter().any(|r| r.kind == SimGeomKind::Face) {
+        LoadDirMode::NormalToFace
+    } else {
+        LoadDirMode::NegZ
+    };
+    app.sim.load_draft = LoadDraft {
+        editing_id: None,
+        name: next_name,
+        kind,
+        magnitude: default_magnitude,
+        unit: default_unit.to_string(),
+        refs,
+        dir_mode,
+        custom_dir: [0.0, 0.0, -1.0],
+        reversed: false,
+        auto_pick: true,
+        last_selection_len: app.session.selection.len(),
+    };
+    app.sim.show_loads = true;
+    app.sim.show_bc_glyphs = true;
+    app.sim.open_panel = Some(panels::SimTaskPanel::Load);
+    app.set_status(format!("Select vertices, edges, or faces for {}, set magnitude, and click OK or Apply.", kind.label()), false);
+}
+
+/// Load an existing load into the Load task panel for editing.
+pub fn edit_load(app: &mut SolveApp, load_id: &str) {
+    let Some(load) = overlay::active_study(app).and_then(|s| s.loads.iter().find(|l| l.id == load_id).cloned()) else {
+        return;
+    };
+    app.sim.load_draft = LoadDraft {
+        editing_id: Some(load.id),
+        name: load.name,
+        kind: load.kind,
+        magnitude: load.magnitude,
+        unit: load.unit,
+        refs: load.refs,
+        dir_mode: LoadDirMode::Custom,
+        custom_dir: load.direction,
+        reversed: load.reversed,
+        auto_pick: true,
+        last_selection_len: app.session.selection.len(),
+    };
+    app.sim.open_panel = Some(panels::SimTaskPanel::Load);
+}
+
+/// Commit the active load draft into the study (creates a new load or updates the edited one).
+pub fn commit_load_draft(app: &mut SolveApp) -> bool {
+    if active_study_mut(app).is_none() {
+        create_new_analysis(app, to_doc_workspace(app.sim_workspace), None);
+    }
+    let draft = app.sim.load_draft.clone();
+    let direction = draft.resolved_direction();
+    let Some(study) = active_study_mut(app) else {
+        return false;
+    };
+    let (glyph_pos, target_ref) = if let Some(first) = draft.refs.first() {
+        (Some(first.point), Some(first.label.clone()))
+    } else {
+        let pos = combined_bounds(study)
+            .map(|b| [((b[0] + b[3]) * 0.5) as f32, ((b[1] + b[4]) * 0.5) as f32, b[5] as f32])
+            .unwrap_or([0.0, 0.0, 0.0]);
+        (Some(pos), study.cad_links.first().map(|b| b.body_name.clone()))
+    };
+
+    let (study_name, saved_name, mag, unit) = if let Some(edit_id) = &draft.editing_id
+        && let Some(existing) = study.loads.iter_mut().find(|l| &l.id == edit_id)
+    {
+        existing.name = if draft.name.trim().is_empty() { draft.kind.label().to_string() } else { draft.name.trim().to_string() };
+        existing.kind = draft.kind;
+        existing.magnitude = draft.magnitude;
+        existing.unit = draft.unit.clone();
+        existing.target_ref = target_ref;
+        existing.refs = draft.refs;
+        existing.direction = direction;
+        existing.reversed = draft.reversed;
+        existing.glyph_pos = glyph_pos;
+        (study.name.clone(), existing.name.clone(), existing.magnitude, existing.unit.clone())
+    } else {
+        let id = format!("{}_load_{}", study.id, study.loads.len() + 1);
+        let base_name = if draft.name.trim().is_empty() { draft.kind.label() } else { draft.name.trim() };
+        let name = next_unique_name(study.loads.iter().map(|l| l.name.as_str()), base_name);
+        study.loads.push(LoadCondition {
+            id,
+            name: name.clone(),
+            kind: draft.kind,
+            magnitude: draft.magnitude,
+            unit: draft.unit.clone(),
+            target_ref,
+            refs: draft.refs,
+            direction,
+            reversed: draft.reversed,
+            glyph_pos,
+        });
+        (study.name.clone(), name, draft.magnitude, draft.unit.clone())
+    };
+    app.sim.show_bc_glyphs = true;
+    app.sim.show_loads = true;
+    // Prepare draft for adding another load immediately when user clicks Apply.
+    let next_name = overlay::active_study(app)
+        .map(|s| next_unique_name(s.loads.iter().map(|l| l.name.as_str()), draft.kind.label()))
+        .unwrap_or_else(|| draft.kind.label().to_string());
+    app.sim.load_draft.editing_id = None;
+    app.sim.load_draft.name = next_name;
+    app.sim.load_draft.refs.clear();
+    app.set_status(format!("{study_name}: saved load '{saved_name}' ({mag:.1} {unit})"), false);
+    true
+}
+
+/// Remove a load condition from the active study by ID.
+pub fn delete_load(app: &mut SolveApp, load_id: &str) {
+    if let Some(study) = active_study_mut(app) {
+        study.loads.retain(|l| l.id != load_id);
+        app.sim.show_bc_glyphs = !study.constraints.is_empty() || !study.loads.is_empty();
+    }
+    if app.sim.load_draft.editing_id.as_deref() == Some(load_id) {
+        app.sim.load_draft.editing_id = None;
+    }
+}
+
 /// Add a boundary condition to the active study.
 pub fn add_constraint(app: &mut SolveApp, kind: ConstraintKind, label: &str) -> bool {
     if active_study_mut(app).is_none() {
@@ -453,19 +1128,25 @@ pub fn add_constraint(app: &mut SolveApp, kind: ConstraintKind, label: &str) -> 
         return false;
     };
     let id = format!("{}_bc_{}", study.id, study.constraints.len() + 1);
+    let name = next_unique_name(study.constraints.iter().map(|c| c.name.as_str()), label);
     let glyph_pos = combined_bounds(study)
         .map(|b| [((b[0] + b[3]) * 0.5) as f32, ((b[1] + b[4]) * 0.5) as f32, b[2] as f32])
         .unwrap_or([0.0, 0.0, 0.0]);
     study.constraints.push(BoundaryCondition {
         id,
-        name: label.to_string(),
+        name: name.clone(),
         kind,
         target_ref: study.cad_links.first().map(|b| b.body_name.clone()),
+        refs: Vec::new(),
         glyph_pos: Some(glyph_pos),
+        glyph_normal: Some([0.0, 0.0, -1.0]),
+        displacement: None,
+        stiffness: None,
     });
     let study_name = study.name.clone();
     app.sim.show_bc_glyphs = true;
-    app.set_status(format!("{study_name}: added constraint '{label}'"), false);
+    app.sim.show_constraints = true;
+    app.set_status(format!("{study_name}: added constraint '{name}'"), false);
     true
 }
 
@@ -478,22 +1159,26 @@ pub fn add_load(app: &mut SolveApp, kind: LoadKind, label: &str, magnitude: f64,
         return false;
     };
     let id = format!("{}_load_{}", study.id, study.loads.len() + 1);
+    let name = next_unique_name(study.loads.iter().map(|l| l.name.as_str()), label);
     let glyph_pos = combined_bounds(study)
         .map(|b| [((b[0] + b[3]) * 0.5) as f32, ((b[1] + b[4]) * 0.5) as f32, b[5] as f32])
         .unwrap_or([0.0, 0.0, 0.0]);
     study.loads.push(LoadCondition {
         id,
-        name: label.to_string(),
+        name: name.clone(),
         kind,
         magnitude,
         unit: unit.to_string(),
         target_ref: study.cad_links.first().map(|b| b.body_name.clone()),
+        refs: Vec::new(),
         direction: [0.0, 0.0, -1.0],
+        reversed: false,
         glyph_pos: Some(glyph_pos),
     });
     let study_name = study.name.clone();
     app.sim.show_bc_glyphs = true;
-    app.set_status(format!("{study_name}: added load '{label}' ({magnitude} {unit})"), false);
+    app.sim.show_loads = true;
+    app.set_status(format!("{study_name}: added load '{name}' ({magnitude} {unit})"), false);
     true
 }
 
@@ -691,59 +1376,59 @@ pub fn handle_command(app: &mut SolveApp, cmd_id: &str) -> bool {
             true
         }
         "sim.fixed_bc" => {
-            add_constraint(app, ConstraintKind::Fixed, "Fixed Support");
+            open_constraint_panel(app, ConstraintKind::Fixed);
             true
         }
         "sim.displacement_bc" => {
-            add_constraint(app, ConstraintKind::Displacement, "Displacement BC");
+            open_constraint_panel(app, ConstraintKind::Displacement);
             true
         }
         "sim.rigid_body_constraint" => {
-            add_constraint(app, ConstraintKind::RigidBody, "Rigid Body Constraint");
+            open_constraint_panel(app, ConstraintKind::RigidBody);
             true
         }
         "sim.spring_bc" => {
-            add_constraint(app, ConstraintKind::Spring, "Spring Support");
+            open_constraint_panel(app, ConstraintKind::Spring);
             true
         }
         "sim.flow_velocity_bc" | "sim.initial_flow_velocity" => {
-            add_constraint(app, ConstraintKind::FlowVelocity, "Flow Velocity BC");
+            open_constraint_panel(app, ConstraintKind::FlowVelocity);
             true
         }
         "sim.temperature_bc" | "sim.initial_temperature" => {
-            add_constraint(app, ConstraintKind::Temperature, "Temperature BC");
+            open_constraint_panel(app, ConstraintKind::Temperature);
             true
         }
         "sim.em_bc" | "sim.magnetization_bc" => {
-            add_constraint(app, ConstraintKind::Electromagnetic, "EM Boundary Condition");
+            open_constraint_panel(app, ConstraintKind::Electromagnetic);
             true
         }
         "sim.force_load" => {
-            add_load(app, LoadKind::Force, "Force", 1000.0, "N");
+            open_load_panel(app, LoadKind::Force, 1000.0, "N");
             true
         }
         "sim.pressure_load" => {
-            add_load(app, LoadKind::Pressure, "Pressure", 1.5, "MPa");
+            open_load_panel(app, LoadKind::Pressure, 1.5, "MPa");
             true
         }
         "sim.gravity_load" => {
-            add_load(app, LoadKind::Gravity, "Gravity", 9.81, "m/s²");
+            open_load_panel(app, LoadKind::Gravity, 9.81, "m/s²");
             true
         }
         "sim.centrifugal_load" => {
-            add_load(app, LoadKind::Centrifugal, "Centrifugal", 1500.0, "rpm");
+            open_load_panel(app, LoadKind::Centrifugal, 1500.0, "rpm");
             true
         }
         "sim.heat_flux_load" => {
-            add_load(app, LoadKind::HeatFlux, "Heat Flux", 500.0, "W/m²");
+            open_load_panel(app, LoadKind::HeatFlux, 500.0, "W/m²");
             true
         }
         "sim.body_heat_source" => {
-            add_load(app, LoadKind::BodyHeatSource, "Body Heat Source", 250.0, "W/m³");
+            open_load_panel(app, LoadKind::BodyHeatSource, 250.0, "W/m³");
             true
         }
         "sim.current_density_bc" => {
-            add_load(app, LoadKind::CurrentDensity, "Current Density", 10.0, "A/mm²");
+            open_load_panel(app, LoadKind::CurrentDensity, 10.0, "A/mm²");
             true
         }
         "sim.mesh_netgen" => {

@@ -4,12 +4,14 @@
 //! under the View Cube so every simulation option window matches, behaves, moves, and docks
 //! identically to native TANIT modeling dialogs.
 
+use tanit_engine::doc::sim_study::{ConstraintKind, LoadKind};
 use tanit_theme::Tokens;
 
 use crate::SolveApp;
 use crate::sim::materials;
 use crate::sim::mesher::MeshBackend;
 use crate::sim::solver::SolverBackend;
+use crate::sim::LoadDirMode;
 use crate::tool_form::host::{SecondaryAction, ToolActions, ToolHeader, ToolHost};
 use crate::ui_kit;
 
@@ -17,6 +19,8 @@ use crate::ui_kit;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SimTaskPanel {
     Material,
+    Constraint,
+    Load,
     Mesher,
     Solver,
 }
@@ -65,6 +69,8 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
     let docked = egui::pos2(side.anchor_x(placement), top);
     let card_key = match panel {
         SimTaskPanel::Material => "sc_sim_material_panel",
+        SimTaskPanel::Constraint => "sc_sim_constraint_panel",
+        SimTaskPanel::Load => "sc_sim_load_panel",
         SimTaskPanel::Mesher => "sc_sim_mesher_panel",
         SimTaskPanel::Solver => "sc_sim_solver_panel",
     };
@@ -76,6 +82,35 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
 
     let (cmd_id, title) = match panel {
         SimTaskPanel::Material => ("sim.solid_material", "Solid Material"),
+        SimTaskPanel::Constraint => (
+            match app.sim.constraint_draft.kind {
+                ConstraintKind::Displacement => "sim.displacement_bc",
+                ConstraintKind::RigidBody => "sim.rigid_body_constraint",
+                ConstraintKind::Spring => "sim.spring_bc",
+                _ => "sim.fixed_bc",
+            },
+            if app.sim.constraint_draft.editing_id.is_some() {
+                "Edit Constraint"
+            } else {
+                "Constraint"
+            },
+        ),
+        SimTaskPanel::Load => (
+            match app.sim.load_draft.kind {
+                LoadKind::Pressure => "sim.pressure_load",
+                LoadKind::Gravity => "sim.gravity_load",
+                LoadKind::Centrifugal => "sim.centrifugal_load",
+                LoadKind::HeatFlux => "sim.heat_flux_load",
+                LoadKind::BodyHeatSource => "sim.body_heat_source",
+                LoadKind::CurrentDensity => "sim.current_density_bc",
+                LoadKind::Force => "sim.force_load",
+            },
+            if app.sim.load_draft.editing_id.is_some() {
+                "Edit Load"
+            } else {
+                "Load"
+            },
+        ),
         SimTaskPanel::Mesher => (
             app.sim.mesher_backend.command_id(),
             match app.sim.mesher_backend {
@@ -106,6 +141,13 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
             valid: !materials::catalog().is_empty(),
             applying: false,
         },
+        SimTaskPanel::Constraint | SimTaskPanel::Load => ToolActions {
+            accept: Some("OK"),
+            cancel: "Cancel",
+            secondary: Some(SecondaryAction::ApplyAndContinue("Apply")),
+            valid: true,
+            applying: false,
+        },
         SimTaskPanel::Mesher => ToolActions {
             accept: Some("OK"),
             cancel: "Cancel",
@@ -128,6 +170,7 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
 
     let desired_w = match panel {
         SimTaskPanel::Material => 316.0,
+        SimTaskPanel::Constraint | SimTaskPanel::Load => 306.0,
         SimTaskPanel::Mesher | SimTaskPanel::Solver => 278.0,
     };
     let width = crate::frame::DIALOG_MIN_W.max(desired_w).min((docked.x - drag_bounds.left()).max(crate::frame::DIALOG_MIN_W));
@@ -146,6 +189,8 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
         let (did_close, did_action) = host.show(ui, None, |ui| {
             match panel {
                 SimTaskPanel::Material => draw_material_body(app, ui),
+                SimTaskPanel::Constraint => draw_constraint_body(app, ui),
+                SimTaskPanel::Load => draw_load_body(app, ui),
                 SimTaskPanel::Mesher => {
                     clear_mesh_clicked = draw_mesher_body(app, ui);
                 }
@@ -198,6 +243,12 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
                 if let Some(entry) = resolve_selected_material(app) {
                     crate::sim::assign_material_entry(app, entry);
                 }
+            }
+            SimTaskPanel::Constraint => {
+                ok_succeeded = crate::sim::commit_constraint_draft(app);
+            }
+            SimTaskPanel::Load => {
+                ok_succeeded = crate::sim::commit_load_draft(app);
             }
             SimTaskPanel::Mesher => {
                 let backend = match app.sim.mesher_backend {
@@ -456,4 +507,276 @@ fn draw_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
     }
 
     stop_clicked
+}
+
+const CONSTRAINT_KINDS: [ConstraintKind; 9] = [
+    ConstraintKind::Fixed,
+    ConstraintKind::Pin,
+    ConstraintKind::Roller,
+    ConstraintKind::Displacement,
+    ConstraintKind::RigidBody,
+    ConstraintKind::Spring,
+    ConstraintKind::FlowVelocity,
+    ConstraintKind::Temperature,
+    ConstraintKind::Electromagnetic,
+];
+
+const LOAD_KINDS: [LoadKind; 7] = [
+    LoadKind::Force,
+    LoadKind::Pressure,
+    LoadKind::Gravity,
+    LoadKind::Centrifugal,
+    LoadKind::HeatFlux,
+    LoadKind::BodyHeatSource,
+    LoadKind::CurrentDensity,
+];
+
+fn default_unit_for_load(kind: LoadKind) -> &'static str {
+    match kind {
+        LoadKind::Force => "N",
+        LoadKind::Pressure => "MPa",
+        LoadKind::Gravity => "m/s²",
+        LoadKind::Centrifugal => "rpm",
+        LoadKind::HeatFlux => "W/m²",
+        LoadKind::BodyHeatSource => "W/m³",
+        LoadKind::CurrentDensity => "A/mm²",
+    }
+}
+
+fn draw_geom_refs_section(
+    app: &mut SolveApp,
+    ui: &mut egui::Ui,
+    is_load: bool,
+) {
+    let t = Tokens::get();
+    ui.add_space(t.space_4);
+    ui_kit::text(ui, "Geometry References", ui_kit::Text::Heading("sim_refs_heading"));
+    ui_kit::text(ui, "Pick vertices, edges, faces, or bodies in 3D", ui_kit::Text::Hint("sim_refs_hint"));
+
+    let sel_len = app.session.selection.len();
+    let (auto_pick, last_len) = if is_load {
+        (app.sim.load_draft.auto_pick, app.sim.load_draft.last_selection_len)
+    } else {
+        (app.sim.constraint_draft.auto_pick, app.sim.constraint_draft.last_selection_len)
+    };
+    if auto_pick && sel_len > 0 && sel_len != last_len {
+        let mut refs_clone = if is_load { app.sim.load_draft.refs.clone() } else { app.sim.constraint_draft.refs.clone() };
+        let _ = crate::sim::capture_selection_into_refs(app, &mut refs_clone);
+        if is_load {
+            app.sim.load_draft.refs = refs_clone;
+        } else {
+            app.sim.constraint_draft.refs = refs_clone;
+        }
+    }
+    if is_load {
+        app.sim.load_draft.last_selection_len = sel_len;
+    } else {
+        app.sim.constraint_draft.last_selection_len = sel_len;
+    }
+
+    let mut auto_flag = if is_load { app.sim.load_draft.auto_pick } else { app.sim.constraint_draft.auto_pick };
+    ui_kit::checkbox(ui, "Auto-add viewport clicks", &mut auto_flag);
+    if is_load {
+        app.sim.load_draft.auto_pick = auto_flag;
+    } else {
+        app.sim.constraint_draft.auto_pick = auto_flag;
+    }
+
+    let mut add_clicked = false;
+    let mut clear_clicked = false;
+    ui.horizontal(|ui| {
+        if ui_kit::button(ui, "Add Selection", ui_kit::Button::Small).clicked() {
+            add_clicked = true;
+        }
+        if ui_kit::button(ui, "Clear", ui_kit::Button::Small).clicked() {
+            clear_clicked = true;
+        }
+    });
+
+    if add_clicked {
+        let mut refs_clone = if is_load { app.sim.load_draft.refs.clone() } else { app.sim.constraint_draft.refs.clone() };
+        let added = crate::sim::capture_selection_into_refs(app, &mut refs_clone);
+        if is_load {
+            app.sim.load_draft.refs = refs_clone;
+        } else {
+            app.sim.constraint_draft.refs = refs_clone;
+        }
+        if added == 0 {
+            app.set_status("Select a vertex, edge, face, or body in the viewport first.", false);
+        }
+    }
+    if clear_clicked {
+        if is_load {
+            app.sim.load_draft.refs.clear();
+        } else {
+            app.sim.constraint_draft.refs.clear();
+        }
+    }
+
+    let mut remove_idx: Option<usize> = None;
+    let refs = if is_load { &app.sim.load_draft.refs } else { &app.sim.constraint_draft.refs };
+    if refs.is_empty() {
+        ui_kit::value_row(ui, "Selected", "None (body default)");
+    } else {
+        for (i, r) in refs.iter().enumerate() {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(format!("[{}] {}", r.kind.label(), r.label)).small().color(t.text));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui_kit::button(ui, "×", ui_kit::Button::Small).clicked() {
+                        remove_idx = Some(i);
+                    }
+                });
+            });
+        }
+    }
+    if let Some(i) = remove_idx {
+        if is_load {
+            if i < app.sim.load_draft.refs.len() {
+                app.sim.load_draft.refs.remove(i);
+            }
+        } else if i < app.sim.constraint_draft.refs.len() {
+            app.sim.constraint_draft.refs.remove(i);
+        }
+    }
+}
+
+fn draw_constraint_body(app: &mut SolveApp, ui: &mut egui::Ui) {
+    let t = Tokens::get();
+    ui_kit::text_row(ui, "Name", &mut app.sim.constraint_draft.name, "Fixed");
+
+    let mut kind_idx = CONSTRAINT_KINDS.iter().position(|&k| k == app.sim.constraint_draft.kind).unwrap_or(0);
+    let kind_labels: Vec<&str> = CONSTRAINT_KINDS.iter().map(|k| k.label()).collect();
+    ui_kit::choice_row(ui, "Type", "sim_bc_kind", &mut kind_idx, &kind_labels);
+    if let Some(&new_kind) = CONSTRAINT_KINDS.get(kind_idx)
+        && new_kind != app.sim.constraint_draft.kind
+    {
+        app.sim.constraint_draft.kind = new_kind;
+        if app.sim.constraint_draft.editing_id.is_none() {
+            app.sim.constraint_draft.name = crate::sim::overlay::active_study(app)
+                .map(|s| crate::sim::next_unique_name(s.constraints.iter().map(|c| c.name.as_str()), new_kind.label()))
+                .unwrap_or_else(|| new_kind.label().to_string());
+        }
+    }
+
+    match app.sim.constraint_draft.kind {
+        ConstraintKind::Displacement => {
+            ui_kit::row(ui, "DX", |ui| ui.add(egui::DragValue::new(&mut app.sim.constraint_draft.displacement[0]).speed(0.1).suffix(" mm")));
+            ui_kit::row(ui, "DY", |ui| ui.add(egui::DragValue::new(&mut app.sim.constraint_draft.displacement[1]).speed(0.1).suffix(" mm")));
+            ui_kit::row(ui, "DZ", |ui| ui.add(egui::DragValue::new(&mut app.sim.constraint_draft.displacement[2]).speed(0.1).suffix(" mm")));
+        }
+        ConstraintKind::Spring => {
+            ui_kit::row(ui, "Stiffness", |ui| {
+                ui.add(egui::DragValue::new(&mut app.sim.constraint_draft.stiffness).range(0.0..=1.0e9).speed(10.0).suffix(" N/mm"))
+            });
+        }
+        _ => {}
+    }
+
+    draw_geom_refs_section(app, ui, false);
+
+    // List existing constraints for multi-constraint editing / deletion.
+    let existing: Vec<(String, String, String)> = crate::sim::overlay::active_study(app)
+        .map(|s| s.constraints.iter().map(|c| (c.id.clone(), c.name.clone(), c.kind.label().to_string())).collect())
+        .unwrap_or_default();
+    if !existing.is_empty() {
+        ui.add_space(t.space_4);
+        ui_kit::text(ui, &format!("Study Constraints ({})", existing.len()), ui_kit::Text::Heading("sim_bc_list"));
+        let mut to_edit: Option<String> = None;
+        let mut to_delete: Option<String> = None;
+        for (id, name, kind_label) in existing {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(format!("{name} · {kind_label}")).small().color(t.text));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui_kit::button(ui, "Del", ui_kit::Button::Small).clicked() {
+                        to_delete = Some(id.clone());
+                    }
+                    if ui_kit::button(ui, "Edit", ui_kit::Button::Small).clicked() {
+                        to_edit = Some(id);
+                    }
+                });
+            });
+        }
+        if let Some(id) = to_delete {
+            crate::sim::delete_constraint(app, &id);
+        } else if let Some(id) = to_edit {
+            crate::sim::edit_constraint(app, &id);
+        }
+    }
+}
+
+fn draw_load_body(app: &mut SolveApp, ui: &mut egui::Ui) {
+    let t = Tokens::get();
+    ui_kit::text_row(ui, "Name", &mut app.sim.load_draft.name, "Force");
+
+    let mut kind_idx = LOAD_KINDS.iter().position(|&k| k == app.sim.load_draft.kind).unwrap_or(0);
+    let kind_labels: Vec<&str> = LOAD_KINDS.iter().map(|k| k.label()).collect();
+    ui_kit::choice_row(ui, "Type", "sim_load_kind", &mut kind_idx, &kind_labels);
+    if let Some(&new_kind) = LOAD_KINDS.get(kind_idx)
+        && new_kind != app.sim.load_draft.kind
+    {
+        app.sim.load_draft.kind = new_kind;
+        app.sim.load_draft.unit = default_unit_for_load(new_kind).to_string();
+        if app.sim.load_draft.editing_id.is_none() {
+            app.sim.load_draft.name = crate::sim::overlay::active_study(app)
+                .map(|s| crate::sim::next_unique_name(s.loads.iter().map(|l| l.name.as_str()), new_kind.label()))
+                .unwrap_or_else(|| new_kind.label().to_string());
+        }
+    }
+
+    let unit_suffix = format!(" {}", app.sim.load_draft.unit);
+    ui_kit::row(ui, "Value", |ui| {
+        ui.add(
+            egui::DragValue::new(&mut app.sim.load_draft.magnitude)
+                .range(0.0..=1.0e9)
+                .speed(10.0)
+                .fixed_decimals(1)
+                .suffix(unit_suffix),
+        )
+    });
+
+    let mut dir_idx = app.sim.load_draft.dir_mode.index();
+    ui_kit::choice_row(ui, "Direction", "sim_load_dir", &mut dir_idx, &LoadDirMode::LABELS);
+    app.sim.load_draft.dir_mode = LoadDirMode::from_index(dir_idx);
+
+    if app.sim.load_draft.dir_mode == LoadDirMode::Custom {
+        ui_kit::row(ui, "Dir X", |ui| ui.add(egui::DragValue::new(&mut app.sim.load_draft.custom_dir[0]).speed(0.05)));
+        ui_kit::row(ui, "Dir Y", |ui| ui.add(egui::DragValue::new(&mut app.sim.load_draft.custom_dir[1]).speed(0.05)));
+        ui_kit::row(ui, "Dir Z", |ui| ui.add(egui::DragValue::new(&mut app.sim.load_draft.custom_dir[2]).speed(0.05)));
+    }
+
+    let rev_label = if app.sim.load_draft.reversed { "⇄ Reverse Direction (Reversed)" } else { "⇄ Reverse Direction" };
+    if ui_kit::action_row(ui, "sim_load_reverse", rev_label) {
+        app.sim.load_draft.reversed = !app.sim.load_draft.reversed;
+    }
+
+    draw_geom_refs_section(app, ui, true);
+
+    // List existing loads for multi-load editing / deletion.
+    let existing: Vec<(String, String, f64, String)> = crate::sim::overlay::active_study(app)
+        .map(|s| s.loads.iter().map(|l| (l.id.clone(), l.name.clone(), l.magnitude, l.unit.clone())).collect())
+        .unwrap_or_default();
+    if !existing.is_empty() {
+        ui.add_space(t.space_4);
+        ui_kit::text(ui, &format!("Study Loads ({})", existing.len()), ui_kit::Text::Heading("sim_load_list"));
+        let mut to_edit: Option<String> = None;
+        let mut to_delete: Option<String> = None;
+        for (id, name, mag, unit) in existing {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(format!("{name} ({mag:.0} {unit})")).small().color(t.text));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui_kit::button(ui, "Del", ui_kit::Button::Small).clicked() {
+                        to_delete = Some(id.clone());
+                    }
+                    if ui_kit::button(ui, "Edit", ui_kit::Button::Small).clicked() {
+                        to_edit = Some(id);
+                    }
+                });
+            });
+        }
+        if let Some(id) = to_delete {
+            crate::sim::delete_load(app, &id);
+        } else if let Some(id) = to_edit {
+            crate::sim::edit_load(app, &id);
+        }
+    }
 }

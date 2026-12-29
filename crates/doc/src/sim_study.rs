@@ -273,7 +273,51 @@ impl ConstraintKind {
     }
 }
 
-/// Boundary condition assigned to a target face/edge/body.
+/// Topology kind for a simulation geometry reference.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SimGeomKind {
+    Vertex,
+    Edge,
+    #[default]
+    Face,
+    Body,
+}
+
+impl SimGeomKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Vertex => "Vertex",
+            Self::Edge => "Edge",
+            Self::Face => "Face",
+            Self::Body => "Body",
+        }
+    }
+}
+
+/// Geometry reference (vertex, edge, face, or body) attached to a constraint or load,
+/// with sampled world-space anchor points and outward normal for distributed 3D glyph rendering.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SimGeomRef {
+    pub kind: SimGeomKind,
+    pub body_name: String,
+    #[serde(default)]
+    pub index: usize,
+    pub label: String,
+    #[serde(default)]
+    pub point: [f32; 3],
+    #[serde(default = "default_up_normal")]
+    pub normal: [f32; 3],
+    /// Distributed anchor points across the vertex/edge/face for multi-symbol rendering.
+    #[serde(default)]
+    pub samples: Vec<[f32; 3]>,
+}
+
+fn default_up_normal() -> [f32; 3] {
+    [0.0, 0.0, 1.0]
+}
+
+/// Boundary condition assigned to one or more target vertices/edges/faces/bodies.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BoundaryCondition {
     pub id: String,
@@ -281,9 +325,21 @@ pub struct BoundaryCondition {
     pub kind: ConstraintKind,
     #[serde(default)]
     pub target_ref: Option<String>,
+    /// Selected geometry references (vertices, edges, faces, bodies).
+    #[serde(default)]
+    pub refs: Vec<SimGeomRef>,
     /// Optional anchor point in world coordinates for viewport glyph rendering.
     #[serde(default)]
     pub glyph_pos: Option<[f32; 3]>,
+    /// Optional outward normal direction for orienting constraint symbols.
+    #[serde(default)]
+    pub glyph_normal: Option<[f32; 3]>,
+    /// Optional prescribed displacement `[dx, dy, dz]` in mm (for `Displacement`).
+    #[serde(default)]
+    pub displacement: Option<[f64; 3]>,
+    /// Optional spring stiffness in N/mm (for `Spring`).
+    #[serde(default)]
+    pub stiffness: Option<f64>,
 }
 
 /// Load condition kind.
@@ -314,7 +370,7 @@ impl LoadKind {
     }
 }
 
-/// Load applied to a target face or body.
+/// Load applied to one or more target vertices/edges/faces/bodies.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LoadCondition {
     pub id: String,
@@ -324,8 +380,13 @@ pub struct LoadCondition {
     pub unit: String,
     #[serde(default)]
     pub target_ref: Option<String>,
+    /// Selected geometry references (vertices, edges, faces, bodies).
+    #[serde(default)]
+    pub refs: Vec<SimGeomRef>,
     #[serde(default)]
     pub direction: [f32; 3],
+    #[serde(default)]
+    pub reversed: bool,
     #[serde(default)]
     pub glyph_pos: Option<[f32; 3]>,
 }

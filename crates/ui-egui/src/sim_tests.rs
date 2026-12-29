@@ -341,7 +341,11 @@ mod tests {
             name: "Fixed".into(),
             kind: ConstraintKind::Fixed,
             target_ref: None,
+            refs: Vec::new(),
             glyph_pos: None,
+            glyph_normal: None,
+            displacement: None,
+            stiffness: None,
         });
 
         for mesher in [MeshBackend::Netgen, MeshBackend::Gmsh] {
@@ -439,7 +443,9 @@ $EndElements
             magnitude: 1000.0,
             unit: "N".into(),
             target_ref: None,
+            refs: Vec::new(),
             direction: [0.0, -1.0, 0.0],
+            reversed: false,
             glyph_pos: None,
         });
 
@@ -620,7 +626,11 @@ surfaceelements
             name: "Fixed".into(),
             kind: ConstraintKind::Fixed,
             target_ref: Some("Part1".into()),
+            refs: Vec::new(),
             glyph_pos: Some([75.0, 75.0, 0.0]),
+            glyph_normal: None,
+            displacement: None,
+            stiffness: None,
         });
         study.loads.push(LoadCondition {
             id: "l1".into(),
@@ -629,7 +639,9 @@ surfaceelements
             magnitude: 2000.0,
             unit: "N".into(),
             target_ref: Some("Part1".into()),
+            refs: Vec::new(),
             direction: [0.0, 0.0, -1.0],
+            reversed: false,
             glyph_pos: Some([75.0, 75.0, 100.0]),
         });
 
@@ -638,6 +650,57 @@ surfaceelements
         assert_eq!(res.deformed_offsets.len(), study.mesh_data.as_ref().unwrap().nodes.len());
         assert_eq!(res.fields[0].normalized_values.len(), study.mesh_data.as_ref().unwrap().nodes.len());
         assert!(res.max_val > res.min_val);
+    }
+
+    #[test]
+    fn constraint_and_load_panels_support_multiple_items_and_reverse_direction() {
+        use tanit_engine::doc::sim_study::{SimGeomKind, SimGeomRef, SimWorkspace as DocSimWorkspace};
+
+        let mut h = crate::scenario::Harness::new();
+        let _ = crate::sim::create_new_analysis(&mut h.app, DocSimWorkspace::StructuralFEM, None);
+
+        // Opening Fixed BC opens Constraint panel
+        assert!(crate::sim::handle_command(&mut h.app, "sim.fixed_bc"));
+        assert_eq!(h.app.sim.open_panel, Some(crate::sim::panels::SimTaskPanel::Constraint));
+        h.app.sim.constraint_draft.refs.push(SimGeomRef {
+            kind: SimGeomKind::Face,
+            body_name: "Body1".into(),
+            index: 0,
+            label: "Body1:Face1".into(),
+            point: [0.0, 0.0, 0.0],
+            normal: [0.0, 0.0, -1.0],
+            samples: vec![[0.0, 0.0, 0.0], [5.0, 0.0, 0.0]],
+        });
+        assert!(crate::sim::commit_constraint_draft(&mut h.app));
+        // Second constraint auto-increments name
+        assert!(crate::sim::commit_constraint_draft(&mut h.app));
+        let bc_names: Vec<String> = crate::sim::overlay::active_study(&h.app)
+            .unwrap()
+            .constraints
+            .iter()
+            .map(|c| c.name.clone())
+            .collect();
+        assert_eq!(bc_names, vec!["Fixed", "Fixed001"]);
+
+        // Opening Force Load opens Load panel with value + reverse direction
+        assert!(crate::sim::handle_command(&mut h.app, "sim.force_load"));
+        assert_eq!(h.app.sim.open_panel, Some(crate::sim::panels::SimTaskPanel::Load));
+        h.app.sim.load_draft.magnitude = 2500.0;
+        let forward = h.app.sim.load_draft.resolved_direction();
+        h.app.sim.load_draft.reversed = true;
+        let backward = h.app.sim.load_draft.resolved_direction();
+        assert!((forward[0] + backward[0]).abs() < 1e-5);
+        assert!((forward[1] + backward[1]).abs() < 1e-5);
+        assert!((forward[2] + backward[2]).abs() < 1e-5);
+
+        assert!(crate::sim::commit_load_draft(&mut h.app));
+        assert!(crate::sim::commit_load_draft(&mut h.app));
+        let loads = &crate::sim::overlay::active_study(&h.app).unwrap().loads;
+        assert_eq!(loads.len(), 2);
+        assert_eq!(loads[0].name, "Force");
+        assert_eq!(loads[1].name, "Force001");
+        assert_eq!(loads[0].magnitude, 2500.0);
+        assert!(loads[0].reversed);
     }
 
     #[test]
