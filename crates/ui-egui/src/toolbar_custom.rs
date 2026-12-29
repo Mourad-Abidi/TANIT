@@ -18,7 +18,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
-use tanit_engine::{CommandSpec, command_specs};
+use tanit_engine::CommandSpec;
+use tanit_engine_app::{command_specs, find_command};
 
 use crate::ui_kit::Item;
 use crate::{SolveApp, ui_kit};
@@ -317,11 +318,18 @@ pub fn buttons(app: &SolveApp, tab: &str, panel: &str, cmds: &[&'static CommandS
         return shown;
     }
     match app.toolbar_custom.panels.get(&key(tab, panel)) {
-        Some(ids) => ids.iter().filter_map(|id| tanit_engine::find_command(id)).collect(),
+        Some(ids) => {
+            let found: Vec<_> = ids.iter().filter_map(|id| find_command(id)).collect();
+            if found.is_empty() && !cmds.is_empty() {
+                cmds.iter().take(promoted).copied().collect()
+            } else {
+                found
+            }
+        }
         None => {
             let mut out: Vec<_> = cmds.iter().take(promoted).copied().collect();
             if app.preferences.ribbon_small_icons {
-                for c in crate::workspace::grid(tab, panel, true).iter().filter_map(|id| tanit_engine::find_command(id)) {
+                for c in crate::workspace::grid(tab, panel, true).iter().filter_map(|id| find_command(id)) {
                     // Construction-line commands stay hidden while their preference is off, as in `cmds`.
                     let hidden = !app.preferences.sketch_construction_lines && tanit_engine::cmd::construction_line_mode(c.id).is_some();
                     if !hidden && !out.iter().any(|o| o.id == c.id) {
@@ -377,11 +385,13 @@ pub(crate) fn shared_panel_lists(tab: &str, legacy_surface: bool) -> std::sync::
     }
     static LISTS: Mutex<BTreeMap<String, Arc<PanelLists>>> = Mutex::new(BTreeMap::new());
     let Ok(mut lists) = LISTS.lock() else { return Arc::new(panel_lists_of(tab)) };
-    if let Some(panels) = lists.get(tab) {
+    if let Some(panels) = lists.get(tab).filter(|p| !p.is_empty()) {
         return panels.clone();
     }
     let panels = Arc::new(panel_lists_of(tab));
-    lists.insert(tab.into(), panels.clone());
+    if !panels.is_empty() {
+        lists.insert(tab.into(), panels.clone());
+    }
     panels
 }
 

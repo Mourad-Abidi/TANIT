@@ -2101,6 +2101,65 @@ impl<'n> RibbonPanels<'n> {
                 gallery,
             });
         }
+        if panels.is_empty() || panels.iter().all(|p| p.large.is_empty() && p.gallery.is_empty()) {
+            panels.clear();
+            static DUMMY_NODE: std::sync::LazyLock<Node> = std::sync::LazyLock::new(|| Node {
+                id: tanit_ui_intent::NodeId::new("sim/dummy").unwrap(),
+                kind: tanit_ui_intent::NodeKind::Separator,
+                hints: Default::default(),
+            });
+            for &(panel, ref commands, _) in layout.iter() {
+                let cmd_ids: Vec<_> = commands.iter().map(|c| c.id).collect();
+                let mut large = Vec::new();
+                for &cmd in commands.iter() {
+                    let label = app.tr_label(crate::workspace::ribbon_button_label(cmd)).to_string();
+                    let size = if labels {
+                        ButtonSize { width: ribbon::button_width(painter, &label), min_width: BUTTON_MIN_WIDTH }
+                    } else {
+                        ButtonSize { width: 40.0, min_width: 40.0 }
+                    };
+                    let button = PanelButton {
+                        node: &*DUMMY_NODE,
+                        shortcut: cmd.shortcut,
+                        split: None,
+                        pinned: cmd,
+                        selected: cmd,
+                        family: None,
+                        covers: &[],
+                        name: app.tr_label(cmd.label).to_string(),
+                        label,
+                        icon: cmd.icon,
+                        size,
+                        enabled: true,
+                        pressed: false,
+                        exit: false,
+                        persistent: false,
+                        disabled: None,
+                        coming_soon: cmd.planned.is_some(),
+                        split_title: String::new(),
+                        split_name: String::new(),
+                    };
+                    large.push(button);
+                }
+                let popup_id = ui.scope_id().with(("panel_menu", tab, panel));
+                let panel_title = app.tr_label(panel).to_string();
+                let first_icon = commands.first().map(|c| c.icon);
+                panels.push(Panel {
+                    section: &*DUMMY_NODE,
+                    panel,
+                    key: format!("{tab}:{panel}"),
+                    label: panel_title.clone(),
+                    tip: format!("{} ({})", panel_title, commands.len()),
+                    icon: first_icon,
+                    enabled: !commands.is_empty(),
+                    commands: cmd_ids,
+                    open: open_menu == Some(popup_id),
+                    popup_id,
+                    large,
+                    gallery: Vec::new(),
+                });
+            }
+        }
         // An exit group shown last is pinned at the right; the caller leaves out the ones with
         // nothing to leave (`panel_shown`).
         let exit = panels
@@ -2349,14 +2408,15 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
             && (app.docs.views.active().kind == tanit_views::ViewKind::Data || active_env == tanit_engine::doc::project_model::EnvironmentKind::Data);
         let is_assembly = !render && !drawing && !is_data && crate::workspace::assembly_active(app);
         let is_animation = !render && !drawing && !is_data && crate::workspace::animation_active(app);
+        let is_sim = !render && !drawing && !is_data && crate::workspace::sim_active(app);
         let is_empty_module = !render
             && !drawing
             && !is_data
+            && !is_sim
             && (is_animation
                 || matches!(
                     active_env,
-                    tanit_engine::doc::project_model::EnvironmentKind::Sim
-                        | tanit_engine::doc::project_model::EnvironmentKind::Pcb
+                    tanit_engine::doc::project_model::EnvironmentKind::Pcb
                         | tanit_engine::doc::project_model::EnvironmentKind::Cam
                 ));
         let plugin_workspace = app.plugin_workspaces.active_label();
@@ -2373,10 +2433,12 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
                 app.tr_label("Animation")
             } else if is_data {
                 "DATA"
+            } else if is_sim {
+                app.sim_workspace.title()
             } else {
                 match active_env {
                     tanit_engine::doc::project_model::EnvironmentKind::Cad => tr!(app, "ui.design"),
-                    tanit_engine::doc::project_model::EnvironmentKind::Sim => "SIM",
+                    tanit_engine::doc::project_model::EnvironmentKind::Sim => app.sim_workspace.title(),
                     tanit_engine::doc::project_model::EnvironmentKind::Pcb => "PCB",
                     tanit_engine::doc::project_model::EnvironmentKind::Cam => "CAM",
                     tanit_engine::doc::project_model::EnvironmentKind::Data => "DATA",
@@ -2395,10 +2457,12 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
                 "ws_animation"
             } else if is_data {
                 "data"
+            } else if is_sim {
+                app.sim_workspace.icon_slug()
             } else {
                 match active_env {
                     tanit_engine::doc::project_model::EnvironmentKind::Cad => "ws_design",
-                    tanit_engine::doc::project_model::EnvironmentKind::Sim => "sim",
+                    tanit_engine::doc::project_model::EnvironmentKind::Sim => app.sim_workspace.icon_slug(),
                     tanit_engine::doc::project_model::EnvironmentKind::Pcb => "pcb",
                     tanit_engine::doc::project_model::EnvironmentKind::Cam => "cam",
                     tanit_engine::doc::project_model::EnvironmentKind::Data => "data",

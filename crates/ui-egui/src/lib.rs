@@ -209,6 +209,8 @@ pub mod log_window;
 mod measurement_ui_tests;
 #[cfg(test)]
 mod menu_tests;
+#[cfg(test)]
+mod sim_tests;
 pub(crate) mod mesh_lod;
 pub mod mesh_units;
 pub mod messages;
@@ -1383,6 +1385,8 @@ pub struct SolveApp {
     pub(crate) plugin_workspaces: plugin_workspaces::State,
     /// Active built-in workspace sharing `ViewKind::Model`: Design, Assembly or Animation.
     pub(crate) model_workspace: workspace::ModelWorkspace,
+    /// Active physics-based simulation workspace.
+    pub(crate) sim_workspace: workspace::SimWorkspace,
     /// Digit keys currently held on the physical numpad, so top-row workspace shortcuts (1–5)
     /// ignore the numpad.
     pub numpad_digits: std::collections::BTreeSet<egui::Key>,
@@ -1571,6 +1575,7 @@ impl SolveApp {
             render_workspace,
             drawing_workspace: Default::default(),
             model_workspace: Default::default(),
+            sim_workspace: Default::default(),
             numpad_digits: Default::default(),
             tool: None,
             ink_color: None,

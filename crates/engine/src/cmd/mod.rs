@@ -28,6 +28,7 @@ macro_rules! planned {
 }
 
 pub mod also_export;
+pub mod sim;
 pub(crate) mod annotation;
 pub(crate) mod annotation_check;
 pub(crate) mod annotation_mode;
@@ -998,6 +999,7 @@ fn gather_command_specs() -> Vec<&'static CommandSpec> {
     v.extend(file::COMMANDS.iter());
     v.extend(file_library::COMMANDS.iter());
     v.extend(file_locks::COMMANDS.iter());
+    v.extend(sim::COMMANDS.iter());
     v.extend(board_import::COMMANDS.iter());
     v.extend(print_face::COMMANDS.iter());
     v.extend(metadata::COMMANDS.iter());

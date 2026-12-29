@@ -865,39 +865,63 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
             let drawing = crate::drawing_workspace::active(app) || crate::workspace::sheet_scope(app);
             let assembly = crate::workspace::assembly_active(app);
             let animation = crate::workspace::animation_active(app);
+            let sim = crate::workspace::sim_active(app);
             let plugin = crate::plugin_workspaces::active_id(app).is_some();
             let model_ws_enabled = if app.preferences.workspace_follows_view {
                 crate::workspace::switcher_available(app)
             } else {
                 app.session.active_sketch.is_none() && app.tool.is_none() && app.dialog.is_none() && !app.file_load.busy()
             };
-            // Design, Assembly, Drawing, Render, Animation.
-            let mut items = vec![
-                act("ui.workspace.design", "Design", "ws_design")
-                    .with(json!({"workspace":"design"}))
-                    .key(if rendering || drawing || assembly || animation || plugin { "" } else { "current" }),
-                act("ui.workspace.assembly", "Assembly", "ws_assembly")
-                    .with(json!({"workspace":"assembly"}))
-                    .key(if assembly { "current" } else { "" })
-                    .on(model_ws_enabled),
-                act("ui.workspace.drawing", "Drawing", "ws_drawing")
-                    .with(json!({"workspace":"drawing"}))
-                    .key(if drawing { "current" } else { "" })
-                    .on(model_ws_enabled),
-                act("ui.workspace.render", "Render", "ws_render").with(json!({"workspace":"render"})).key(if rendering { "current" } else { "" }).on(
-                    if app.preferences.workspace_follows_view {
-                        crate::workspace::switcher_available(app)
-                    } else {
-                        crate::render_workspace::entry_open(app)
-                    },
-                ),
-                act("ui.workspace.animation", "Animation", "ws_animation")
-                    .with(json!({"workspace":"animation"}))
-                    .key(if animation { "current" } else { "" })
-                    .on(model_ws_enabled),
-            ];
-            items.extend(crate::plugin_workspaces::switcher_items(app));
-            items
+            if sim {
+                // Inside SIM module: list exclusively the 6 SIM physics workspaces, plus Design to switch back.
+                let mut items = Vec::new();
+                for ws in crate::workspace::SimWorkspace::ALL {
+                    let is_current = app.sim_workspace == ws;
+                    items.push(
+                        act(&format!("ui.workspace.sim:{}", ws.key()), ws.title(), ws.icon_slug())
+                            .with(json!({"workspace": format!("sim:{}", ws.key())}))
+                            .key(if is_current { "current" } else { "" })
+                            .on(model_ws_enabled),
+                    );
+                }
+                items.push(
+                    act("ui.workspace.design", "Design", "ws_design")
+                        .with(json!({"workspace":"design"}))
+                        .on(model_ws_enabled),
+                );
+                items
+            } else {
+                // In Design/Model module: list Design, Assembly, Drawing, Render, Animation, and SIM.
+                let mut items = vec![
+                    act("ui.workspace.design", "Design", "ws_design")
+                        .with(json!({"workspace":"design"}))
+                        .key(if rendering || drawing || assembly || animation || plugin { "" } else { "current" }),
+                    act("ui.workspace.assembly", "Assembly", "ws_assembly")
+                        .with(json!({"workspace":"assembly"}))
+                        .key(if assembly { "current" } else { "" })
+                        .on(model_ws_enabled),
+                    act("ui.workspace.drawing", "Drawing", "ws_drawing")
+                        .with(json!({"workspace":"drawing"}))
+                        .key(if drawing { "current" } else { "" })
+                        .on(model_ws_enabled),
+                    act("ui.workspace.render", "Render", "ws_render").with(json!({"workspace":"render"})).key(if rendering { "current" } else { "" }).on(
+                        if app.preferences.workspace_follows_view {
+                            crate::workspace::switcher_available(app)
+                        } else {
+                            crate::render_workspace::entry_open(app)
+                        },
+                    ),
+                    act("ui.workspace.animation", "Animation", "ws_animation")
+                        .with(json!({"workspace":"animation"}))
+                        .key(if animation { "current" } else { "" })
+                        .on(model_ws_enabled),
+                    act("ui.workspace.sim", "SIM", "sim")
+                        .with(json!({"workspace":"sim"}))
+                        .on(model_ws_enabled),
+                ];
+                items.extend(crate::plugin_workspaces::switcher_items(app));
+                items
+            }
         }
         Target::Units => crate::prefs::UNITS
             .iter()
@@ -3103,7 +3127,7 @@ pub fn run_item(app: &mut SolveApp, item: &Item, at: Pos2) {
                 | "ui.workspace.drawing"
                 | "ui.workspace.render"
                 | "ui.workspace.animation"
-        ) || id.starts_with("ui.workspace.plugin:") =>
+        ) || id.starts_with("ui.workspace.plugin:") || id.starts_with("ui.workspace.sim:") =>
         {
             let result = p.get("workspace").and_then(Value::as_str).map_or(Ok(()), |workspace| crate::workspace::enter(app, workspace));
             if let Err(error) = result {
@@ -4067,16 +4091,34 @@ struct WorkspaceStyle {
     description: &'static str,
     tabs: &'static str,
     ramp: Option<tanit_theme::AccentRamp>,
+    custom_desc: Option<&'static str>,
+    custom_tabs: Option<&'static str>,
 }
 
 fn workspace_style(item: &Item) -> Option<WorkspaceStyle> {
-    if item.params.as_ref().and_then(|params| params.get("workspace")).and_then(Value::as_str).is_some_and(|id| id.starts_with("plugin:")) {
-        return Some(WorkspaceStyle {
-            slug: "plugin",
-            description: if item.enabled { "ui.plugin_workspace.description" } else { "ui.plugin_workspace.unavailable" },
-            tabs: "ui.plugin_workspace.tabs",
-            ramp: None,
-        });
+    if let Some(ws_val) = item.params.as_ref().and_then(|params| params.get("workspace")).and_then(Value::as_str) {
+        if ws_val.starts_with("plugin:") {
+            return Some(WorkspaceStyle {
+                slug: "plugin",
+                description: if item.enabled { "ui.plugin_workspace.description" } else { "ui.plugin_workspace.unavailable" },
+                tabs: "ui.plugin_workspace.tabs",
+                ramp: None,
+                custom_desc: None,
+                custom_tabs: None,
+            });
+        }
+        if let Some(key) = ws_val.strip_prefix("sim:") {
+            if let Some(ws) = crate::workspace::SimWorkspace::from_key(key) {
+                return Some(WorkspaceStyle {
+                    slug: ws.key(),
+                    description: "",
+                    tabs: "",
+                    ramp: ws.ramp(),
+                    custom_desc: Some(ws.description()),
+                    custom_tabs: Some(ws.tab_list_str()),
+                });
+            }
+        }
     }
     let (slug, description, tabs, ramp) = match item.label.as_str() {
         "Design" => ("design", "ui.workspace_design_description", "ui.workspace_design_tabs", None),
@@ -4086,7 +4128,7 @@ fn workspace_style(item: &Item) -> Option<WorkspaceStyle> {
         "Animation" => ("animation", "ui.workspace_animation_description", "ui.workspace_animation_tabs", None),
         _ => return None,
     };
-    Some(WorkspaceStyle { slug, description, tabs, ramp })
+    Some(WorkspaceStyle { slug, description, tabs, ramp, custom_desc: None, custom_tabs: None })
 }
 
 /// The workspace menu's rows: its heading, then each workspace as a large row with its
@@ -4096,10 +4138,18 @@ fn workspace_rows(list: Vec<Item>) -> Vec<Item> {
     rows.extend(list.into_iter().map(|mut item| {
         let Some(style) = workspace_style(&item) else { return item };
         item.aliases.push(format!("workspace:menu:{}", style.slug));
-        // Translate each tab even when this composed message falls back to English.
-        let tabs = tanit_ui_text::tr_by_id(style.tabs).split('·').map(|label| tanit_ui_text::tr_label(label.trim())).collect::<Vec<_>>().join(" · ");
+        let description = if let Some(desc) = style.custom_desc {
+            desc.to_string()
+        } else {
+            tanit_ui_text::tr_by_id(style.description).to_string()
+        };
+        let tabs = if let Some(t) = style.custom_tabs {
+            t.to_string()
+        } else {
+            tanit_ui_text::tr_by_id(style.tabs).split('·').map(|label| tanit_ui_text::tr_label(label.trim())).collect::<Vec<_>>().join(" · ")
+        };
         let badge = (item.shortcut == "current").then(|| tr!("ui.workspace_current").to_string());
-        item.detail(crate::ui_kit::ItemDetail { lines: vec![tanit_ui_text::tr_by_id(style.description).to_string(), tabs], badge, ramp: style.ramp })
+        item.detail(crate::ui_kit::ItemDetail { lines: vec![description, tabs], badge, ramp: style.ramp })
     }));
     rows
 }
