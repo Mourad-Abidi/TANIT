@@ -183,6 +183,24 @@ pub enum Target {
         doc_id: String,
         env: String,
     },
+    /// A dynamic simulation study node (`SIM1`, `SIM2`, ...).
+    SimStudy {
+        doc_id: String,
+        study_id: String,
+    },
+    /// A schema folder under a simulation study (`geometry`, `materials`, `mesh`, ...).
+    SimFolder {
+        doc_id: String,
+        study_id: String,
+        folder_key: String,
+    },
+    /// A leaf item inside a simulation study folder.
+    SimItem {
+        doc_id: String,
+        study_id: String,
+        folder_key: String,
+        item_name: String,
+    },
     /// The quick menu at the cursor: the commands that take the selection (#5501).
     Quick,
     /// The Parts Library header's Sort by button: the card orders (#23334).
@@ -828,11 +846,86 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
             act("proj.new_cam", "New CAM", "cam"),
         ],
         Target::ProjectEnvironment { kind } => {
-            let env = tanit_engine::doc::project_model::EnvironmentKind::from_key(kind);
-            let label = env.map_or_else(|| "New Document".to_string(), |e| format!("New {} Document", e.label()));
-            let icon = env.map_or("folder", |e| e.icon());
-            vec![act("proj.env.new_doc", &label, icon).with(json!({"env": kind}))]
+            if kind == "sim" {
+                vec![
+                    act("sim.ctx.new_structural", "New Structural (FEM) Study", "sim"),
+                    act("sim.ctx.new_cfd", "New CFD (Fluid) Study", "sim"),
+                    act("sim.ctx.new_thermal", "New Thermal Study", "sim"),
+                    act("sim.ctx.new_em", "New EM Study", "sim"),
+                ]
+            } else {
+                let env = tanit_engine::doc::project_model::EnvironmentKind::from_key(kind);
+                let label = env.map_or_else(|| "New Document".to_string(), |e| format!("New {} Document", e.label()));
+                let icon = env.map_or("folder", |e| e.icon());
+                vec![act("proj.env.new_doc", &label, icon).with(json!({"env": kind}))]
+            }
         }
+        Target::SimStudy { doc_id, study_id } => vec![
+            act("sim.ctx.activate_study", "Activate Study", "perspective").with(json!({"doc_id": doc_id, "study_id": study_id})),
+            act("sim.solid_material", "Assign Material…", "solid-material"),
+            act("sim.mesh_gmsh", "Mesh with Gmsh…", "mesh-from-shape-by-gmsh"),
+            act("sim.run_solver", "Run Solver", "run-solver"),
+            act("sim.ctx.duplicate_study", "Duplicate Study", "duplicate").with(json!({"doc_id": doc_id, "study_id": study_id})),
+            act("sim.ctx.delete_study", "Delete Study", "delete").with(json!({"doc_id": doc_id, "study_id": study_id})),
+        ],
+        Target::SimFolder { doc_id, study_id, folder_key } => {
+            let ctx = json!({"doc_id": doc_id, "study_id": study_id});
+            match folder_key.as_str() {
+                "geometry" | "fluid_domain" => vec![
+                    act("sim.ctx.refresh_geometry", "Refresh Linked Bodies", "refresh").with(ctx.clone()),
+                    act("sim.ctx.toggle_cad_visibility", "Show / Hide CAD Bodies", "eye").with(ctx),
+                    act("sim.solid_material", "Assign Material…", "solid-material"),
+                ],
+                "materials" => vec![
+                    act("sim.solid_material", "Assign Material…", "solid-material"),
+                    act("sim.ctx.clear_materials", "Clear Materials", "delete").with(ctx),
+                ],
+                "mesh" => vec![
+                    act("sim.mesh_gmsh", "Mesh with Gmsh…", "mesh-from-shape-by-gmsh"),
+                    act("sim.mesh_netgen", "Mesh with Netgen…", "mesh-from-shape-by-netgen"),
+                    act("sim.ctx.toggle_solid_mesh", "Toggle Yellow Solid Mesh", "show-result").with(ctx.clone()),
+                    act("sim.ctx.toggle_mesh_overlay", "Show / Hide Mesh Overlay", "eye").with(ctx),
+                    act("sim.display_mesh_info", "Display Mesh Info", "display-mesh-info"),
+                    act("sim.clear_fem_mesh", "Clear Mesh", "delete"),
+                ],
+                "constraints" => vec![
+                    act("sim.fixed_bc", "Add Fixed Support", "fixed-bc"),
+                    act("sim.displacement_bc", "Add Displacement BC", "displacement-bc"),
+                    act("sim.spring_bc", "Add Spring BC", "spring-bc"),
+                    act("sim.ctx.clear_constraints", "Clear Constraints", "delete").with(ctx),
+                ],
+                "loads" => vec![
+                    act("sim.force_load", "Add Force Load", "force-load"),
+                    act("sim.pressure_load", "Add Pressure Load", "pressure-load"),
+                    act("sim.gravity_load", "Add Gravity Load", "gravity-load"),
+                    act("sim.ctx.clear_loads", "Clear Loads", "delete").with(ctx),
+                ],
+                "results" => vec![
+                    act("sim.show_result", "Show / Hide Contour", "show-result"),
+                    act("sim.ctx.activate_field", "Show Von Mises Stress", "show-result").with(json!({"item_name": "Von Mises Stress"})),
+                    act("sim.ctx.activate_field", "Show Total Displacement", "show-result").with(json!({"item_name": "Total Displacement"})),
+                    act("sim.ctx.reset_legend", "Reset Legend Position", "refresh"),
+                    act("sim.purge_results", "Purge Results", "purge-results"),
+                ],
+                _ => vec![
+                    act("sim.solver_calculix", "Open Solver Panel…", "solver-calculix"),
+                    act("sim.run_solver", "Run Solver", "run-solver"),
+                ],
+            }
+        }
+        Target::SimItem { folder_key, item_name, .. } => match folder_key.as_str() {
+            "geometry" | "fluid_domain" => vec![
+                act("sim.ctx.toggle_body_visibility", "Show / Hide Body", "eye").with(json!({"item_name": item_name})),
+                act("sim.solid_material", "Assign Material…", "solid-material"),
+            ],
+            "materials" => vec![act("sim.solid_material", "Change Material…", "solid-material")],
+            "results" => vec![
+                act("sim.ctx.activate_field", "Display Field", "show-result").with(json!({"item_name": item_name})),
+                act("sim.ctx.reset_legend", "Reset Legend Position", "refresh"),
+                act("sim.purge_results", "Purge Results", "purge-results"),
+            ],
+            _ => vec![act("sim.show_result", "Toggle Contour", "show-result")],
+        },
         Target::ProjectDocument { doc_id, env } => {
             let mut v = vec![act("proj.doc.activate", "Activate", "perspective").with(json!({"doc_id": doc_id}))];
             if env == "data" {
@@ -865,39 +958,63 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
             let drawing = crate::drawing_workspace::active(app) || crate::workspace::sheet_scope(app);
             let assembly = crate::workspace::assembly_active(app);
             let animation = crate::workspace::animation_active(app);
+            let sim = crate::workspace::sim_active(app);
             let plugin = crate::plugin_workspaces::active_id(app).is_some();
             let model_ws_enabled = if app.preferences.workspace_follows_view {
                 crate::workspace::switcher_available(app)
             } else {
                 app.session.active_sketch.is_none() && app.tool.is_none() && app.dialog.is_none() && !app.file_load.busy()
             };
-            // Design, Assembly, Drawing, Render, Animation.
-            let mut items = vec![
-                act("ui.workspace.design", "Design", "ws_design")
-                    .with(json!({"workspace":"design"}))
-                    .key(if rendering || drawing || assembly || animation || plugin { "" } else { "current" }),
-                act("ui.workspace.assembly", "Assembly", "ws_assembly")
-                    .with(json!({"workspace":"assembly"}))
-                    .key(if assembly { "current" } else { "" })
-                    .on(model_ws_enabled),
-                act("ui.workspace.drawing", "Drawing", "ws_drawing")
-                    .with(json!({"workspace":"drawing"}))
-                    .key(if drawing { "current" } else { "" })
-                    .on(model_ws_enabled),
-                act("ui.workspace.render", "Render", "ws_render").with(json!({"workspace":"render"})).key(if rendering { "current" } else { "" }).on(
-                    if app.preferences.workspace_follows_view {
-                        crate::workspace::switcher_available(app)
-                    } else {
-                        crate::render_workspace::entry_open(app)
-                    },
-                ),
-                act("ui.workspace.animation", "Animation", "ws_animation")
-                    .with(json!({"workspace":"animation"}))
-                    .key(if animation { "current" } else { "" })
-                    .on(model_ws_enabled),
-            ];
-            items.extend(crate::plugin_workspaces::switcher_items(app));
-            items
+            if sim {
+                // Inside SIM module: list exclusively the 6 SIM physics workspaces, plus Design to switch back.
+                let mut items = Vec::new();
+                for ws in crate::workspace::SimWorkspace::ALL {
+                    let is_current = app.sim_workspace == ws;
+                    items.push(
+                        act(&format!("ui.workspace.sim:{}", ws.key()), ws.title(), ws.icon_slug())
+                            .with(json!({"workspace": format!("sim:{}", ws.key())}))
+                            .key(if is_current { "current" } else { "" })
+                            .on(model_ws_enabled),
+                    );
+                }
+                items.push(
+                    act("ui.workspace.design", "Design", "ws_design")
+                        .with(json!({"workspace":"design"}))
+                        .on(model_ws_enabled),
+                );
+                items
+            } else {
+                // In Design/Model module: list Design, Assembly, Drawing, Render, Animation, and SIM.
+                let mut items = vec![
+                    act("ui.workspace.design", "Design", "ws_design")
+                        .with(json!({"workspace":"design"}))
+                        .key(if rendering || drawing || assembly || animation || plugin { "" } else { "current" }),
+                    act("ui.workspace.assembly", "Assembly", "ws_assembly")
+                        .with(json!({"workspace":"assembly"}))
+                        .key(if assembly { "current" } else { "" })
+                        .on(model_ws_enabled),
+                    act("ui.workspace.drawing", "Drawing", "ws_drawing")
+                        .with(json!({"workspace":"drawing"}))
+                        .key(if drawing { "current" } else { "" })
+                        .on(model_ws_enabled),
+                    act("ui.workspace.render", "Render", "ws_render").with(json!({"workspace":"render"})).key(if rendering { "current" } else { "" }).on(
+                        if app.preferences.workspace_follows_view {
+                            crate::workspace::switcher_available(app)
+                        } else {
+                            crate::render_workspace::entry_open(app)
+                        },
+                    ),
+                    act("ui.workspace.animation", "Animation", "ws_animation")
+                        .with(json!({"workspace":"animation"}))
+                        .key(if animation { "current" } else { "" })
+                        .on(model_ws_enabled),
+                    act("ui.workspace.sim", "SIM", "sim")
+                        .with(json!({"workspace":"sim"}))
+                        .on(model_ws_enabled),
+                ];
+                items.extend(crate::plugin_workspaces::switcher_items(app));
+                items
+            }
         }
         Target::Units => crate::prefs::UNITS
             .iter()
@@ -3103,7 +3220,7 @@ pub fn run_item(app: &mut SolveApp, item: &Item, at: Pos2) {
                 | "ui.workspace.drawing"
                 | "ui.workspace.render"
                 | "ui.workspace.animation"
-        ) || id.starts_with("ui.workspace.plugin:") =>
+        ) || id.starts_with("ui.workspace.plugin:") || id.starts_with("ui.workspace.sim:") =>
         {
             let result = p.get("workspace").and_then(Value::as_str).map_or(Ok(()), |workspace| crate::workspace::enter(app, workspace));
             if let Err(error) = result {
@@ -3806,6 +3923,9 @@ pub fn check_target(app: &SolveApp, target: &Target) -> Result<(), String> {
         Target::ProjectRoot => true,
         Target::ProjectEnvironment { kind } => tanit_engine::doc::project_model::EnvironmentKind::from_key(kind).is_some(),
         Target::ProjectDocument { doc_id, .. } => app.project.document(doc_id).is_some(),
+        Target::SimStudy { doc_id, .. } | Target::SimFolder { doc_id, .. } | Target::SimItem { doc_id, .. } => {
+            app.project.document(doc_id).is_some()
+        }
     };
     if found {
         return Ok(());
@@ -4067,16 +4187,34 @@ struct WorkspaceStyle {
     description: &'static str,
     tabs: &'static str,
     ramp: Option<tanit_theme::AccentRamp>,
+    custom_desc: Option<&'static str>,
+    custom_tabs: Option<&'static str>,
 }
 
 fn workspace_style(item: &Item) -> Option<WorkspaceStyle> {
-    if item.params.as_ref().and_then(|params| params.get("workspace")).and_then(Value::as_str).is_some_and(|id| id.starts_with("plugin:")) {
-        return Some(WorkspaceStyle {
-            slug: "plugin",
-            description: if item.enabled { "ui.plugin_workspace.description" } else { "ui.plugin_workspace.unavailable" },
-            tabs: "ui.plugin_workspace.tabs",
-            ramp: None,
-        });
+    if let Some(ws_val) = item.params.as_ref().and_then(|params| params.get("workspace")).and_then(Value::as_str) {
+        if ws_val.starts_with("plugin:") {
+            return Some(WorkspaceStyle {
+                slug: "plugin",
+                description: if item.enabled { "ui.plugin_workspace.description" } else { "ui.plugin_workspace.unavailable" },
+                tabs: "ui.plugin_workspace.tabs",
+                ramp: None,
+                custom_desc: None,
+                custom_tabs: None,
+            });
+        }
+        if let Some(key) = ws_val.strip_prefix("sim:") {
+            if let Some(ws) = crate::workspace::SimWorkspace::from_key(key) {
+                return Some(WorkspaceStyle {
+                    slug: ws.key(),
+                    description: "",
+                    tabs: "",
+                    ramp: ws.ramp(),
+                    custom_desc: Some(ws.description()),
+                    custom_tabs: Some(ws.tab_list_str()),
+                });
+            }
+        }
     }
     let (slug, description, tabs, ramp) = match item.label.as_str() {
         "Design" => ("design", "ui.workspace_design_description", "ui.workspace_design_tabs", None),
@@ -4086,7 +4224,7 @@ fn workspace_style(item: &Item) -> Option<WorkspaceStyle> {
         "Animation" => ("animation", "ui.workspace_animation_description", "ui.workspace_animation_tabs", None),
         _ => return None,
     };
-    Some(WorkspaceStyle { slug, description, tabs, ramp })
+    Some(WorkspaceStyle { slug, description, tabs, ramp, custom_desc: None, custom_tabs: None })
 }
 
 /// The workspace menu's rows: its heading, then each workspace as a large row with its
@@ -4096,10 +4234,18 @@ fn workspace_rows(list: Vec<Item>) -> Vec<Item> {
     rows.extend(list.into_iter().map(|mut item| {
         let Some(style) = workspace_style(&item) else { return item };
         item.aliases.push(format!("workspace:menu:{}", style.slug));
-        // Translate each tab even when this composed message falls back to English.
-        let tabs = tanit_ui_text::tr_by_id(style.tabs).split('·').map(|label| tanit_ui_text::tr_label(label.trim())).collect::<Vec<_>>().join(" · ");
+        let description = if let Some(desc) = style.custom_desc {
+            desc.to_string()
+        } else {
+            tanit_ui_text::tr_by_id(style.description).to_string()
+        };
+        let tabs = if let Some(t) = style.custom_tabs {
+            t.to_string()
+        } else {
+            tanit_ui_text::tr_by_id(style.tabs).split('·').map(|label| tanit_ui_text::tr_label(label.trim())).collect::<Vec<_>>().join(" · ")
+        };
         let badge = (item.shortcut == "current").then(|| tr!("ui.workspace_current").to_string());
-        item.detail(crate::ui_kit::ItemDetail { lines: vec![tanit_ui_text::tr_by_id(style.description).to_string(), tabs], badge, ramp: style.ramp })
+        item.detail(crate::ui_kit::ItemDetail { lines: vec![description, tabs], badge, ramp: style.ramp })
     }));
     rows
 }

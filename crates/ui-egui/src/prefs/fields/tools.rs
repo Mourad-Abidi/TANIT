@@ -86,6 +86,22 @@ macro_rules! tools_preferences {
             placement_handles: bool = false, PAGE_TOOLS => check_tr("ui.placement_handles");
             /// Reuse a command's safe values and options after it succeeds, until the app closes. Off by default: each dialog opens with its usual defaults.
             remember_dialog_values: bool = false, PAGE_TOOLS => check_id_help("prefs.remember_dialog_values", "prefs.remember_dialog_values.help");
+            /// Optional folder override containing CalculiX, Elmer, Mystran, or Z88 executables.
+            sim_calculix_path: String = String::new(), PAGE_TOOLS;
+            /// Optional executable path override for ElmerSolver.
+            sim_elmer_path: String = String::new(), PAGE_TOOLS;
+            /// Optional executable path override for Gmsh.
+            sim_gmsh_path: String = String::new(), PAGE_TOOLS;
+            /// Optional folder containing meshing executables (`gmsh`, `netgen`). Empty uses `<exe_dir>/bin/`, `bin/`, and `PATH`.
+            sim_meshers_dir: String = String::new(), PAGE_TOOLS;
+            /// Optional executable path override for Mystran.
+            sim_mystran_path: String = String::new(), PAGE_TOOLS;
+            /// Optional executable path override for Netgen.
+            sim_netgen_path: String = String::new(), PAGE_TOOLS;
+            /// Optional folder containing solver executables (`ccx`, `ElmerSolver`, `mystran`, `z88r`). Empty uses `<exe_dir>/bin/`, `bin/`, and `PATH`.
+            sim_solvers_dir: String = String::new(), PAGE_TOOLS;
+            /// Optional executable path override for Z88 (`z88r`).
+            sim_z88_path: String = String::new(), PAGE_TOOLS;
             /// Snap points (#5912): wherever a point is picked (Move, Align and Measure so far, #5881),
             /// hovering an edge, face or sketch curve shows its centre, middle and end points to snap to. On by default; off, a pick takes only
             /// what is under the pointer, as before.

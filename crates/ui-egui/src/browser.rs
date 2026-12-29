@@ -2178,18 +2178,46 @@ fn project_node_rows(
             }
             return;
         }
+        ProjectNodeKind::Document { environment: EnvironmentKind::Sim, .. } if !node.children.is_empty() => {
+            // Skip the redundant SIM container doc wrapper so the tree shows `SIM -> SIM1 -> Geometry...`.
+            for child in &node.children {
+                project_node_rows(app, rows, child, depth, acts, cache);
+            }
+            return;
+        }
         _ => {}
     }
 
     let has_children = !node.children.is_empty();
-    let default_open =
-        matches!(node.kind, ProjectNodeKind::ProjectRoot { .. } | ProjectNodeKind::Environment { .. } | ProjectNodeKind::Document { .. });
+    let default_open = match &node.kind {
+        ProjectNodeKind::ProjectRoot { .. } | ProjectNodeKind::Environment { .. } | ProjectNodeKind::Document { .. } => true,
+        ProjectNodeKind::SimStudy { active, .. } => *active,
+        ProjectNodeKind::SimFolder { locked, .. } => !*locked,
+        _ => false,
+    };
     let open = has_children && is_open(app, &node.key, default_open);
     let count_text = node.count.map(|c| c.to_string()).unwrap_or_default();
-    let (selected, radio, secondary_text) = match &node.kind {
+    let (selected, radio, secondary_text): (bool, Option<bool>, &str) = match &node.kind {
         ProjectNodeKind::Document { active, modified, .. } => (*active, Some(*active), if *modified { "*" } else { "" }),
         ProjectNodeKind::Sheet { active, .. } => (*active, Some(*active), ""),
+        ProjectNodeKind::SimStudy { active, status, .. } => (*active, Some(*active), status.label()),
+        ProjectNodeKind::SimFolder { badge, .. } => (false, None, badge.as_deref().unwrap_or("")),
+        ProjectNodeKind::SimItem { badge, .. } => (false, None, badge.as_deref().unwrap_or("")),
         _ => (false, None, ""),
+    };
+    let eye: Option<bool> = match &node.kind {
+        ProjectNodeKind::SimFolder { folder_key, .. } => match folder_key.as_str() {
+            "constraints" => Some(app.sim.show_constraints),
+            "loads" => Some(app.sim.show_loads),
+            "contacts" => Some(app.sim.show_contacts),
+            "mesh" => Some(app.sim.show_mesh_wireframe),
+            "results" => Some(app.sim.show_results_contour),
+            _ => None,
+        },
+        ProjectNodeKind::SimItem { folder_key, item_name, .. } if folder_key == "geometry" || folder_key == "fluid_domain" => {
+            (!item_name.is_empty()).then(|| app.session.body_visible(item_name))
+        }
+        _ => None,
     };
 
     let r = node_row(
@@ -2198,16 +2226,37 @@ fn project_node_rows(
         Row {
             depth,
             fold: has_children.then_some(open),
+            eye,
             radio,
             icon: node.icon,
             label: &node.label,
-            name: matches!(node.kind, ProjectNodeKind::Document { .. } | ProjectNodeKind::Sheet { .. }),
+            name: matches!(node.kind, ProjectNodeKind::Document { .. } | ProjectNodeKind::Sheet { .. } | ProjectNodeKind::SimStudy { .. }),
             selected,
             secondary: secondary_text,
             count: &count_text,
             ..Default::default()
         },
     );
+
+    if r.eye {
+        match &node.kind {
+            ProjectNodeKind::SimFolder { folder_key, .. } => match folder_key.as_str() {
+                "constraints" => app.sim.show_constraints = !app.sim.show_constraints,
+                "loads" => app.sim.show_loads = !app.sim.show_loads,
+                "contacts" => app.sim.show_contacts = !app.sim.show_contacts,
+                "mesh" => app.sim.show_mesh_wireframe = !app.sim.show_mesh_wireframe,
+                "results" => app.sim.show_results_contour = !app.sim.show_results_contour,
+                _ => {}
+            },
+            ProjectNodeKind::SimItem { folder_key, item_name, .. }
+                if (folder_key == "geometry" || folder_key == "fluid_domain") && !item_name.is_empty() =>
+            {
+                let vis = app.session.body_visible(item_name);
+                let _ = app.run("browser.visibility", json!({ "body": item_name, "visible": !vis }));
+            }
+            _ => {}
+        }
+    }
 
     if r.fold {
         toggle(app, &node.key, default_open);
@@ -2219,6 +2268,13 @@ fn project_node_rows(
             }
             ProjectNodeKind::Sheet { doc_id, sheet_index, .. } => {
                 crate::project_tree::activate_data_sheet(app, doc_id, *sheet_index);
+            }
+            ProjectNodeKind::SimStudy { doc_id, study_id, .. } => {
+                crate::sim::switch_active_study(app, doc_id, study_id);
+            }
+            ProjectNodeKind::SimItem { folder_key, item_name, .. } if folder_key == "results" && !item_name.is_empty() => {
+                app.sim.active_result_field = Some(item_name.clone());
+                app.sim.show_results_contour = true;
             }
             _ => {}
         }
@@ -2233,6 +2289,18 @@ fn project_node_rows(
             }
             ProjectNodeKind::Document { doc_id, environment, .. } => {
                 acts.menu = Some((at, Target::ProjectDocument { doc_id: doc_id.clone(), env: environment.key().to_string() }));
+            }
+            ProjectNodeKind::SimStudy { doc_id, study_id, .. } => {
+                acts.menu = Some((at, Target::SimStudy { doc_id: doc_id.clone(), study_id: study_id.clone() }));
+            }
+            ProjectNodeKind::SimFolder { doc_id, study_id, folder_key, .. } => {
+                acts.menu = Some((at, Target::SimFolder { doc_id: doc_id.clone(), study_id: study_id.clone(), folder_key: folder_key.clone() }));
+            }
+            ProjectNodeKind::SimItem { doc_id, study_id, folder_key, item_name, .. } => {
+                acts.menu = Some((
+                    at,
+                    Target::SimItem { doc_id: doc_id.clone(), study_id: study_id.clone(), folder_key: folder_key.clone(), item_name: item_name.clone() },
+                ));
             }
             _ => {}
         }

@@ -133,29 +133,51 @@ pub struct PcbDocument {
     pub board: PcbBoard,
 }
 
-/// Native Simulation document hierarchy (no demonstration objects).
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// Native Simulation document container holding dynamic [`crate::sim_study::SimulationStudy`] items.
+/// Empty by default until a user creates an analysis via **New Analysis**.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SimDocument {
     #[serde(default)]
-    pub geometry: Vec<String>,
+    pub studies: Vec<crate::sim_study::SimulationStudy>,
     #[serde(default)]
-    pub mesh: Vec<String>,
-    #[serde(default)]
-    pub sets: Vec<String>,
-    #[serde(default)]
-    pub materials: Vec<String>,
-    #[serde(default)]
-    pub sections: Vec<String>,
-    #[serde(default)]
-    pub steps: Vec<String>,
-    #[serde(default)]
-    pub loads_and_bcs: Vec<String>,
-    #[serde(default)]
-    pub interactions: Vec<String>,
-    #[serde(default)]
-    pub fluid_domains: Vec<String>,
-    #[serde(default)]
-    pub results: Vec<String>,
+    pub next_study_seq: u32,
+}
+
+impl SimDocument {
+    /// Allocate the next auto-incremented study ID and display name (`("sim_1", "SIM1")`, ...).
+    pub fn next_study_id_and_name(&mut self) -> (String, String) {
+        let mut seq = self.next_study_seq;
+        loop {
+            seq = seq.saturating_add(1);
+            let id = format!("sim_{seq}");
+            let name = format!("SIM{seq}");
+            if !self.studies.iter().any(|s| s.id == id || s.name == name) {
+                self.next_study_seq = seq;
+                return (id, name);
+            }
+        }
+    }
+
+    /// Return the currently active study, if any.
+    pub fn active_study(&self) -> Option<&crate::sim_study::SimulationStudy> {
+        self.studies.iter().find(|s| s.is_active)
+    }
+
+    /// Mutably return the currently active study, if any.
+    pub fn active_study_mut(&mut self) -> Option<&mut crate::sim_study::SimulationStudy> {
+        self.studies.iter_mut().find(|s| s.is_active)
+    }
+
+    /// Mark `study_id` as the active study and deactivate all others.
+    pub fn set_active_study(&mut self, study_id: &str) -> bool {
+        if !self.studies.iter().any(|s| s.id == study_id) {
+            return false;
+        }
+        for s in &mut self.studies {
+            s.is_active = s.id == study_id;
+        }
+        true
+    }
 }
 
 /// Native CAM document hierarchy (no demonstration objects).
@@ -283,6 +305,28 @@ pub enum ProjectNodeKind {
     Category { doc_id: String, environment: EnvironmentKind, category_key: String },
     Sheet { doc_id: String, sheet_index: usize, active: bool },
     Item { doc_id: String, environment: EnvironmentKind, category_key: String, item_name: String },
+    SimStudy {
+        doc_id: String,
+        study_id: String,
+        workspace: crate::sim_study::SimWorkspace,
+        active: bool,
+        status: crate::sim_study::StudyStatus,
+    },
+    SimFolder {
+        doc_id: String,
+        study_id: String,
+        folder_key: String,
+        badge: Option<String>,
+        locked: bool,
+        dirty: bool,
+    },
+    SimItem {
+        doc_id: String,
+        study_id: String,
+        folder_key: String,
+        item_name: String,
+        badge: Option<String>,
+    },
 }
 
 /// A rendered tree node derived from [`Project`].
@@ -715,18 +759,24 @@ fn build_pcb_children(doc_id: &str, pcb: &PcbDocument, depth: usize) -> Vec<Proj
 }
 
 fn build_sim_children(doc_id: &str, sim: &SimDocument, depth: usize) -> Vec<ProjectTreeNode> {
-    vec![
-        category_node(doc_id, EnvironmentKind::Sim, "geometry", "Geometry", "folder", depth, &sim.geometry),
-        category_node(doc_id, EnvironmentKind::Sim, "mesh", "Mesh", "folder", depth, &sim.mesh),
-        category_node(doc_id, EnvironmentKind::Sim, "sets", "Sets", "folder", depth, &sim.sets),
-        category_node(doc_id, EnvironmentKind::Sim, "materials", "Materials", "folder", depth, &sim.materials),
-        category_node(doc_id, EnvironmentKind::Sim, "sections", "Sections", "folder", depth, &sim.sections),
-        category_node(doc_id, EnvironmentKind::Sim, "steps", "Steps", "folder", depth, &sim.steps),
-        category_node(doc_id, EnvironmentKind::Sim, "loads_and_bcs", "Loads & BCs", "folder", depth, &sim.loads_and_bcs),
-        category_node(doc_id, EnvironmentKind::Sim, "interactions", "Interactions", "folder", depth, &sim.interactions),
-        category_node(doc_id, EnvironmentKind::Sim, "fluid_domains", "Fluid Domains", "folder", depth, &sim.fluid_domains),
-        category_node(doc_id, EnvironmentKind::Sim, "results", "Results", "folder", depth, &sim.results),
-    ]
+    sim.studies
+        .iter()
+        .map(|study| ProjectTreeNode {
+            key: format!("proj:doc:{doc_id}:study:{}", study.id),
+            label: study.name.clone(),
+            icon: "sim",
+            depth,
+            count: None,
+            kind: ProjectNodeKind::SimStudy {
+                doc_id: doc_id.to_string(),
+                study_id: study.id.clone(),
+                workspace: study.workspace,
+                active: study.is_active,
+                status: study.status,
+            },
+            children: study.build_tree_children(doc_id, depth + 1),
+        })
+        .collect()
 }
 
 fn build_cam_children(doc_id: &str, cam: &CamDocument, depth: usize) -> Vec<ProjectTreeNode> {

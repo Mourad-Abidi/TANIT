@@ -19,9 +19,13 @@ pub fn render_tab(tab: &str) -> bool {
 pub fn word_cased(name: &str) -> String {
     name.split_whitespace()
         .map(|word| {
-            let lower = word.to_lowercase();
-            let mut chars = lower.chars();
-            chars.next().map(|c| c.to_uppercase().collect::<String>() + chars.as_str()).unwrap_or_default()
+            if matches!(word, "BCs" | "CFD" | "EM" | "FEM" | "1D" | "2D" | "GMSH") {
+                word.to_string()
+            } else {
+                let lower = word.to_lowercase();
+                let mut chars = lower.chars();
+                chars.next().map(|c| c.to_uppercase().collect::<String>() + chars.as_str()).unwrap_or_default()
+            }
         })
         .collect::<Vec<_>>()
         .join(" ")
@@ -79,6 +83,137 @@ pub fn animation_active(app: &crate::SolveApp) -> bool {
         && crate::plugin_workspaces::active_id(app).is_none()
 }
 
+/// The six physics-based simulation workspaces.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum SimWorkspace {
+    #[default]
+    Structural,
+    Cfd,
+    Thermal,
+    Em,
+    Multiphysics,
+    Post,
+}
+
+impl SimWorkspace {
+    pub const ALL: [Self; 6] = [
+        Self::Structural,
+        Self::Cfd,
+        Self::Thermal,
+        Self::Em,
+        Self::Multiphysics,
+        Self::Post,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Structural => "structural",
+            Self::Cfd => "cfd",
+            Self::Thermal => "thermal",
+            Self::Em => "em",
+            Self::Multiphysics => "multiphysics",
+            Self::Post => "post",
+        }
+    }
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Structural => "Structural (FEM)",
+            Self::Cfd => "CFD (Fluid)",
+            Self::Thermal => "Thermal",
+            Self::Em => "EM (Electromagnetic)",
+            Self::Multiphysics => "Multiphysics / Coupled",
+            Self::Post => "Post / Results & Mesh Utilities",
+        }
+    }
+
+    pub fn badge(self) -> &'static str {
+        match self {
+            Self::Structural => "Current",
+            _ => "",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            Self::Structural => "Solid mechanics, stress, deformation, contact and beams/shells",
+            Self::Cfd => "Flow velocity, pressure, 1D fluid sections and flux",
+            Self::Thermal => "Temperature, heat flux, body heat and heat transfer",
+            Self::Em => "Electrostatics, magnetodynamics and current conduction",
+            Self::Multiphysics => "Coupled equations, Elmer solver setup and job orchestration",
+            Self::Post => "Pipelines, filters, plots, tables, examples and mesh housekeeping",
+        }
+    }
+
+    pub fn tabs(self) -> &'static [&'static str] {
+        match self {
+            Self::Structural => &["SIM MODEL", "SIM CONSTRAINTS", "SIM LOADS", "SIM MESH", "SIM SOLVE", "SIM RESULTS", "SIM MANAGE"],
+            Self::Cfd => &["SIM MODEL", "SIM FLOW BCS", "SIM MESH", "SIM SOLVE", "SIM RESULTS", "SIM MANAGE"],
+            Self::Thermal => &["SIM MODEL", "SIM THERMAL BCS", "SIM MESH", "SIM SOLVE", "SIM RESULTS", "SIM MANAGE"],
+            Self::Em => &["SIM MODEL", "SIM EM BCS", "SIM CONSTANTS", "SIM MESH", "SIM SOLVE", "SIM RESULTS"],
+            Self::Multiphysics => &["SIM EQUATIONS", "SIM SOLVERS", "SIM JOB", "SIM MONITOR"],
+            Self::Post => &["SIM PIPELINE", "SIM FILTERS", "SIM VISUALIZE", "SIM UTILITIES"],
+        }
+    }
+
+    pub fn tab_list_str(self) -> &'static str {
+        match self {
+            Self::Structural => "Model · Constraints · Loads · Mesh · Solve · Results · Manage",
+            Self::Cfd => "Model · Flow BCs · Mesh · Solve · Results · Manage",
+            Self::Thermal => "Model · Thermal BCs · Mesh · Solve · Results · Manage",
+            Self::Em => "Model · EM BCs · Constants · Mesh · Solve · Results",
+            Self::Multiphysics => "Equations · Solvers · Job · Monitor",
+            Self::Post => "Pipeline · Filters · Visualize · Utilities",
+        }
+    }
+
+    pub fn default_tab(self) -> &'static str {
+        match self {
+            Self::Structural | Self::Cfd | Self::Thermal | Self::Em => "SIM MODEL",
+            Self::Multiphysics => "SIM EQUATIONS",
+            Self::Post => "SIM PIPELINE",
+        }
+    }
+
+    pub fn icon_slug(self) -> &'static str {
+        match self {
+            Self::Structural => "ws_sim_structural",
+            Self::Cfd => "ws_sim_cfd",
+            Self::Thermal => "ws_sim_thermal",
+            Self::Em => "ws_sim_em",
+            Self::Multiphysics => "ws_sim_multiphysics",
+            Self::Post => "ws_sim_post",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        match key {
+            "structural" => Some(Self::Structural),
+            "cfd" => Some(Self::Cfd),
+            "thermal" => Some(Self::Thermal),
+            "em" => Some(Self::Em),
+            "multiphysics" => Some(Self::Multiphysics),
+            "post" => Some(Self::Post),
+            _ => None,
+        }
+    }
+
+    pub fn ramp(self) -> Option<tanit_theme::AccentRamp> {
+        match self {
+            Self::Structural => Some(tanit_theme::AccentRamp::Mesh),
+            Self::Cfd => Some(tanit_theme::AccentRamp::Main),
+            Self::Thermal => Some(tanit_theme::AccentRamp::Form),
+            Self::Em => Some(tanit_theme::AccentRamp::Render),
+            Self::Multiphysics => Some(tanit_theme::AccentRamp::Sketch),
+            Self::Post => Some(tanit_theme::AccentRamp::Surface),
+        }
+    }
+}
+
+pub fn sim_active(app: &crate::SolveApp) -> bool {
+    app.project.active_document().is_some_and(|d| d.environment == tanit_engine::doc::project_model::EnvironmentKind::Sim)
+}
+
 pub const DRAWING_TABS: &[&str] = &["DRAWING LAYOUT", "DRAWING ANNOTATE", "DRAWING PARTS", "DRAWING REVIEW"];
 
 pub const DATA_TABS: &[&str] = &["HOME", "INSERT", "DRAW", "PAGE LAYOUT", "FORMULAS", "DATA", "REVIEW", "VIEW", "AUTOMATE"];
@@ -94,7 +229,9 @@ pub fn tab_label(tab: &str) -> &str {
         "DRAWING ANNOTATE" => "Annotate",
         "DRAWING PARTS" => "Parts & Tables",
         "DRAWING REVIEW" => "Review",
-        _ => tab.strip_prefix("RENDER ").unwrap_or(tab),
+        _ => tab.strip_prefix("RENDER ")
+            .or_else(|| tab.strip_prefix("SIM "))
+            .unwrap_or(tab),
     }
 }
 
@@ -102,6 +239,9 @@ pub fn tab_label(tab: &str) -> &str {
 pub fn enter(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String> {
     if workspace.starts_with("plugin:") {
         return crate::plugin_workspaces::enter(app, workspace);
+    }
+    if workspace == "sim" || workspace.starts_with("sim:") {
+        return enter_sim(app, workspace);
     }
     if !matches!(workspace, "design" | "assembly" | "render" | "drawing" | "animation") {
         return Err(tr!(app, "ui.plugin_workspace.unknown").to_owned());
@@ -161,6 +301,20 @@ fn enter_legacy(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String
         }
         _ => Err("workspace must be design, assembly, drawing, render or animation".into()),
     }
+}
+
+pub fn enter_sim(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String> {
+    let ws = if workspace == "sim" {
+        SimWorkspace::Structural
+    } else if let Some(key) = workspace.strip_prefix("sim:") {
+        SimWorkspace::from_key(key).unwrap_or(SimWorkspace::Structural)
+    } else {
+        SimWorkspace::Structural
+    };
+    app.sim_workspace = ws;
+    crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Sim);
+    app.ui.tab = ws.default_tab().into();
+    Ok(())
 }
 
 /// Window-local ribbon state survives focus changes without becoming document data.
@@ -388,6 +542,9 @@ pub(crate) fn run_option(app: &mut crate::SolveApp, id: &str, params: serde_json
 }
 
 fn focus_workspace(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String> {
+    if workspace == "sim" || workspace.starts_with("sim:") {
+        return enter_sim(app, workspace);
+    }
     use tanit_views::ViewKind;
     if !switcher_available(app) {
         return Err(tr!("workspace_focus.finish_operation").into());
@@ -513,6 +670,26 @@ pub const TAB_ACCENTS: TabTable = TabTable::new(&[
     tab_style("RENDER APPEARANCE", AccentRamp::Render, None),
     tab_style("RENDER SCENE", AccentRamp::Render, None),
     tab_style("RENDER CAMERA", AccentRamp::Render, None),
+    // SIM Tabs
+    tab_style("SIM MODEL", AccentRamp::Main, None),
+    tab_style("SIM CONSTRAINTS", AccentRamp::Main, None),
+    tab_style("SIM LOADS", AccentRamp::Main, None),
+    tab_style("SIM FLOW BCS", AccentRamp::Main, None),
+    tab_style("SIM THERMAL BCS", AccentRamp::Form, None),
+    tab_style("SIM EM BCS", AccentRamp::Render, None),
+    tab_style("SIM CONSTANTS", AccentRamp::Render, None),
+    tab_style("SIM MESH", AccentRamp::Mesh, None),
+    tab_style("SIM SOLVE", AccentRamp::Main, None),
+    tab_style("SIM RESULTS", AccentRamp::Surface, None),
+    tab_style("SIM MANAGE", AccentRamp::Main, None),
+    tab_style("SIM EQUATIONS", AccentRamp::Sketch, None),
+    tab_style("SIM SOLVERS", AccentRamp::Sketch, None),
+    tab_style("SIM JOB", AccentRamp::Sketch, None),
+    tab_style("SIM MONITOR", AccentRamp::Sketch, None),
+    tab_style("SIM PIPELINE", AccentRamp::Surface, None),
+    tab_style("SIM FILTERS", AccentRamp::Surface, None),
+    tab_style("SIM VISUALIZE", AccentRamp::Surface, None),
+    tab_style("SIM UTILITIES", AccentRamp::Surface, None),
 ]);
 
 const fn tab_style(name: &'static str, ramp: AccentRamp, icon_accent: Option<&'static str>) -> TabStyle {
@@ -1266,6 +1443,66 @@ pub const SECTIONS: &[Section] = &[
     },
     Section { tab: "WELDMENTS", panel: "MODIFY", promoted: 1, ids: &["frame.rotate_member", "frame.trim"] },
     Section { tab: "WELDMENTS", panel: "CONFIGURE", promoted: 2, ids: CONFIGURE },
+    // SIM Sections
+    Section { tab: "SIM MODEL", panel: "ANALYSIS", promoted: 1, ids: &["sim.new_analysis"] },
+    Section { tab: "SIM MODEL", panel: "MATERIALS", promoted: 4, ids: &["sim.solid_material", "sim.non_linear_mechanical_material", "sim.reinforced_material", "sim.material_editor", "sim.fluid_material"] },
+    Section { tab: "SIM MODEL", panel: "GEOMETRY", promoted: 4, ids: &["sim.beam_cross_section", "sim.beam_rotation", "sim.shell_plate_thickness", "sim.fluid_section_1d"] },
+    Section { tab: "SIM MODEL", panel: "FEATURES", promoted: 3, ids: &["sim.plane_mpc", "sim.section_print_feature", "sim.local_coordinate_system"] },
+    Section { tab: "SIM CONSTRAINTS", panel: "SUPPORT", promoted: 3, ids: &["sim.fixed_bc", "sim.displacement_bc", "sim.rigid_body_constraint"] },
+    Section { tab: "SIM CONSTRAINTS", panel: "CONTACT", promoted: 3, ids: &["sim.contact_constraint", "sim.tie_constraint", "sim.spring_bc"] },
+    Section { tab: "SIM LOADS", panel: "FORCE", promoted: 2, ids: &["sim.force_load", "sim.pressure_load"] },
+    Section { tab: "SIM LOADS", panel: "BODY", promoted: 2, ids: &["sim.centrifugal_load", "sim.gravity_load"] },
+    Section { tab: "SIM FLOW BCS", panel: "INITIAL", promoted: 2, ids: &["sim.initial_flow_velocity", "sim.initial_pressure"] },
+    Section { tab: "SIM FLOW BCS", panel: "BOUNDARY", promoted: 1, ids: &["sim.flow_velocity_bc"] },
+    Section { tab: "SIM THERMAL BCS", panel: "INITIAL", promoted: 1, ids: &["sim.initial_temperature"] },
+    Section { tab: "SIM THERMAL BCS", panel: "BOUNDARY", promoted: 2, ids: &["sim.temperature_bc", "sim.heat_flux_load"] },
+    Section { tab: "SIM THERMAL BCS", panel: "SOURCE", promoted: 1, ids: &["sim.body_heat_source"] },
+    Section { tab: "SIM EM BCS", panel: "FIELD", promoted: 2, ids: &["sim.em_bc", "sim.magnetization_bc"] },
+    Section { tab: "SIM EM BCS", panel: "CURRENT", promoted: 2, ids: &["sim.current_density_bc", "sim.electric_charge_density"] },
+    Section { tab: "SIM CONSTANTS", panel: "OVERWRITE", promoted: 1, ids: &["sim.constant_vacuum_permittivity"] },
+    Section { tab: "SIM MESH", panel: "GENERATE", promoted: 2, ids: &["sim.mesh_netgen", "sim.mesh_gmsh"] },
+    Section { tab: "SIM MESH", panel: "CONTROL", promoted: 3, ids: &["sim.mesh_refinement", "sim.mesh_group", "sim.gmsh_refinements"] },
+    Section { tab: "SIM MESH", panel: "REFINE", promoted: 8, ids: &[
+        "sim.refine_distance", "sim.refine_2d_boundary_layer", "sim.refine_shape", "sim.refine_manipulate",
+        "sim.refine_advanced", "sim.refine_transfinite_curve", "sim.refine_transfinite_surface", "sim.refine_transfinite_volume"
+    ] },
+    Section { tab: "SIM MESH", panel: "EDIT", promoted: 2, ids: &["sim.erase_elements", "sim.fem_mesh_to_mesh"] },
+    Section { tab: "SIM SOLVE", panel: "EQUATIONS", promoted: 2, ids: &[
+        "sim.elasticity_equation", "sim.deformation_equation", "sim.flow_equation", "sim.flux_equation",
+        "sim.heat_equation", "sim.electrostatic_equation", "sim.electricforce_equation", "sim.magnetodynamic_equation",
+        "sim.magnetodynamic_2d_equation", "sim.static_current_equation"
+    ] },
+    Section { tab: "SIM SOLVE", panel: "SOLVERS", promoted: 4, ids: &["sim.solver_calculix", "sim.solver_mystran", "sim.solver_z88", "sim.solver_elmer"] },
+    Section { tab: "SIM SOLVE", panel: "RUN", promoted: 2, ids: &["sim.solver_job_control", "sim.run_solver"] },
+    Section { tab: "SIM EQUATIONS", panel: "MECHANICAL", promoted: 2, ids: &["sim.elasticity_equation", "sim.deformation_equation"] },
+    Section { tab: "SIM EQUATIONS", panel: "FLUID", promoted: 2, ids: &["sim.flow_equation", "sim.flux_equation"] },
+    Section { tab: "SIM EQUATIONS", panel: "THERMAL", promoted: 1, ids: &["sim.heat_equation"] },
+    Section { tab: "SIM EQUATIONS", panel: "EM", promoted: 5, ids: &[
+        "sim.electrostatic_equation", "sim.electricforce_equation", "sim.magnetodynamic_equation",
+        "sim.magnetodynamic_2d_equation", "sim.static_current_equation"
+    ] },
+    Section { tab: "SIM SOLVERS", panel: "CONTROLLERS", promoted: 4, ids: &["sim.solver_elmer", "sim.solver_calculix", "sim.solver_mystran", "sim.solver_z88"] },
+    Section { tab: "SIM JOB", panel: "RUN", promoted: 2, ids: &["sim.solver_job_control", "sim.run_solver"] },
+    Section { tab: "SIM MONITOR", panel: "RESULTS", promoted: 2, ids: &["sim.show_result", "sim.purge_results"] },
+    Section { tab: "SIM RESULTS", panel: "PIPELINE", promoted: 4, ids: &["sim.purge_results", "sim.show_result", "sim.post_pipeline_from_result", "sim.pipeline_branch"] },
+    Section { tab: "SIM RESULTS", panel: "FILTERS", promoted: 10, ids: &[
+        "sim.warp_filter", "sim.scalar_clip_filter", "sim.region_clip_filter", "sim.contours_filter",
+        "sim.stress_linearization_plot", "sim.data_at_point_clip_filter", "sim.function_cut_filter",
+        "sim.line_clip_filter", "sim.calculator_filter", "sim.glyph_filter"
+    ] },
+    Section { tab: "SIM PIPELINE", panel: "MANAGE", promoted: 5, ids: &["sim.purge_results", "sim.show_result", "sim.apply_changes_to_pipeline", "sim.post_pipeline_from_result", "sim.pipeline_branch"] },
+    Section { tab: "SIM FILTERS", panel: "DEFORM", promoted: 2, ids: &["sim.warp_filter", "sim.stress_linearization_plot"] },
+    Section { tab: "SIM FILTERS", panel: "CLIP", promoted: 4, ids: &["sim.scalar_clip_filter", "sim.function_cut_filter", "sim.region_clip_filter", "sim.line_clip_filter"] },
+    Section { tab: "SIM FILTERS", panel: "CONTOUR", promoted: 2, ids: &["sim.contours_filter", "sim.glyph_filter"] },
+    Section { tab: "SIM FILTERS", panel: "DATA", promoted: 2, ids: &["sim.data_at_point_clip_filter", "sim.calculator_filter"] },
+    Section { tab: "SIM FILTERS", panel: "FUNCTIONS", promoted: 4, ids: &["sim.func_plane", "sim.func_sphere", "sim.func_cylinder", "sim.func_box"] },
+    Section { tab: "SIM VISUALIZE", panel: "CHARTS", promoted: 3, ids: &["sim.create_lineplot", "sim.create_histogram", "sim.create_table"] },
+    Section { tab: "SIM MANAGE", panel: "VIEW", promoted: 2, ids: &["sim.clipping_plane_on_face", "sim.remove_all_clipping_planes"] },
+    Section { tab: "SIM MANAGE", panel: "MESH INFO", promoted: 3, ids: &["sim.clear_fem_mesh", "sim.clear_mesh_groups", "sim.display_mesh_info"] },
+    Section { tab: "SIM MANAGE", panel: "EXAMPLES", promoted: 1, ids: &["sim.fem_examples"] },
+    Section { tab: "SIM UTILITIES", panel: "VIEW", promoted: 2, ids: &["sim.clipping_plane_on_face", "sim.remove_all_clipping_planes"] },
+    Section { tab: "SIM UTILITIES", panel: "MESH", promoted: 3, ids: &["sim.clear_fem_mesh", "sim.clear_mesh_groups", "sim.display_mesh_info"] },
+    Section { tab: "SIM UTILITIES", panel: "EXAMPLES", promoted: 1, ids: &["sim.fem_examples"] },
 ];
 
 const LEGACY_SURFACE_CREATE: Section =
@@ -1718,6 +1955,9 @@ pub fn visible_tabs(app: &crate::SolveApp) -> Vec<&'static str> {
     }
     if animation_active(app) {
         return Vec::new();
+    }
+    if sim_active(app) {
+        return app.sim_workspace.tabs().to_vec();
     }
     let active_env = app.project.active_document().map(|d| d.environment).unwrap_or(tanit_engine::doc::project_model::EnvironmentKind::Cad);
     if app.docs.views.active().kind != tanit_views::ViewKind::Model {

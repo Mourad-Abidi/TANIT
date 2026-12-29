@@ -691,6 +691,12 @@ cad/design/icons/ws_assembly.svg,Ws Assembly,ws_assembly
 cad/design/icons/ws_design.svg,Ws Design,ws_design
 cad/design/icons/ws_drawing.svg,Ws Drawing,ws_drawing
 cad/design/icons/ws_render.svg,Ws Render,ws_render
+cad/design/icons/ws_sim_structural.svg,Ws Sim Structural,ws_sim_structural
+cad/design/icons/ws_sim_cfd.svg,Ws Sim Cfd,ws_sim_cfd
+cad/design/icons/ws_sim_thermal.svg,Ws Sim Thermal,ws_sim_thermal
+cad/design/icons/ws_sim_em.svg,Ws Sim Em,ws_sim_em
+cad/design/icons/ws_sim_multiphysics.svg,Ws Sim Multiphysics,ws_sim_multiphysics
+cad/design/icons/ws_sim_post.svg,Ws Sim Post,ws_sim_post
 cad/design/icons/zoom.svg,Zoom,zoom
 cad/design/icons/error.svg,Error,error
 cad/design/icons/sketch_chamfer_equal.svg,Sketch Chamfer Equal,sketch_chamfer_equal
@@ -737,3 +743,96 @@ status-bar/isometric_off.svg,Orthographic Off,-
 status-bar/isometric_on.svg,Orthographic On,-
 status-bar/perspective_off.svg,Perspective Off,-
 status-bar/perspective_on.svg,Perspective On,-
+sim/fem_2d_boundary_layer.svg,2D Boundary Layer,fem_2d_boundary_layer
+sim/fem_advanced_refinement_types.svg,Advanced Refinement Types,fem_advanced_refinement_types
+sim/fem_apply_changes_to_pipeline.svg,Apply Changes to Pipeline,fem_apply_changes_to_pipeline
+sim/fem_beam_cross_section.svg,Beam Cross Section,fem_beam_cross_section
+sim/fem_beam_rotation.svg,Beam Rotation,fem_beam_rotation
+sim/fem_body_heat_source.svg,Body Heat Source,fem_body_heat_source
+sim/fem_box_function.svg,Box Function,fem_box_function
+sim/fem_calculator_filter.svg,Calculator Filter,fem_calculator_filter
+sim/fem_centrifugal_load.svg,Centrifugal Load,fem_centrifugal_load
+sim/fem_clear_fem_mesh.svg,Clear FEM Mesh,fem_clear_fem_mesh
+sim/fem_clear_mesh_groups.svg,Clear Mesh Groups,fem_clear_mesh_groups
+sim/fem_clipping_plane_on_face.svg,Clipping Plane on Face,fem_clipping_plane_on_face
+sim/fem_constant_vacuum_permittivity.svg,Constant Vacuum Permittivity,fem_constant_vacuum_permittivity
+sim/fem_contact_constraint.svg,Contact Constraint,fem_contact_constraint
+sim/fem_contours_filter.svg,Contours Filter,fem_contours_filter
+sim/fem_create_histogram.svg,Create Histogram,fem_create_histogram
+sim/fem_create_lineplot.svg,Create Lineplot,fem_create_lineplot
+sim/fem_create_table.svg,Create Table,fem_create_table
+sim/fem_current_density_boundary_condition.svg,Current Density Boundary Condition,fem_current_density_boundary_condition
+sim/fem_cylinder_function.svg,Cylinder Function,fem_cylinder_function
+sim/fem_data_at_point_clip_filter.svg,Data at Point Clip Filter,fem_data_at_point_clip_filter
+sim/fem_deformation_equation.svg,Deformation Equation,fem_deformation_equation
+sim/fem_displacement_boundary_condition.svg,Displacement Boundary Condition,fem_displacement_boundary_condition
+sim/fem_display_mesh_info.svg,Display Mesh Info,fem_display_mesh_info
+sim/fem_distance_based_refinement.svg,Distance-Based Refinement,fem_distance_based_refinement
+sim/fem_elasticity_equation.svg,Elasticity Equation,fem_elasticity_equation
+sim/fem_electric_charge_density.svg,Electric Charge Density,fem_electric_charge_density
+sim/fem_electricforce_equation.svg,Electricforce Equation,fem_electricforce_equation
+sim/fem_electromagnetic_boundary_condition.svg,Electromagnetic Boundary Condition,fem_electromagnetic_boundary_condition
+sim/fem_electrostatic_equation.svg,Electrostatic Equation,fem_electrostatic_equation
+sim/fem_erase_elements.svg,Erase Elements,fem_erase_elements
+sim/fem_fem_examples.svg,FEM Examples,fem_fem_examples
+sim/fem_fem_mesh_to_mesh.svg,FEM Mesh to Mesh,fem_fem_mesh_to_mesh
+sim/fem_fixed_boundary_condition.svg,Fixed Boundary Condition,fem_fixed_boundary_condition
+sim/fem_flow_equation.svg,Flow Equation,fem_flow_equation
+sim/fem_flow_velocity_boundary_condition.svg,Flow Velocity Boundary Condition,fem_flow_velocity_boundary_condition
+sim/fem_fluid_material.svg,Fluid Material,fem_fluid_material
+sim/fem_fluid_section_for_1d_flow.svg,Fluid Section for 1D Flow,fem_fluid_section_for_1d_flow
+sim/fem_flux_equation.svg,Flux Equation,fem_flux_equation
+sim/fem_force_load.svg,Force Load,fem_force_load
+sim/fem_function_cut_filter.svg,Function Cut Filter,fem_function_cut_filter
+sim/fem_glyph_filter.svg,Glyph Filter,fem_glyph_filter
+sim/fem_gravity_load.svg,Gravity Load,fem_gravity_load
+sim/fem_heat_equation.svg,Heat Equation,fem_heat_equation
+sim/fem_heat_flux_load.svg,Heat Flux Load,fem_heat_flux_load
+sim/fem_initial_flow_velocity_condition.svg,Initial Flow Velocity Condition,fem_initial_flow_velocity_condition
+sim/fem_initial_pressure_condition.svg,Initial Pressure Condition,fem_initial_pressure_condition
+sim/fem_initial_temperature.svg,Initial Temperature,fem_initial_temperature
+sim/fem_line_clip_filter.svg,Line Clip Filter,fem_line_clip_filter
+sim/fem_local_coordinate_system.svg,Local Coordinate System,fem_local_coordinate_system
+sim/fem_magnetization_boundary_condition.svg,Magnetization Boundary Condition,fem_magnetization_boundary_condition
+sim/fem_magnetodynamic_2d_equation.svg,Magnetodynamic 2D Equation,fem_magnetodynamic_2d_equation
+sim/fem_magnetodynamic_equation.svg,Magnetodynamic Equation,fem_magnetodynamic_equation
+sim/fem_manipulate_refinement.svg,Manipulate Refinement,fem_manipulate_refinement
+sim/fem_material_editor.svg,Material Editor,fem_material_editor
+sim/fem_mesh_from_shape_by_gmsh.svg,Mesh From Shape by Gmsh,fem_mesh_from_shape_by_gmsh
+sim/fem_mesh_from_shape_by_netgen.svg,Mesh From Shape by Netgen,fem_mesh_from_shape_by_netgen
+sim/fem_mesh_group.svg,Mesh Group,fem_mesh_group
+sim/fem_mesh_refinement.svg,Mesh Refinement,fem_mesh_refinement
+sim/fem_new_analysis.svg,New Analysis,fem_new_analysis
+sim/fem_non_linear_mechanical_material.svg,Non-Linear Mechanical Material,fem_non_linear_mechanical_material
+sim/fem_pipeline_branch.svg,Pipeline Branch,fem_pipeline_branch
+sim/fem_plane_function.svg,Plane Function,fem_plane_function
+sim/fem_plane_multi_point_constraint.svg,Plane Multi Point Constraint,fem_plane_multi_point_constraint
+sim/fem_post_pipeline_from_result.svg,Post Pipeline From Result,fem_post_pipeline_from_result
+sim/fem_pressure_load.svg,Pressure Load,fem_pressure_load
+sim/fem_purge_results.svg,Purge Results,fem_purge_results
+sim/fem_region_clip_filter.svg,Region Clip Filter,fem_region_clip_filter
+sim/fem_reinforced_material_concrete.svg,Reinforced Material Concrete,fem_reinforced_material_concrete
+sim/fem_remove_all_clipping_planes.svg,Remove All Clipping Planes,fem_remove_all_clipping_planes
+sim/fem_rigid_body_constraint.svg,Rigid Body Constraint,fem_rigid_body_constraint
+sim/fem_run_solver.svg,Run Solver,fem_run_solver
+sim/fem_scalar_clip_filter.svg,Scalar Clip Filter,fem_scalar_clip_filter
+sim/fem_section_print_feature.svg,Section Print Feature,fem_section_print_feature
+sim/fem_shape_based_refinement.svg,Shape Based Refinement,fem_shape_based_refinement
+sim/fem_shell_plate_thickness.svg,Shell Plate Thickness,fem_shell_plate_thickness
+sim/fem_show_result.svg,Show Result,fem_show_result
+sim/fem_solid_material.svg,Solid Material,fem_solid_material
+sim/fem_solver_calculix.svg,Solver CalculiX,fem_solver_calculix
+sim/fem_solver_elmer.svg,Solver Elmer,fem_solver_elmer
+sim/fem_solver_job_control.svg,Solver Job Control,fem_solver_job_control
+sim/fem_solver_mystran.svg,Solver Mystran,fem_solver_mystran
+sim/fem_solver_z88.svg,Solver Z88,fem_solver_z88
+sim/fem_sphere_function.svg,Sphere Function,fem_sphere_function
+sim/fem_spring_boundary_condition.svg,Spring Boundary Condition,fem_spring_boundary_condition
+sim/fem_static_current_equation.svg,Static Current Equation,fem_static_current_equation
+sim/fem_stress_linearization_plot.svg,Stress Linearization Plot,fem_stress_linearization_plot
+sim/fem_structured_transfinite_curve.svg,Structured Transfinite Curve,fem_structured_transfinite_curve
+sim/fem_structured_transfinite_surface.svg,Structured Transfinite Surface,fem_structured_transfinite_surface
+sim/fem_structured_transfinite_volume.svg,Structured Transfinite Volume,fem_structured_transfinite_volume
+sim/fem_temperature_boundary_condition.svg,Temperature Boundary Condition,fem_temperature_boundary_condition
+sim/fem_tie_constraint.svg,Tie Constraint,fem_tie_constraint
+sim/fem_warp_filter.svg,Warp Filter,fem_warp_filter
