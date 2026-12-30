@@ -210,8 +210,8 @@ setTimeout(end,6000);el.onclick=end})();
 <div class="bg" aria-hidden="true"><canvas id="flowcv"></canvas></div></div>
 <ul class="panel status" id="status" aria-label="Module progress"></ul>
 <div class="panel window" id="preview"><div class="bar">TANIT<div class="row"><button class="btn" id="dlb" aria-expanded="false">Download</button><button class="btn" id="full" aria-pressed="false">Full view</button></div></div><div id="slot"><div id="dlp" role="region" aria-label="Download TANIT" hidden><div class="row dlhead"><h2>Download TANIT</h2><button class="btn" id="dlback">Back to preview</button></div><p class="lead" id="dlnote"></p><div class="grid dl" id="dl"></div><p class="lead">Prefer to compile it yourself? <a href="#build" style="text-decoration:underline">Build from source</a>.</p></div></div></div>
-<section id="support"><div class="panel cta"><div><h2>Donations get TANIT built faster</h2><p>Your support pays for more development time: finishing CAD and DATA sooner, then starting SIM, PCB, CAM and VC.</p></div><div class="row"><span id="donate"></span><a class="btn" href="https://github.com/Tanit-Engineering/TANIT/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contribute code</a></div><ul class="next" id="next" aria-label="What donations help build"></ul></div></section>
-<section id="modules"><h2>Six modules, one workspace</h2><p class="lead">One shell, consistent ribbons and panels, and light and dark themes. CAD is nearly complete, DATA is under way, and SIM, PCB, CAM and VC are planned.</p><div class="grid" id="mods"></div></section>
+<section id="support"><div class="panel cta"><div><h2>Donations get TANIT built faster</h2><p>Your support pays for more development time: finishing CAD, SIM and DATA sooner, then starting PCB, CAM and VC.</p></div><div class="row"><span id="donate"></span><a class="btn" href="https://github.com/Tanit-Engineering/TANIT/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contribute code</a></div><ul class="next" id="next" aria-label="What donations help build"></ul></div></section>
+<section id="modules"><h2>Six modules, one workspace</h2><p class="lead">One shell, consistent ribbons and panels, and light and dark themes. CAD is nearly complete, SIM and DATA are under way, and PCB, CAM and VC are planned.</p><div class="grid" id="mods"></div></section>
 <section id="cad"><h2>What the CAD module does</h2><p class="lead">95% built, on the SolidCraft foundation.</p><div class="grid" id="feats"></div></section>
 
 <section id="build"><h2>Build from source</h2><p class="lead">Clone the repository, then follow the building guide for your toolchain and platform.</p>
@@ -224,7 +224,7 @@ cd TANIT</code></pre>
 <div class="panel"><h3>Social media</h3><p>Follow releases and development updates.</p><div class="row" id="social"></div></div></div></section>
 
 <section><h2>Questions</h2>
-<details class="panel"><summary>Is TANIT ready to use?</summary><p>CAD is 95% built and DATA 40%. SIM, PCB, CAM and VC are not started. Use the Download button in the preview for available builds.</p></details>
+<details class="panel"><summary>Is TANIT ready to use?</summary><p>CAD is 95% built, SIM 40% and DATA 40%. PCB, CAM and VC are not started. Use the Download button in the preview for available builds.</p></details>
 <details class="panel"><summary>Was TANIT built from scratch?</summary><p>No. TANIT builds on existing engineering projects, including SolidCraft for CAD and GridCraft for DATA.</p></details>
 <details class="panel"><summary>Is it open source?</summary><p>Yes. Code and brand assets have separate licence files in the repository. Check each component’s terms before redistributing.</p></details></section>
 </main>
@@ -261,7 +261,7 @@ const SUPABASE={url:"https://ooynbkvqxulzpueglhle.supabase.co",key:"sb_publishab
 // =====================
 const $=i=>document.getElementById(i);
 const M=[["CAD","Mechanical design","Parametric 3D modelling and assemblies."],["SIM","Simulation","Meshing, loads, solvers and result views."],["PCB","Electronics","Schematics, board layout, routing and checks."],["CAM","Manufacturing","Operations, tools, toolpaths and verification."],["DATA","Scientific data","Spreadsheets, calculations and 2D and 3D plots."],["VC","Version control","History, comparison, branching and restore."]];
-const DONE={CAD:95,DATA:40}; // percent built
+const DONE={CAD:95,SIM:40,DATA:40}; // percent built
 $("status").innerHTML=M.map(m=>{const p=DONE[m[0]]||0;return`<li><b>${m[0]}</b><progress max="100" value="${p}" aria-label="${m[0]} progress"></progress><span>${p}%</span></li>`}).join("");
 $("next").innerHTML=M.map(m=>{const d=DONE[m[0]]||0;return`<li><b>${m[0]}</b><i style="--w:${d}%" aria-hidden="true"></i><small>${d?100-d+"% left to build":"Waiting to start"}</small></li>`}).join("");
 $("mods").innerHTML=M.map(m=>`<div class="panel"><h3>${m[0]}: ${m[1]}</h3><p>${m[2]}</p><p><b>${DONE[m[0]]?DONE[m[0]]+"% built":"Planned, not started"}</b></p></div>`).join("");

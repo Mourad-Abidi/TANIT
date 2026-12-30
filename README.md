@@ -51,7 +51,7 @@ The project focuses on creating a modern desktop experience that combines powerf
 
 TANIT is already a functional desktop application with several integrated capabilities.
 
-Its current development brings together mechanical design, 2D sketching, 3D visualization, and spreadsheet-based workflows, providing the foundation for a broader engineering environment.
+Its current development brings together mechanical design, 2D sketching, 3D visualization, simulation, and spreadsheet-based workflows, providing the foundation for a broader engineering environment.
 
 <p align="center">
   <img src="docs/screenshots/TANIT-Readme-Screenshot.png" alt="TANIT Screenshot" width="900">
@@ -112,7 +112,7 @@ Future development aims to expand into areas including:
 - **Advanced Mechanical Design:** More sophisticated parametric modeling, feature-based workflows, and geometric operations.
 - **Electrical Engineering:** Tools for electrical design and engineering workflows.
 - **PCB Design:** Integrated printed circuit board design capabilities.
-- **Simulation and Analysis:** Engineering analysis and simulation tools.
+- **Simulation and Analysis (SIM):** Engineering analysis and simulation tools (40% built).
 - **Engineering Data:** More advanced spreadsheet, calculation, and data-management capabilities.
 - **Integrated Workflows:** Better interaction and interoperability between different engineering disciplines.
 
@@ -136,7 +136,7 @@ TANIT follows a few fundamental principles:
 
 TANIT is under active development.
 
-The application is functional, with working modeling, sketching, rendering, and spreadsheet capabilities. However, the project is still evolving, and some features, workflows, and integrations require further development and refinement.
+The application is functional, with working modeling, sketching, rendering, simulation (SIM 40% built), and spreadsheet capabilities. However, the project is still evolving, and some features, workflows, and integrations require further development and refinement.
 
 New releases introduce improvements, expand existing capabilities, and bring the application closer to its long-term objectives.
 
