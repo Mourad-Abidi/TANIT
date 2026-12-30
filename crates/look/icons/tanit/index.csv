@@ -838,3 +838,205 @@ sim/fem_structured_transfinite_volume.svg,Structured Transfinite Volume,fem_stru
 sim/fem_temperature_boundary_condition.svg,Temperature Boundary Condition,fem_temperature_boundary_condition
 sim/fem_tie_constraint.svg,Tie Constraint,fem_tie_constraint
 sim/fem_warp_filter.svg,Warp Filter,fem_warp_filter
+gridcraft/icons/AlignBottom.svg,Align Bottom,gridcraft_align_bottom
+gridcraft/icons/AlignCenter.svg,Align Center,gridcraft_align_center
+gridcraft/icons/AlignLeft.svg,Align Left,gridcraft_align_left
+gridcraft/icons/AlignMiddle.svg,Align Middle,gridcraft_align_middle
+gridcraft/icons/AlignRight.svg,Align Right,gridcraft_align_right
+gridcraft/icons/AlignTop.svg,Align Top,gridcraft_align_top
+gridcraft/icons/Appearance.svg,Appearance,gridcraft_appearance
+gridcraft/icons/Back.svg,Back,gridcraft_back
+gridcraft/icons/Bold.svg,Bold,gridcraft_bold
+gridcraft/icons/Book.svg,Book,gridcraft_book
+gridcraft/icons/BorderAll.svg,Border All,gridcraft_border_all
+gridcraft/icons/BorderNone.svg,Border None,gridcraft_border_none
+gridcraft/icons/BorderOutside.svg,Border Outside,gridcraft_border_outside
+gridcraft/icons/BorderThick.svg,Border Thick,gridcraft_border_thick
+gridcraft/icons/Borders.svg,Borders,gridcraft_borders
+gridcraft/icons/Brush.svg,Brush,gridcraft_brush
+gridcraft/icons/Button.svg,Button,gridcraft_button
+gridcraft/icons/Calc.svg,Calc,gridcraft_calc
+gridcraft/icons/Calendar.svg,Calendar,gridcraft_calendar
+gridcraft/icons/CellStyles.svg,Cell Styles,gridcraft_cell_styles
+gridcraft/icons/Chart.svg,Chart,gridcraft_chart
+gridcraft/icons/ChartBar.svg,Chart Bar,gridcraft_chart_bar
+gridcraft/icons/ChartLine.svg,Chart Line,gridcraft_chart_line
+gridcraft/icons/ChartPie.svg,Chart Pie,gridcraft_chart_pie
+gridcraft/icons/ChartScatter.svg,Chart Scatter,gridcraft_chart_scatter
+gridcraft/icons/Check.svg,Check,gridcraft_check
+gridcraft/icons/Checkbox.svg,Checkbox,gridcraft_checkbox
+gridcraft/icons/Chevron.svg,Chevron,gridcraft_chevron
+gridcraft/icons/ChevronUp.svg,Chevron Up,gridcraft_chevron_up
+gridcraft/icons/Clock.svg,Clock,gridcraft_clock
+gridcraft/icons/Close.svg,Close,gridcraft_close
+gridcraft/icons/Collapse.svg,Collapse,gridcraft_collapse
+gridcraft/icons/Comma.svg,Comma,gridcraft_comma
+gridcraft/icons/Comment.svg,Comment,gridcraft_comment
+gridcraft/icons/CondFormat.svg,Cond Format,gridcraft_cond_format
+gridcraft/icons/Continue.svg,Continue,gridcraft_continue
+gridcraft/icons/Copy.svg,Copy,gridcraft_copy
+gridcraft/icons/Currency.svg,Currency,gridcraft_currency
+gridcraft/icons/Cut.svg,Cut,gridcraft_cut
+gridcraft/icons/DecDec.svg,Dec Dec,gridcraft_dec_dec
+gridcraft/icons/DecInc.svg,Dec Inc,gridcraft_dec_inc
+gridcraft/icons/Delete.svg,Delete,gridcraft_delete
+gridcraft/icons/Duplicates.svg,Duplicates,gridcraft_duplicates
+gridcraft/icons/Equation.svg,Equation,gridcraft_equation
+gridcraft/icons/Eraser.svg,Eraser,gridcraft_eraser
+gridcraft/icons/Expand.svg,Expand,gridcraft_expand
+gridcraft/icons/FileName.svg,File Name,gridcraft_file_name
+gridcraft/icons/Fill.svg,Fill,gridcraft_fill
+gridcraft/icons/FillDown.svg,Fill Down,gridcraft_fill_down
+gridcraft/icons/Filter.svg,Filter,gridcraft_filter
+gridcraft/icons/Find.svg,Find,gridcraft_find
+gridcraft/icons/FnBook.svg,Fn Book,gridcraft_fn_book
+gridcraft/icons/FnBook_Clock.svg,Fn Book Clock,gridcraft_fn_book_clock
+gridcraft/icons/FnBook_Coins.svg,Fn Book Coins,gridcraft_fn_book_coins
+gridcraft/icons/FnBook_Dots.svg,Fn Book Dots,gridcraft_fn_book_dots
+gridcraft/icons/FnBook_Letter.svg,Fn Book Letter,gridcraft_fn_book_letter
+gridcraft/icons/FnBook_Magnifier.svg,Fn Book Magnifier,gridcraft_fn_book_magnifier
+gridcraft/icons/FnBook_Question.svg,Fn Book Question,gridcraft_fn_book_question
+gridcraft/icons/FnBook_Star.svg,Fn Book Star,gridcraft_fn_book_star
+gridcraft/icons/FnBook_Theta.svg,Fn Book Theta,gridcraft_fn_book_theta
+gridcraft/icons/Folder.svg,Folder,gridcraft_folder
+gridcraft/icons/FontColor.svg,Font Color,gridcraft_font_color
+gridcraft/icons/Footer.svg,Footer,gridcraft_footer
+gridcraft/icons/Format.svg,Format,gridcraft_format
+gridcraft/icons/FormatTable.svg,Format Table,gridcraft_format_table
+gridcraft/icons/Freeze.svg,Freeze,gridcraft_freeze
+gridcraft/icons/Function.svg,Function,gridcraft_function
+gridcraft/icons/Fx.svg,Fx,gridcraft_fx
+gridcraft/icons/Gridlines.svg,Gridlines,gridcraft_gridlines
+gridcraft/icons/Group.svg,Group,gridcraft_group
+gridcraft/icons/Header.svg,Header,gridcraft_header
+gridcraft/icons/Home.svg,Home,gridcraft_home
+gridcraft/icons/IndentDec.svg,Indent Dec,gridcraft_indent_dec
+gridcraft/icons/IndentInc.svg,Indent Inc,gridcraft_indent_inc
+gridcraft/icons/Info.svg,Info,gridcraft_info
+gridcraft/icons/Insert.svg,Insert,gridcraft_insert
+gridcraft/icons/Italic.svg,Italic,gridcraft_italic
+gridcraft/icons/Left.svg,Left,gridcraft_left
+gridcraft/icons/Link.svg,Link,gridcraft_link
+gridcraft/icons/Lock.svg,Lock,gridcraft_lock
+gridcraft/icons/Macro.svg,Macro,gridcraft_macro
+gridcraft/icons/Margins.svg,Margins,gridcraft_margins
+gridcraft/icons/Merge.svg,Merge,gridcraft_merge
+gridcraft/icons/Minus.svg,Minus,gridcraft_minus
+gridcraft/icons/More.svg,More,gridcraft_more
+gridcraft/icons/Name.svg,Name,gridcraft_name
+gridcraft/icons/NewFile.svg,New File,gridcraft_new_file
+gridcraft/icons/Normal.svg,Normal,gridcraft_normal
+gridcraft/icons/Note.svg,Note,gridcraft_note
+gridcraft/icons/OpenFolder.svg,Open Folder,gridcraft_open_folder
+gridcraft/icons/Orient.svg,Orient,gridcraft_orient
+gridcraft/icons/Orientation.svg,Orientation,gridcraft_orientation
+gridcraft/icons/PageBreak.svg,Page Break,gridcraft_page_break
+gridcraft/icons/PageCount.svg,Page Count,gridcraft_page_count
+gridcraft/icons/PageLayout.svg,Page Layout,gridcraft_page_layout
+gridcraft/icons/PageNumber.svg,Page Number,gridcraft_page_number
+gridcraft/icons/Paper.svg,Paper,gridcraft_paper
+gridcraft/icons/Paste.svg,Paste,gridcraft_paste
+gridcraft/icons/Pen.svg,Pen,gridcraft_pen
+gridcraft/icons/Percent.svg,Percent,gridcraft_percent
+gridcraft/icons/Picture.svg,Picture,gridcraft_picture
+gridcraft/icons/PivotTable.svg,Pivot Table,gridcraft_pivot_table
+gridcraft/icons/Play.svg,Play,gridcraft_play
+gridcraft/icons/Plus.svg,Plus,gridcraft_plus
+gridcraft/icons/Print.svg,Print,gridcraft_print
+gridcraft/icons/PrintArea.svg,Print Area,gridcraft_print_area
+gridcraft/icons/QuickAnalysis.svg,Quick Analysis,gridcraft_quick_analysis
+gridcraft/icons/Record.svg,Record,gridcraft_record
+gridcraft/icons/Redo.svg,Redo,gridcraft_redo
+gridcraft/icons/Relative.svg,Relative,gridcraft_relative
+gridcraft/icons/Right.svg,Right,gridcraft_right
+gridcraft/icons/RunTo.svg,Run To,gridcraft_run_to
+gridcraft/icons/Save.svg,Save,gridcraft_save
+gridcraft/icons/Script.svg,Script,gridcraft_script
+gridcraft/icons/Search.svg,Search,gridcraft_search
+gridcraft/icons/Settings.svg,Settings,gridcraft_settings
+gridcraft/icons/Shapes.svg,Shapes,gridcraft_shapes
+gridcraft/icons/Share.svg,Share,gridcraft_share
+gridcraft/icons/Sheet.svg,Sheet,gridcraft_sheet
+gridcraft/icons/SheetList.svg,Sheet List,gridcraft_sheet_list
+gridcraft/icons/SheetRtl.svg,Sheet Rtl,gridcraft_sheet_rtl
+gridcraft/icons/Slider.svg,Slider,gridcraft_slider
+gridcraft/icons/SortAsc.svg,Sort Asc,gridcraft_sort_asc
+gridcraft/icons/SortDesc.svg,Sort Desc,gridcraft_sort_desc
+gridcraft/icons/SortFilter.svg,Sort Filter,gridcraft_sort_filter
+gridcraft/icons/Sparkline.svg,Sparkline,gridcraft_sparkline
+gridcraft/icons/Spell.svg,Spell,gridcraft_spell
+gridcraft/icons/Spin.svg,Spin,gridcraft_spin
+gridcraft/icons/Step.svg,Step,gridcraft_step
+gridcraft/icons/StopSquare.svg,Stop Square,gridcraft_stop_square
+gridcraft/icons/Strike.svg,Strike,gridcraft_strike
+gridcraft/icons/Subtotal.svg,Subtotal,gridcraft_subtotal
+gridcraft/icons/Sum.svg,Sum,gridcraft_sum
+gridcraft/icons/Symbol.svg,Symbol,gridcraft_symbol
+gridcraft/icons/Table.svg,Table,gridcraft_table
+gridcraft/icons/TextBox.svg,Text Box,gridcraft_text_box
+gridcraft/icons/TextColumns.svg,Text Columns,gridcraft_text_columns
+gridcraft/icons/Theme.svg,Theme,gridcraft_theme
+gridcraft/icons/Trace.svg,Trace,gridcraft_trace
+gridcraft/icons/Underline.svg,Underline,gridcraft_underline
+gridcraft/icons/Undo.svg,Undo,gridcraft_undo
+gridcraft/icons/Ungroup.svg,Ungroup,gridcraft_ungroup
+gridcraft/icons/Validation.svg,Validation,gridcraft_validation
+gridcraft/icons/WordArt.svg,Word Art,gridcraft_word_art
+gridcraft/icons/Wrap.svg,Wrap,gridcraft_wrap
+gridcraft/icons/Zoom.svg,Zoom,gridcraft_zoom
+gridcraft/extra/ActionJournal.svg,Action Journal,gridcraft_action_journal
+gridcraft/extra/AdvancedFilter.svg,Advanced Filter,gridcraft_advanced_filter
+gridcraft/extra/AllowEditRanges.svg,Allow Edit Ranges,gridcraft_allow_edit_ranges
+gridcraft/extra/ArrangeAll.svg,Arrange All,gridcraft_arrange_all
+gridcraft/extra/CalculateNow.svg,Calculate Now,gridcraft_calculate_now
+gridcraft/extra/CalculateSheet.svg,Calculate Sheet,gridcraft_calculate_sheet
+gridcraft/extra/CalculationOptions.svg,Calculation Options,gridcraft_calculation_options
+gridcraft/extra/CheckAccessibility.svg,Check Accessibility,gridcraft_check_accessibility
+gridcraft/extra/ClearFilter.svg,Clear Filter,gridcraft_clear_filter
+gridcraft/extra/ClearFormats.svg,Clear Formats,gridcraft_clear_formats
+gridcraft/extra/CommandPalette.svg,Command Palette,gridcraft_command_palette
+gridcraft/extra/CreateFromSelection.svg,Create From Selection,gridcraft_create_from_selection
+gridcraft/extra/DataAnalysis.svg,Data Analysis,gridcraft_data_analysis
+gridcraft/extra/DecreaseFontSize.svg,Decrease Font Size,gridcraft_decrease_font_size
+gridcraft/extra/DefineName.svg,Define Name,gridcraft_define_name
+gridcraft/extra/DeleteComment.svg,Delete Comment,gridcraft_delete_comment
+gridcraft/extra/ErrorChecking.svg,Error Checking,gridcraft_error_checking
+gridcraft/extra/EvaluateFormula.svg,Evaluate Formula,gridcraft_evaluate_formula
+gridcraft/extra/FlashFill.svg,Flash Fill,gridcraft_flash_fill
+gridcraft/extra/ForecastSheet.svg,Forecast Sheet,gridcraft_forecast_sheet
+gridcraft/extra/GetDataFromTextOrCsv.svg,Get Data From Text Or Csv,gridcraft_get_data_from_text_or_csv
+gridcraft/extra/HideDetail.svg,Hide Detail,gridcraft_hide_detail
+gridcraft/extra/HierarchyChart.svg,Hierarchy Chart,gridcraft_hierarchy_chart
+gridcraft/extra/Highlighter.svg,Highlighter,gridcraft_highlighter
+gridcraft/extra/Icons.svg,Icons,gridcraft_icons
+gridcraft/extra/IncreaseFontSize.svg,Increase Font Size,gridcraft_increase_font_size
+gridcraft/extra/InkToShape.svg,Ink To Shape,gridcraft_ink_to_shape
+gridcraft/extra/NewComment.svg,New Comment,gridcraft_new_comment
+gridcraft/extra/NewMacro.svg,New Macro,gridcraft_new_macro
+gridcraft/extra/NewWindow.svg,New Window,gridcraft_new_window
+gridcraft/extra/NextComment.svg,Next Comment,gridcraft_next_comment
+gridcraft/extra/OutlineSettings.svg,Outline Settings,gridcraft_outline_settings
+gridcraft/extra/PageBreaks.svg,Page Breaks,gridcraft_page_breaks
+gridcraft/extra/PenBlack.svg,Pen Black,gridcraft_pen_black
+gridcraft/extra/PenRed.svg,Pen Red,gridcraft_pen_red
+gridcraft/extra/PreviousComment.svg,Previous Comment,gridcraft_previous_comment
+gridcraft/extra/PrintTitles.svg,Print Titles,gridcraft_print_titles
+gridcraft/extra/ProtectWorkbook.svg,Protect Workbook,gridcraft_protect_workbook
+gridcraft/extra/ReapplyFilter.svg,Reapply Filter,gridcraft_reapply_filter
+gridcraft/extra/RemoveArrows.svg,Remove Arrows,gridcraft_remove_arrows
+gridcraft/extra/SelectObjects.svg,Select Objects,gridcraft_select_objects
+gridcraft/extra/ShowComments.svg,Show Comments,gridcraft_show_comments
+gridcraft/extra/ShowDetail.svg,Show Detail,gridcraft_show_detail
+gridcraft/extra/ShowFormulas.svg,Show Formulas,gridcraft_show_formulas
+gridcraft/extra/Slicer.svg,Slicer,gridcraft_slicer
+gridcraft/extra/Solver.svg,Solver,gridcraft_solver
+gridcraft/extra/Sort.svg,Sort,gridcraft_sort
+gridcraft/extra/StatisticChart.svg,Statistic Chart,gridcraft_statistic_chart
+gridcraft/extra/SwitchWindows.svg,Switch Windows,gridcraft_switch_windows
+gridcraft/extra/TraceDependents.svg,Trace Dependents,gridcraft_trace_dependents
+gridcraft/extra/UseInFormula.svg,Use In Formula,gridcraft_use_in_formula
+gridcraft/extra/WatchWindow.svg,Watch Window,gridcraft_watch_window
+gridcraft/extra/WhatIfAnalysis.svg,What If Analysis,gridcraft_what_if_analysis
+gridcraft/extra/WorkbookStatistics.svg,Workbook Statistics,gridcraft_workbook_statistics
+gridcraft/extra/Zoom100Percent.svg,Zoom100Percent,gridcraft_zoom100_percent
+gridcraft/extra/ZoomToSelection.svg,Zoom To Selection,gridcraft_zoom_to_selection
