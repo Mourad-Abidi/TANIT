@@ -117,7 +117,7 @@ Future development aims to expand into areas including:
 - **Integrated Workflows:** Better interaction and interoperability between different engineering disciplines.
 
 <p align="center">
-  <img src="docs/screenshots/screenshot#SIM.gif" alt="TANIT SIM" width="900">
+  <img src="docs/screenshots/screenshot_SIM.gif" alt="TANIT SIM" width="900">
 </p>
 
 These are long-term development directions, not claims that all these capabilities are currently available.
