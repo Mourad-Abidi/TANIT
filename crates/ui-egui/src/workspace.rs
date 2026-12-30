@@ -1593,7 +1593,7 @@ pub const SECTIONS: &[Section] = &[
         "sim.heat_equation", "sim.electrostatic_equation", "sim.electricforce_equation", "sim.magnetodynamic_equation",
         "sim.magnetodynamic_2d_equation", "sim.static_current_equation"
     ] },
-    Section { tab: "SIM SOLVE", panel: "SOLVERS", promoted: 6, ids: &["sim.solver_calculix", "sim.solver_opencourant", "sim.solver_cfd", "sim.solver_mystran", "sim.solver_z88", "sim.solver_elmer"] },
+    Section { tab: "SIM SOLVE", panel: "SOLVERS", promoted: 7, ids: &["sim.solver_calculix", "sim.solver_opencourant", "sim.solver_cfd", "sim.solver_su2", "sim.solver_mystran", "sim.solver_z88", "sim.solver_elmer"] },
     Section { tab: "SIM SOLVE", panel: "RUN", promoted: 2, ids: &["sim.solver_job_control", "sim.run_solver"] },
     Section { tab: "SIM EQUATIONS", panel: "MECHANICAL", promoted: 2, ids: &["sim.elasticity_equation", "sim.deformation_equation"] },
     Section { tab: "SIM EQUATIONS", panel: "FLUID", promoted: 2, ids: &["sim.flow_equation", "sim.flux_equation"] },
@@ -1602,7 +1602,7 @@ pub const SECTIONS: &[Section] = &[
         "sim.electrostatic_equation", "sim.electricforce_equation", "sim.magnetodynamic_equation",
         "sim.magnetodynamic_2d_equation", "sim.static_current_equation"
     ] },
-    Section { tab: "SIM SOLVERS", panel: "CONTROLLERS", promoted: 6, ids: &["sim.solver_elmer", "sim.solver_calculix", "sim.solver_opencourant", "sim.solver_cfd", "sim.solver_mystran", "sim.solver_z88"] },
+    Section { tab: "SIM SOLVERS", panel: "CONTROLLERS", promoted: 7, ids: &["sim.solver_elmer", "sim.solver_calculix", "sim.solver_opencourant", "sim.solver_cfd", "sim.solver_su2", "sim.solver_mystran", "sim.solver_z88"] },
     Section { tab: "SIM JOB", panel: "RUN", promoted: 2, ids: &["sim.solver_job_control", "sim.run_solver"] },
     Section { tab: "SIM MONITOR", panel: "RESULTS", promoted: 2, ids: &["sim.show_result", "sim.purge_results"] },
     Section { tab: "SIM RESULTS", panel: "PIPELINE", promoted: 4, ids: &["sim.purge_results", "sim.show_result", "sim.post_pipeline_from_result", "sim.pipeline_branch"] },

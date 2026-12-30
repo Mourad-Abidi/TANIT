@@ -109,6 +109,7 @@ pub static COMMANDS: &[CommandSpec] = &[
     sim_cmd!("sim.solver_z88", "Solver Z88", "solver-z88", "SIM SOLVE", "SOLVERS"),
     sim_cmd!("sim.solver_elmer", "Solver Elmer", "solver-elmer", "SIM SOLVE", "SOLVERS"),
     sim_cmd!("sim.solver_cfd", "CFD Solver", "solver-cfd", "SIM SOLVE", "SOLVERS"),
+    sim_cmd!("sim.solver_su2", "Solver SU2", "solver-cfd", "SIM SOLVE", "SOLVERS"),
     sim_cmd!("sim.solver_opencourant", "Solver OpenCourant", "solver-opencourant", "SIM SOLVE", "SOLVERS"),
     sim_cmd!("sim.solver_job_control", "Solver Job Control", "solver-job-control", "SIM SOLVE", "RUN"),
     sim_cmd!("sim.run_solver", "Run Solver", "run-solver", "SIM SOLVE", "RUN"),

@@ -410,6 +410,13 @@ fn simulation_engines_section(app: &mut SolveApp, ui: &mut egui::Ui) {
             );
             sim_engine_path_row(
                 ui,
+                "SU2 (SU2_CFD)",
+                &mut app.preferences.sim_su2_path,
+                "Auto (SU2_CFD)",
+                "SU2 CFD & coupled structural FEM solver executable:\n• Linux: SU2_CFD (/usr/bin/SU2_CFD or <tanit>/bin/SU2_CFD)\n• Windows: SU2_CFD.exe\n• macOS: /opt/homebrew/bin/SU2_CFD or /usr/local/bin/SU2_CFD",
+            );
+            sim_engine_path_row(
+                ui,
                 "Z88 (z88r)",
                 &mut app.preferences.sim_z88_path,
                 "Auto (z88r)",
@@ -501,6 +508,15 @@ fn simulation_engines_section(app: &mut SolveApp, ui: &mut egui::Ui) {
                     crate::sim::solver::SolverBackend::OpenCourant,
                     &app.preferences.sim_solvers_dir,
                     &app.preferences.sim_opencourant_path,
+                ),
+            );
+            status_row(
+                ui,
+                "SU2 (CFD / FEM)",
+                crate::sim::solver::CliPhysicsSolver::find_binary_configured(
+                    crate::sim::solver::SolverBackend::Su2,
+                    &app.preferences.sim_solvers_dir,
+                    &app.preferences.sim_su2_path,
                 ),
             );
         }

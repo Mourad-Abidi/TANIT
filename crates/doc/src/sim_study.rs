@@ -408,6 +408,26 @@ pub struct OpenCourantSettings {
     pub rigid_wall_offset_mm: f64,
     #[serde(default = "default_oc_damping")]
     pub damping_ratio: f64,
+    #[serde(default)]
+    pub single_precision: bool,
+    #[serde(default)]
+    pub starter_only: bool,
+    #[serde(default = "default_oc_threads")]
+    pub num_threads: u32,
+    #[serde(default = "default_oc_threads")]
+    pub num_domains: u32,
+    #[serde(default)]
+    pub disable_error_trapping: bool,
+    #[serde(default)]
+    pub no_restart_files: bool,
+    #[serde(default)]
+    pub anim_to_vtk: bool,
+    #[serde(default)]
+    pub th_to_csv: bool,
+    #[serde(default)]
+    pub random_noise: f64,
+    #[serde(default)]
+    pub random_seed: f64,
 }
 
 fn default_oc_end_time_ms() -> f64 {
@@ -449,6 +469,9 @@ fn default_oc_tnt_kg() -> f64 {
 fn default_oc_damping() -> f64 {
     0.02
 }
+fn default_oc_threads() -> u32 {
+    1
+}
 
 impl Default for OpenCourantSettings {
     fn default() -> Self {
@@ -471,6 +494,16 @@ impl Default for OpenCourantSettings {
             rigid_wall_normal: default_up_normal(),
             rigid_wall_offset_mm: 0.0,
             damping_ratio: default_oc_damping(),
+            single_precision: false,
+            starter_only: false,
+            num_threads: default_oc_threads(),
+            num_domains: default_oc_threads(),
+            disable_error_trapping: false,
+            no_restart_files: false,
+            anim_to_vtk: false,
+            th_to_csv: false,
+            random_noise: 0.0,
+            random_seed: 0.0,
         }
     }
 }
