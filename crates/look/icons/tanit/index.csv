@@ -822,9 +822,11 @@ sim/fem_shell_plate_thickness.svg,Shell Plate Thickness,fem_shell_plate_thicknes
 sim/fem_show_result.svg,Show Result,fem_show_result
 sim/fem_solid_material.svg,Solid Material,fem_solid_material
 sim/fem_solver_calculix.svg,Solver CalculiX,fem_solver_calculix
+sim/fem_solver_cfd.svg,Solver CFD,fem_solver_cfd
 sim/fem_solver_elmer.svg,Solver Elmer,fem_solver_elmer
 sim/fem_solver_job_control.svg,Solver Job Control,fem_solver_job_control
 sim/fem_solver_mystran.svg,Solver Mystran,fem_solver_mystran
+sim/fem_solver_opencourant.svg,Solver OpenCourant,fem_solver_opencourant
 sim/fem_solver_z88.svg,Solver Z88,fem_solver_z88
 sim/fem_sphere_function.svg,Sphere Function,fem_sphere_function
 sim/fem_spring_boundary_condition.svg,Spring Boundary Condition,fem_spring_boundary_condition

@@ -166,9 +166,19 @@ pub(crate) fn create_document(app: &mut SolveApp, env: EnvironmentKind, name: Op
 /// Activate a document by its ID within the current tab's `Project`.
 pub(crate) fn activate_document(app: &mut SolveApp, doc_id: &str) -> bool {
     sync_from_sessions(app);
+    let was_sim = app.project.active_document().is_some_and(|d| d.environment == EnvironmentKind::Sim);
     let Some(env) = app.project.document(doc_id).map(|d| d.environment) else {
         return false;
     };
+    if let Some(reason) = crate::plugin_workspaces::leave_best_effort(app) {
+        app.messages.push(&reason, true, crate::now_ms());
+    }
+    if env != EnvironmentKind::Sim {
+        app.sim.open_panel = None;
+        if was_sim {
+            app.sim.stale_notice_dismissed = true;
+        }
+    }
     match env {
         EnvironmentKind::Cad => {
             if app.session.document_id != doc_id {
@@ -189,9 +199,19 @@ pub(crate) fn activate_document(app: &mut SolveApp, doc_id: &str) -> bool {
             if app.docs.views.active().kind == ViewKind::Data {
                 documents::view_open(app, ViewKind::Model, None, true);
             }
+            if app.ui.tab.starts_with("SIM ") || crate::workspace::DATA_TABS.contains(&app.ui.tab.as_str()) || app.ui.tab.is_empty() {
+                app.ui.tab = "MODEL".into();
+            }
             true
         }
         EnvironmentKind::Data => {
+            if crate::render_workspace::active(app) {
+                let _ = crate::render_workspace::enter(app, false);
+            }
+            if crate::drawing_workspace::active(app) {
+                let _ = crate::drawing_workspace::enter(app, false);
+            }
+            app.model_workspace = crate::workspace::ModelWorkspace::Design;
             let already_active = app.project.active_document_id.as_deref() == Some(doc_id);
             app.project.activate_document(doc_id);
             if !already_active {
@@ -201,9 +221,19 @@ pub(crate) fn activate_document(app: &mut SolveApp, doc_id: &str) -> bool {
             true
         }
         EnvironmentKind::Pcb | EnvironmentKind::Sim | EnvironmentKind::Cam => {
+            if crate::render_workspace::active(app) {
+                let _ = crate::render_workspace::enter(app, false);
+            }
+            if crate::drawing_workspace::active(app) {
+                let _ = crate::drawing_workspace::enter(app, false);
+            }
+            app.model_workspace = crate::workspace::ModelWorkspace::Design;
             app.project.activate_document(doc_id);
-            if app.docs.views.active().kind == ViewKind::Data {
+            if app.docs.views.active().kind != ViewKind::Model {
                 documents::view_open(app, ViewKind::Model, None, true);
+            }
+            if env == EnvironmentKind::Sim && !app.sim_workspace.tabs().contains(&app.ui.tab.as_str()) {
+                app.ui.tab = app.sim_workspace.default_tab().into();
             }
             true
         }

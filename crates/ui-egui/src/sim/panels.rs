@@ -4,8 +4,11 @@
 //! under the View Cube so every simulation option window matches, behaves, moves, and docks
 //! identically to native TANIT modeling dialogs.
 
-use tanit_engine::doc::sim_study::{ConstraintKind, LoadKind};
+use tanit_engine::doc::sim_study::{
+    BlastEquationModel, CfdFlowRegime, CfdTurbulenceModel, ConstraintKind, DynamicEventKind, LoadKind,
+};
 use tanit_theme::Tokens;
+use tanit_ui_kit::BackingTooltipExt as _;
 
 use crate::SolveApp;
 use crate::sim::materials;
@@ -23,6 +26,8 @@ pub enum SimTaskPanel {
     Load,
     Mesher,
     Solver,
+    CfdSolver,
+    OpenCourant,
     ShowResult,
     ResultPipeline,
     SolverData,
@@ -35,16 +40,18 @@ pub enum SolverAnalysisType {
     Static,
     ModalFrequency,
     Thermal,
+    ExplicitDynamic,
 }
 
 impl SolverAnalysisType {
-    pub const ALL: [Self; 3] = [Self::Static, Self::ModalFrequency, Self::Thermal];
+    pub const ALL: [Self; 4] = [Self::Static, Self::ModalFrequency, Self::Thermal, Self::ExplicitDynamic];
 
     fn index(self) -> usize {
         match self {
             Self::Static => 0,
             Self::ModalFrequency => 1,
             Self::Thermal => 2,
+            Self::ExplicitDynamic => 3,
         }
     }
 
@@ -54,10 +61,14 @@ impl SolverAnalysisType {
 }
 
 /// Draw the active simulation option window docked on the right side under the View Cube,
-/// plus the floating Histogram chart window when enabled.
+/// plus the floating Histogram, Solver Data table, and bottom-right Out-of-Date suggestion card.
 pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
+    draw_stale_geometry_toast(app, ctx);
     if app.sim.show_histogram && app.dialog.is_none() {
         draw_histogram_window(app, ctx);
+    }
+    if app.sim.show_solver_data_window && app.dialog.is_none() {
+        draw_solver_data_window(app, ctx);
     }
     let Some(panel) = app.sim.open_panel else {
         return;
@@ -80,6 +91,8 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
         SimTaskPanel::Load => "sc_sim_load_panel",
         SimTaskPanel::Mesher => "sc_sim_mesher_panel",
         SimTaskPanel::Solver => "sc_sim_solver_panel",
+        SimTaskPanel::CfdSolver => "sc_sim_cfd_solver_panel",
+        SimTaskPanel::OpenCourant => "sc_sim_opencourant_panel",
         SimTaskPanel::ShowResult => "sc_sim_show_result_panel",
         SimTaskPanel::ResultPipeline => "sc_sim_pipeline_panel",
         SimTaskPanel::SolverData => "sc_sim_solver_data_panel",
@@ -97,6 +110,11 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
                 ConstraintKind::Displacement => "sim.displacement_bc",
                 ConstraintKind::RigidBody => "sim.rigid_body_constraint",
                 ConstraintKind::Spring => "sim.spring_bc",
+                ConstraintKind::FlowInlet | ConstraintKind::FlowVelocity => "sim.flow_inlet_bc",
+                ConstraintKind::FlowOutlet => "sim.flow_outlet_bc",
+                ConstraintKind::FlowWall => "sim.flow_wall_bc",
+                ConstraintKind::InitialVelocity => "sim.dynamic_initial_velocity",
+                ConstraintKind::RigidWallImpact => "sim.dynamic_rigid_wall",
                 _ => "sim.fixed_bc",
             },
             if app.sim.constraint_draft.editing_id.is_some() {
@@ -113,6 +131,8 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
                 LoadKind::HeatFlux => "sim.heat_flux_load",
                 LoadKind::BodyHeatSource => "sim.body_heat_source",
                 LoadKind::CurrentDensity => "sim.current_density_bc",
+                LoadKind::BlastWave => "sim.dynamic_explosion_load",
+                LoadKind::ImpactImpulse | LoadKind::DynamicAcceleration => "sim.dynamic_crash_event",
                 LoadKind::Force => "sim.force_load",
             },
             if app.sim.load_draft.editing_id.is_some() {
@@ -136,9 +156,13 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
                 SolverBackend::Elmer => "Elmer Solver",
                 SolverBackend::Mystran => "Mystran Solver",
                 SolverBackend::Z88 => "Z88 Solver",
+                SolverBackend::Cfd => "CFD Solver",
+                SolverBackend::OpenCourant => "OpenCourant Explicit",
                 SolverBackend::Mock => "Simulation Solver",
             },
         ),
+        SimTaskPanel::CfdSolver => ("sim.solver_cfd", "CFD Solver (Fluid Dynamics)"),
+        SimTaskPanel::OpenCourant => ("sim.solver_opencourant", "OpenCourant Explicit Dynamics"),
         SimTaskPanel::ShowResult => ("sim.show_result", "Show Result"),
         SimTaskPanel::ResultPipeline => ("sim.post_pipeline_from_result", "Pipeline & Warp Options"),
         SimTaskPanel::SolverData => ("sim.display_mesh_info", "Solver Data (ccx_dat_file)"),
@@ -179,6 +203,28 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
                 applying: app.sim.job.running,
             }
         }
+        SimTaskPanel::CfdSolver => {
+            let ready = crate::sim::overlay::active_study(app)
+                .is_some_and(|s| s.mesh_data.is_some() && !s.constraints.is_empty());
+            ToolActions {
+                accept: Some("OK"),
+                cancel: "Cancel",
+                secondary: Some(SecondaryAction::ApplyAndContinue("Solve CFD")),
+                valid: ready && !app.sim.job.running,
+                applying: app.sim.job.running,
+            }
+        }
+        SimTaskPanel::OpenCourant => {
+            let ready = crate::sim::overlay::active_study(app)
+                .is_some_and(|s| !s.materials.is_empty() && s.mesh_data.is_some());
+            ToolActions {
+                accept: Some("OK"),
+                cancel: "Cancel",
+                secondary: Some(SecondaryAction::ApplyAndContinue("Solve Explicit")),
+                valid: ready && !app.sim.job.running,
+                applying: app.sim.job.running,
+            }
+        }
         SimTaskPanel::ShowResult | SimTaskPanel::ResultPipeline => ToolActions {
             accept: Some("OK"),
             cancel: "Close",
@@ -198,6 +244,7 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
     let desired_w = match panel {
         SimTaskPanel::Material => 316.0,
         SimTaskPanel::Constraint | SimTaskPanel::Load => 306.0,
+        SimTaskPanel::CfdSolver | SimTaskPanel::OpenCourant => 334.0,
         SimTaskPanel::ShowResult => 332.0,
         SimTaskPanel::ResultPipeline => 318.0,
         SimTaskPanel::SolverData => 380.0,
@@ -226,6 +273,12 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
                 }
                 SimTaskPanel::Solver => {
                     stop_clicked = draw_solver_body(app, ui);
+                }
+                SimTaskPanel::CfdSolver => {
+                    stop_clicked = draw_cfd_solver_body(app, ui);
+                }
+                SimTaskPanel::OpenCourant => {
+                    stop_clicked = draw_opencourant_body(app, ui);
                 }
                 SimTaskPanel::ShowResult => draw_show_result_body(app, ui),
                 SimTaskPanel::ResultPipeline => draw_pipeline_body(app, ui),
@@ -269,51 +322,80 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
         return;
     }
 
-    if matches!(action, ui_kit::Action::Apply | ui_kit::Action::Ok) {
-        let mut ok_succeeded = true;
-        match panel {
-            SimTaskPanel::Material => {
-                if let Some(entry) = resolve_selected_material(app) {
-                    crate::sim::assign_material_entry(app, entry);
-                }
+    if action != ui_kit::Action::None {
+        let _ = apply_task_panel_action(app, panel, action);
+    }
+}
+
+/// Apply an `Apply` or `OK` action for `panel`.
+///
+/// For Constraint and Load panels, `Apply` commits/adds the item while `OK` closes without adding.
+pub(crate) fn apply_task_panel_action(app: &mut SolveApp, panel: SimTaskPanel, action: ui_kit::Action) -> bool {
+    if !matches!(action, ui_kit::Action::Apply | ui_kit::Action::Ok) {
+        return false;
+    }
+    let mut ok_succeeded = true;
+    match panel {
+        SimTaskPanel::Material => {
+            if let Some(entry) = resolve_selected_material(app) {
+                crate::sim::assign_material_entry(app, entry);
             }
-            SimTaskPanel::Constraint => {
+        }
+        SimTaskPanel::Constraint => {
+            if action == ui_kit::Action::Apply {
                 ok_succeeded = crate::sim::commit_constraint_draft(app);
             }
-            SimTaskPanel::Load => {
+        }
+        SimTaskPanel::Load => {
+            if action == ui_kit::Action::Apply {
                 ok_succeeded = crate::sim::commit_load_draft(app);
             }
-            SimTaskPanel::Mesher => {
-                let backend = match app.sim.mesher_backend {
-                    MeshBackend::Mock => MeshBackend::Gmsh,
-                    other => other,
-                };
-                app.sim.mesher_backend = backend;
-                if let Err(err) = crate::sim::generate_mesh(app, backend) {
-                    app.set_status(err, true);
-                    ok_succeeded = false;
-                }
-            }
-            SimTaskPanel::Solver => {
-                let backend = match app.sim.solver_backend {
-                    SolverBackend::Mock => SolverBackend::Calculix,
-                    other => other,
-                };
-                app.sim.solver_backend = backend;
-                if let Err(err) = crate::sim::run_solver(app, backend) {
-                    app.set_status(err, true);
-                    ok_succeeded = false;
-                }
-            }
-            SimTaskPanel::ShowResult | SimTaskPanel::ResultPipeline | SimTaskPanel::SolverData => {
-                app.sim.show_results_contour = true;
+        }
+        SimTaskPanel::Mesher => {
+            let backend = match app.sim.mesher_backend {
+                MeshBackend::Mock => MeshBackend::Gmsh,
+                other => other,
+            };
+            app.sim.mesher_backend = backend;
+            if let Err(err) = crate::sim::generate_mesh(app, backend) {
+                app.set_status(err, true);
+                ok_succeeded = false;
             }
         }
-        if action == ui_kit::Action::Ok && ok_succeeded {
-            app.sim.open_panel = None;
-            app.viewport.dialog_rect = None;
+        SimTaskPanel::Solver => {
+            let backend = match app.sim.solver_backend {
+                SolverBackend::Mock => SolverBackend::Calculix,
+                other => other,
+            };
+            app.sim.solver_backend = backend;
+            if let Err(err) = crate::sim::run_solver(app, backend) {
+                app.set_status(err, true);
+                ok_succeeded = false;
+            }
+        }
+        SimTaskPanel::CfdSolver => {
+            app.sim.solver_backend = SolverBackend::Cfd;
+            if let Err(err) = crate::sim::run_solver(app, SolverBackend::Cfd) {
+                app.set_status(err, true);
+                ok_succeeded = false;
+            }
+        }
+        SimTaskPanel::OpenCourant => {
+            app.sim.solver_backend = SolverBackend::OpenCourant;
+            if let Err(err) = crate::sim::run_solver(app, SolverBackend::OpenCourant) {
+                app.set_status(err, true);
+                ok_succeeded = false;
+            }
+        }
+        SimTaskPanel::ShowResult | SimTaskPanel::ResultPipeline | SimTaskPanel::SolverData => {
+            app.sim.show_results_contour = true;
         }
     }
+    if action == ui_kit::Action::Ok && ok_succeeded {
+        app.sim.open_panel = None;
+        app.viewport.dialog_rect = None;
+    }
+    ok_succeeded
 }
 
 fn resolve_selected_material(app: &SolveApp) -> Option<&'static materials::SimMaterialEntry> {
@@ -436,15 +518,17 @@ fn draw_mesher_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
     ui_kit::choice_row(ui, "Element Order", "sim_mesh_order", &mut order_idx, &order_opts);
     app.sim.mesh_params.element_order = if order_idx == 1 { 2 } else { 1 };
 
-    let (body_count, mesh_summary, has_mesh) = match crate::sim::overlay::active_study(app) {
+    let (part_list, included_count, mesh_summary, has_mesh) = match crate::sim::overlay::active_study(app) {
         Some(study) => {
             let summary = match &study.mesh_data {
                 Some(m) => format!("{} nodes · {} elems", m.node_count, m.element_count),
                 None => "Not generated".to_string(),
             };
-            (study.cad_links.len(), summary, study.mesh_data.is_some())
+            let parts: Vec<(String, bool)> = study.cad_links.iter().map(|l| (l.body_name.clone(), l.included)).collect();
+            let inc = parts.iter().filter(|(_, on)| *on).count();
+            (parts, inc, summary, study.mesh_data.is_some())
         }
-        None => (0, "No active study".to_string(), false),
+        None => (Vec::new(), 0, "No active study".to_string(), false),
     };
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -466,7 +550,42 @@ fn draw_mesher_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         ui_kit::value_row(ui, "Engine", &label);
     }
 
-    ui_kit::value_row(ui, "Linked Bodies", &body_count.to_string());
+    ui_kit::value_row(ui, "Mesh Scope", &format!("{included_count} / {} parts", part_list.len()));
+    if part_list.len() > 1 {
+        ui.add_space(t.space_4);
+        ui.horizontal(|ui| {
+            if ui_kit::button(ui, "All Parts", ui_kit::Button::Small).clicked() {
+                crate::sim::include_all_parts(app);
+            }
+            if ui_kit::button(ui, "Selected Part Only", ui_kit::Button::Small).clicked() {
+                crate::sim::include_parts_from_viewport_selection(app);
+            }
+        });
+        let mut toggled_idx: Option<usize> = None;
+        let mut isolate_name: Option<String> = None;
+        for (idx, (name, included)) in part_list.iter().enumerate() {
+            let mut on = *included;
+            ui.horizontal(|ui| {
+                if ui.checkbox(&mut on, name).changed() {
+                    toggled_idx = Some(idx);
+                }
+                if ui_kit::button(ui, "Only", ui_kit::Button::Small).clicked() {
+                    isolate_name = Some(name.clone());
+                }
+            });
+        }
+        if let Some(target) = isolate_name {
+            crate::sim::include_only_part(app, &target);
+        } else if let Some(idx) = toggled_idx
+            && let Some(study) = crate::sim::active_study_mut(app)
+            && let Some(link) = study.cad_links.get_mut(idx)
+        {
+            link.included = !link.included;
+            study.mesh_data = None;
+            study.results = None;
+            study.refresh_status();
+        }
+    }
     ui_kit::value_row(ui, "Status", &mesh_summary);
 
     if has_mesh {
@@ -486,15 +605,28 @@ fn draw_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         SolverBackend::Elmer => 1,
         SolverBackend::Mystran => 2,
         SolverBackend::Z88 => 3,
+        SolverBackend::OpenCourant => 4,
+        SolverBackend::Cfd => 5,
     };
-    let solver_opts = ["CalculiX", "Elmer", "Mystran", "Z88"];
+    let solver_opts = ["CalculiX", "Elmer", "Mystran", "Z88", "OpenCourant (Explicit)", "CFD (Fluid)"];
     ui_kit::choice_row(ui, "Solver", "sim_solver_backend", &mut solver_idx, &solver_opts);
     app.sim.solver_backend = match solver_idx {
         1 => SolverBackend::Elmer,
         2 => SolverBackend::Mystran,
         3 => SolverBackend::Z88,
+        4 => SolverBackend::OpenCourant,
+        5 => SolverBackend::Cfd,
         _ => SolverBackend::Calculix,
     };
+    if app.sim.solver_backend == SolverBackend::OpenCourant {
+        if ui_kit::action_row(ui, "sim_open_oc_panel", "Open Dedicated OpenCourant Panel →") {
+            app.sim.open_panel = Some(SimTaskPanel::OpenCourant);
+        }
+    } else if app.sim.solver_backend == SolverBackend::Cfd
+        && ui_kit::action_row(ui, "sim_open_cfd_panel", "Open Dedicated CFD Solver Panel →")
+    {
+        app.sim.open_panel = Some(SimTaskPanel::CfdSolver);
+    }
 
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -503,6 +635,8 @@ fn draw_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
             SolverBackend::Elmer => app.preferences.sim_elmer_path.as_str(),
             SolverBackend::Mystran => app.preferences.sim_mystran_path.as_str(),
             SolverBackend::Z88 => app.preferences.sim_z88_path.as_str(),
+            SolverBackend::Cfd => app.preferences.sim_cfd_path.as_str(),
+            SolverBackend::OpenCourant => app.preferences.sim_opencourant_path.as_str(),
             SolverBackend::Mock => "",
         };
         let found = crate::sim::solver::CliPhysicsSolver::find_binary_configured(
@@ -518,7 +652,7 @@ fn draw_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
     }
 
     let mut type_idx = app.sim.analysis_type.index();
-    let type_opts = ["Static", "Modal / Frequency", "Thermal"];
+    let type_opts = ["Static", "Modal / Frequency", "Thermal", "Explicit Dynamic (OpenCourant)"];
     ui_kit::choice_row(ui, "Analysis Type", "sim_analysis_type", &mut type_idx, &type_opts);
     app.sim.analysis_type = SolverAnalysisType::from_index(type_idx);
 
@@ -545,19 +679,303 @@ fn draw_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
     stop_clicked
 }
 
-const CONSTRAINT_KINDS: [ConstraintKind; 9] = [
+fn draw_cfd_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
+    let t = Tokens::get();
+    let mut stop_clicked = false;
+    if crate::sim::active_study_mut(app).is_none() {
+        crate::sim::create_new_analysis(app, tanit_engine::doc::sim_study::SimWorkspace::CFD, None);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let found = crate::sim::solver::CliPhysicsSolver::find_binary_configured(
+            SolverBackend::Cfd,
+            &app.preferences.sim_solvers_dir,
+            &app.preferences.sim_cfd_path,
+        );
+        let label = match found {
+            Some(p) => format!("Ready ({})", p.file_name().and_then(|n| n.to_str()).unwrap_or("openfoam")),
+            None => "Not found (Settings → Tools)".to_string(),
+        };
+        ui_kit::value_row(ui, "OpenFOAM CLI", &label);
+    }
+
+    let fluids = materials::fluid_catalog();
+    if !fluids.is_empty() {
+        if app.sim.cfd_fluid_idx >= fluids.len() {
+            app.sim.cfd_fluid_idx = 0;
+        }
+        let fluid_names: Vec<&str> = fluids.iter().map(|f| f.name.as_str()).collect();
+        let prev_idx = app.sim.cfd_fluid_idx;
+        ui_kit::choice_row(ui, "Working Fluid", "sim_cfd_fluid", &mut app.sim.cfd_fluid_idx, &fluid_names);
+        if app.sim.cfd_fluid_idx != prev_idx
+            && let Some(chosen) = fluids.get(app.sim.cfd_fluid_idx).cloned()
+        {
+            crate::sim::assign_fluid_props(app, &chosen);
+        }
+    }
+
+    let mut export_case_clicked = false;
+    if let Some(study) = crate::sim::active_study_mut(app) {
+        let cfg = &mut study.cfd_settings;
+
+        ui.add_space(t.space_4);
+        ui_kit::text(ui, "Flow Physics", ui_kit::Text::Heading("sim_cfd_physics"));
+
+        let mut reg_idx = CfdFlowRegime::ALL.iter().position(|&r| r == cfg.flow_regime).unwrap_or(0);
+        let reg_labels: Vec<&str> = CfdFlowRegime::ALL.iter().map(|r| r.label()).collect();
+        ui_kit::choice_row(ui, "Flow Regime", "sim_cfd_regime", &mut reg_idx, &reg_labels);
+        if let Some(&r) = CfdFlowRegime::ALL.get(reg_idx) {
+            cfg.flow_regime = r;
+        }
+
+        let mut turb_idx = CfdTurbulenceModel::ALL.iter().position(|&m| m == cfg.turbulence_model).unwrap_or(1);
+        let turb_labels: Vec<&str> = CfdTurbulenceModel::ALL.iter().map(|m| m.label()).collect();
+        ui_kit::choice_row(ui, "Turbulence", "sim_cfd_turb", &mut turb_idx, &turb_labels);
+        if let Some(&m) = CfdTurbulenceModel::ALL.get(turb_idx) {
+            cfg.turbulence_model = m;
+        }
+
+        ui_kit::row(ui, "Density", |ui| {
+            ui.add(egui::DragValue::new(&mut cfg.fluid.density_kg_m3).range(0.01..=25_000.0).speed(0.5).suffix(" kg/m³"))
+        });
+        ui_kit::row(ui, "Viscosity", |ui| {
+            ui.add(egui::DragValue::new(&mut cfg.fluid.dynamic_viscosity_pa_s).range(1e-7..=100.0).speed(1e-5).fixed_decimals(6).suffix(" Pa·s"))
+        });
+        if cfg.flow_regime == CfdFlowRegime::Compressible {
+            ui_kit::row(ui, "Mach Number", |ui| {
+                ui.add(egui::DragValue::new(&mut cfg.compressibility_mach).range(0.0..=5.0).speed(0.05).fixed_decimals(2))
+            });
+        }
+
+        ui.add_space(t.space_4);
+        ui_kit::text(ui, "Reference Velocity (m/s)", ui_kit::Text::Heading("sim_cfd_refvel"));
+        ui_kit::row(ui, "Ux / Uy / Uz", |ui| {
+            ui.add(egui::DragValue::new(&mut cfg.reference_velocity_ms[0]).speed(0.5).prefix("X "));
+            ui.add(egui::DragValue::new(&mut cfg.reference_velocity_ms[1]).speed(0.5).prefix("Y "));
+            ui.add(egui::DragValue::new(&mut cfg.reference_velocity_ms[2]).speed(0.5).prefix("Z "));
+        });
+
+        ui.add_space(t.space_4);
+        ui_kit::text(ui, "Solver Controls", ui_kit::Text::Heading("sim_cfd_ctrl"));
+        ui_kit::row(ui, "Max Iterations", |ui| ui.add(egui::DragValue::new(&mut cfg.max_iterations).range(25..=10_000).speed(10)));
+        if matches!(cfg.flow_regime, CfdFlowRegime::TransientIncompressible | CfdFlowRegime::Compressible) {
+            ui_kit::row(ui, "End Time", |ui| ui.add(egui::DragValue::new(&mut cfg.end_time_s).range(0.001..=1000.0).speed(0.05).suffix(" s")));
+            ui_kit::row(ui, "Time Step", |ui| ui.add(egui::DragValue::new(&mut cfg.time_step_s).range(1e-6..=10.0).speed(0.001).fixed_decimals(4).suffix(" s")));
+        }
+        ui_kit::row(ui, "CFL Limit", |ui| ui.add(egui::DragValue::new(&mut cfg.cfl_limit).range(0.05..=5.0).speed(0.05).fixed_decimals(2)));
+        ui_kit::row(ui, "Relax (p / U)", |ui| {
+            ui.add(egui::DragValue::new(&mut cfg.relax_pressure).range(0.05..=0.95).speed(0.02).fixed_decimals(2).prefix("p "));
+            ui.add(egui::DragValue::new(&mut cfg.relax_velocity).range(0.05..=0.95).speed(0.02).fixed_decimals(2).prefix("U "));
+        });
+
+        let mesh_ok = study.mesh_data.is_some();
+        let bc_ok = !study.constraints.is_empty();
+        ui.add_space(t.space_4);
+        ui_kit::text(ui, "Prerequisites", ui_kit::Text::Heading("sim_cfd_prereqs"));
+        ui_kit::value_row(ui, "Fluid", &cfg.fluid.name);
+        ui_kit::value_row(ui, "Mesh", if mesh_ok { "Ready" } else { "Missing (Mesh first)" });
+        ui_kit::value_row(ui, "Flow BCs", if bc_ok { "Ready" } else { "Missing (add Inlet/Outlet)" });
+    }
+
+    ui.add_space(t.space_4);
+    ui.horizontal(|ui| {
+        if ui_kit::button(ui, "+ Inlet BC", ui_kit::Button::Small).clicked() {
+            crate::sim::open_constraint_panel(app, ConstraintKind::FlowInlet);
+            return;
+        }
+        if ui_kit::button(ui, "+ Outlet BC", ui_kit::Button::Small).clicked() {
+            crate::sim::open_constraint_panel(app, ConstraintKind::FlowOutlet);
+            return;
+        }
+        if ui_kit::button(ui, "Export OpenFOAM…", ui_kit::Button::Small).clicked() {
+            export_case_clicked = true;
+        }
+    });
+
+    if export_case_clicked && let Some(study) = crate::sim::overlay::active_study(app).cloned() {
+        let case = crate::sim::cfd_solver::write_openfoam_case(&study);
+        let deck = case.combined_deck_text();
+        let default_name = format!("{}_openfoam_case.txt", study.name.to_ascii_lowercase());
+        app.pick_save(&default_name, &["txt"], move |app, path| {
+            let Some(path) = path else { return };
+            match std::fs::write(&path, deck) {
+                Ok(()) => app.set_status(format!("Exported OpenFOAM dictionaries to {path}"), false),
+                Err(e) => app.set_status(format!("Failed to write OpenFOAM case: {e}"), true),
+            }
+        });
+    }
+
+    if app.sim.job.running {
+        ui.add_space(t.space_4);
+        ui.add(egui::ProgressBar::new(app.sim.job.progress).text(app.sim.job.stage.as_str()));
+        stop_clicked = ui_kit::action_row(ui, "sim_cfd_stop", "Stop");
+    }
+
+    stop_clicked
+}
+
+fn draw_opencourant_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
+    let t = Tokens::get();
+    let mut stop_clicked = false;
+    if crate::sim::active_study_mut(app).is_none() {
+        crate::sim::create_new_analysis(
+            app,
+            tanit_engine::doc::sim_study::SimWorkspace::StructuralFEM,
+            Some("Explicit Crash / Impact".into()),
+        );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let found = crate::sim::solver::CliPhysicsSolver::find_binary_configured(
+            SolverBackend::OpenCourant,
+            &app.preferences.sim_solvers_dir,
+            &app.preferences.sim_opencourant_path,
+        );
+        let label = match found {
+            Some(p) => format!("Ready ({})", p.file_name().and_then(|n| n.to_str()).unwrap_or("opencourant")),
+            None => "Not found (Settings → Tools)".to_string(),
+        };
+        ui_kit::value_row(ui, "OpenCourant CLI", &label);
+    }
+
+    let mut export_deck_clicked = false;
+    if let Some(study) = crate::sim::active_study_mut(app) {
+        let cfg = &mut study.explicit_settings;
+
+        ui.add_space(t.space_4);
+        ui_kit::text(ui, "Dynamic Event", ui_kit::Text::Heading("sim_oc_event"));
+        let mut ev_idx = DynamicEventKind::ALL.iter().position(|&e| e == cfg.event_kind).unwrap_or(0);
+        let ev_labels: Vec<&str> = DynamicEventKind::ALL.iter().map(|e| e.label()).collect();
+        ui_kit::choice_row(ui, "Event Type", "sim_oc_event_kind", &mut ev_idx, &ev_labels);
+        if let Some(&ev) = DynamicEventKind::ALL.get(ev_idx) {
+            cfg.event_kind = ev;
+        }
+
+        let is_blast = matches!(cfg.event_kind, DynamicEventKind::ExplosionBlast | DynamicEventKind::ShockBlastImpulse);
+        if is_blast {
+            let mut bm_idx = BlastEquationModel::ALL.iter().position(|&b| b == cfg.blast_model).unwrap_or(0);
+            let bm_labels: Vec<&str> = BlastEquationModel::ALL.iter().map(|b| b.label()).collect();
+            ui_kit::choice_row(ui, "Blast Model", "sim_oc_blast_model", &mut bm_idx, &bm_labels);
+            if let Some(&bm) = BlastEquationModel::ALL.get(bm_idx) {
+                cfg.blast_model = bm;
+            }
+            ui_kit::row(ui, "TNT Charge", |ui| {
+                ui.add(egui::DragValue::new(&mut cfg.blast_tnt_kg).range(0.01..=100_000.0).speed(0.25).suffix(" kg"))
+            });
+            ui_kit::row(ui, "Detonation (mm)", |ui| {
+                ui.add(egui::DragValue::new(&mut cfg.blast_origin_mm[0]).speed(5.0).prefix("X "));
+                ui.add(egui::DragValue::new(&mut cfg.blast_origin_mm[1]).speed(5.0).prefix("Y "));
+                ui.add(egui::DragValue::new(&mut cfg.blast_origin_mm[2]).speed(5.0).prefix("Z "));
+            });
+        } else {
+            ui_kit::row(ui, "Impact Vel (m/s)", |ui| {
+                ui.add(egui::DragValue::new(&mut cfg.initial_velocity_ms[0]).speed(0.5).prefix("X "));
+                ui.add(egui::DragValue::new(&mut cfg.initial_velocity_ms[1]).speed(0.5).prefix("Y "));
+                ui.add(egui::DragValue::new(&mut cfg.initial_velocity_ms[2]).speed(0.5).prefix("Z "));
+            });
+            ui_kit::row(ui, "Wall Friction", |ui| {
+                ui.add(egui::DragValue::new(&mut cfg.contact_friction).range(0.0..=1.5).speed(0.02).fixed_decimals(2))
+            });
+            ui_kit::checkbox(ui, "Enable Self-Contact", &mut cfg.self_contact);
+        }
+
+        ui.add_space(t.space_4);
+        ui_kit::text(ui, "Courant Stability & Integration", ui_kit::Text::Heading("sim_oc_cfl"));
+        ui_kit::row(ui, "Duration", |ui| {
+            ui.add(egui::DragValue::new(&mut cfg.end_time_ms).range(0.05..=5000.0).speed(0.5).suffix(" ms"))
+        });
+        ui_kit::row(ui, "CFL Factor", |ui| {
+            ui.add(egui::DragValue::new(&mut cfg.cfl_safety_factor).range(0.1..=0.98).speed(0.02).fixed_decimals(2))
+        });
+        ui_kit::row(ui, "Output Frames", |ui| {
+            ui.add(egui::DragValue::new(&mut cfg.output_frames).range(4..=200).speed(1))
+        });
+        ui_kit::checkbox(ui, "Mass Scaling (min Δt)", &mut cfg.mass_scaling_enabled);
+        if cfg.mass_scaling_enabled {
+            ui_kit::row(ui, "Target Min Δt", |ui| {
+                ui.add(egui::DragValue::new(&mut cfg.min_time_step_us).range(0.01..=500.0).speed(0.05).fixed_decimals(2).suffix(" µs"))
+            });
+        }
+        ui_kit::row(ui, "Erosion Strain", |ui| {
+            ui.add(egui::DragValue::new(&mut cfg.erosion_strain_limit).range(0.02..=5.0).speed(0.02).fixed_decimals(2))
+        });
+        ui_kit::row(ui, "Bulk Visc (Lin/Q)", |ui| {
+            ui.add(egui::DragValue::new(&mut cfg.bulk_viscosity_linear).range(0.0..=1.0).speed(0.01).fixed_decimals(2));
+            ui.add(egui::DragValue::new(&mut cfg.bulk_viscosity_quadratic).range(0.0..=4.0).speed(0.05).fixed_decimals(2));
+        });
+
+        let est = crate::sim::opencourant_solver::courant_stability_estimate(study);
+        ui.add_space(t.space_4);
+        ui_kit::text(ui, "Courant Criterion Readout", ui_kit::Text::Heading("sim_oc_readout"));
+        ui_kit::value_row(ui, "Wave Speed (c)", &format!("{:.1} m/s", est.wave_speed_ms));
+        ui_kit::value_row(ui, "Min Element L", &format!("{:.2} mm", est.min_elem_size_mm));
+        ui_kit::value_row(ui, "Critical Δt", &format!("{:.4} µs", est.critical_dt_us));
+        ui_kit::value_row(ui, "Estimated Cycles", &format!("{}", est.estimated_cycles));
+
+        let mat_ok = !study.materials.is_empty();
+        let mesh_ok = study.mesh_data.is_some();
+        ui.add_space(t.space_4);
+        ui_kit::value_row(ui, "Material", if mat_ok { "Ready" } else { "Missing" });
+        ui_kit::value_row(ui, "Mesh", if mesh_ok { "Ready" } else { "Missing" });
+    }
+
+    ui.add_space(t.space_4);
+    ui.horizontal(|ui| {
+        if ui_kit::button(ui, "+ Blast Wave", ui_kit::Button::Small).clicked() {
+            crate::sim::open_load_panel(app, LoadKind::BlastWave, 2.5, "kg TNT");
+            return;
+        }
+        if ui_kit::button(ui, "+ Init Vel", ui_kit::Button::Small).clicked() {
+            crate::sim::open_constraint_panel(app, ConstraintKind::InitialVelocity);
+            return;
+        }
+        if ui_kit::button(ui, "Export .rad…", ui_kit::Button::Small).clicked() {
+            export_deck_clicked = true;
+        }
+    });
+
+    if export_deck_clicked && let Some(study) = crate::sim::overlay::active_study(app).cloned() {
+        let deck = crate::sim::opencourant_solver::write_opencourant_deck(&study);
+        let default_name = format!("{}_opencourant.rad", study.name.to_ascii_lowercase());
+        app.pick_save(&default_name, &["rad"], move |app, path| {
+            let Some(path) = path else { return };
+            match std::fs::write(&path, deck) {
+                Ok(()) => app.set_status(format!("Exported OpenCourant deck to {path}"), false),
+                Err(e) => app.set_status(format!("Failed to write OpenCourant deck: {e}"), true),
+            }
+        });
+    }
+
+    if app.sim.job.running {
+        ui.add_space(t.space_4);
+        ui.add(egui::ProgressBar::new(app.sim.job.progress).text(app.sim.job.stage.as_str()));
+        stop_clicked = ui_kit::action_row(ui, "sim_oc_stop", "Stop");
+    }
+
+    stop_clicked
+}
+
+const CONSTRAINT_KINDS: [ConstraintKind; 15] = [
     ConstraintKind::Fixed,
     ConstraintKind::Pin,
     ConstraintKind::Roller,
     ConstraintKind::Displacement,
     ConstraintKind::RigidBody,
     ConstraintKind::Spring,
+    ConstraintKind::FlowInlet,
+    ConstraintKind::FlowOutlet,
+    ConstraintKind::FlowWall,
+    ConstraintKind::FlowSymmetry,
     ConstraintKind::FlowVelocity,
     ConstraintKind::Temperature,
     ConstraintKind::Electromagnetic,
+    ConstraintKind::InitialVelocity,
+    ConstraintKind::RigidWallImpact,
 ];
 
-const LOAD_KINDS: [LoadKind; 7] = [
+const LOAD_KINDS: [LoadKind; 10] = [
     LoadKind::Force,
     LoadKind::Pressure,
     LoadKind::Gravity,
@@ -565,6 +983,9 @@ const LOAD_KINDS: [LoadKind; 7] = [
     LoadKind::HeatFlux,
     LoadKind::BodyHeatSource,
     LoadKind::CurrentDensity,
+    LoadKind::ImpactImpulse,
+    LoadKind::BlastWave,
+    LoadKind::DynamicAcceleration,
 ];
 
 fn default_unit_for_load(kind: LoadKind) -> &'static str {
@@ -576,6 +997,9 @@ fn default_unit_for_load(kind: LoadKind) -> &'static str {
         LoadKind::HeatFlux => "W/m²",
         LoadKind::BodyHeatSource => "W/m³",
         LoadKind::CurrentDensity => "A/mm²",
+        LoadKind::ImpactImpulse => "N·s",
+        LoadKind::BlastWave => "kg TNT",
+        LoadKind::DynamicAcceleration => "g",
     }
 }
 
@@ -589,13 +1013,13 @@ fn draw_geom_refs_section(
     ui_kit::text(ui, "Geometry References", ui_kit::Text::Heading("sim_refs_heading"));
     ui_kit::text(ui, "Pick vertices, edges, faces, or bodies in 3D", ui_kit::Text::Hint("sim_refs_hint"));
 
-    let sel_len = app.session.selection.len();
-    let (auto_pick, last_len) = if is_load {
-        (app.sim.load_draft.auto_pick, app.sim.load_draft.last_selection_len)
+    let selection_changed = if is_load {
+        app.session.selection != app.sim.load_draft.last_selection
     } else {
-        (app.sim.constraint_draft.auto_pick, app.sim.constraint_draft.last_selection_len)
+        app.session.selection != app.sim.constraint_draft.last_selection
     };
-    if auto_pick && sel_len > 0 && sel_len != last_len {
+    let auto_pick = if is_load { app.sim.load_draft.auto_pick } else { app.sim.constraint_draft.auto_pick };
+    if auto_pick && selection_changed && !app.session.selection.is_empty() {
         let mut refs_clone = if is_load { app.sim.load_draft.refs.clone() } else { app.sim.constraint_draft.refs.clone() };
         let _ = crate::sim::capture_selection_into_refs(app, &mut refs_clone);
         if is_load {
@@ -604,10 +1028,13 @@ fn draw_geom_refs_section(
             app.sim.constraint_draft.refs = refs_clone;
         }
     }
-    if is_load {
-        app.sim.load_draft.last_selection_len = sel_len;
-    } else {
-        app.sim.constraint_draft.last_selection_len = sel_len;
+    if selection_changed {
+        let snap = app.session.selection.clone();
+        if is_load {
+            app.sim.load_draft.last_selection = snap;
+        } else {
+            app.sim.constraint_draft.last_selection = snap;
+        }
     }
 
     let mut auto_flag = if is_load { app.sim.load_draft.auto_pick } else { app.sim.constraint_draft.auto_pick };
@@ -705,6 +1132,31 @@ fn draw_constraint_body(app: &mut SolveApp, ui: &mut egui::Ui) {
                 ui.add(egui::DragValue::new(&mut app.sim.constraint_draft.stiffness).range(0.0..=1.0e9).speed(10.0).suffix(" N/mm"))
             });
         }
+        ConstraintKind::FlowInlet | ConstraintKind::FlowVelocity => {
+            ui_kit::row(ui, "Vx / Vy / Vz", |ui| {
+                ui.add(egui::DragValue::new(&mut app.sim.constraint_draft.flow_velocity[0]).speed(0.5).suffix(" m/s"));
+                ui.add(egui::DragValue::new(&mut app.sim.constraint_draft.flow_velocity[1]).speed(0.5).suffix(" m/s"));
+                ui.add(egui::DragValue::new(&mut app.sim.constraint_draft.flow_velocity[2]).speed(0.5).suffix(" m/s"));
+            });
+            ui_kit::row(ui, "Turb. Intensity", |ui| {
+                ui.add(egui::DragValue::new(&mut app.sim.constraint_draft.turbulence_intensity).range(0.1..=25.0).speed(0.2).suffix(" %"))
+            });
+        }
+        ConstraintKind::FlowOutlet => {
+            ui_kit::row(ui, "Gauge Pressure", |ui| {
+                ui.add(egui::DragValue::new(&mut app.sim.constraint_draft.pressure_pa).speed(100.0).suffix(" Pa"))
+            });
+        }
+        ConstraintKind::FlowWall => {
+            ui_kit::checkbox(ui, "Slip Wall (zero shear)", &mut app.sim.constraint_draft.wall_slip);
+        }
+        ConstraintKind::InitialVelocity => {
+            ui_kit::row(ui, "Vx / Vy / Vz", |ui| {
+                ui.add(egui::DragValue::new(&mut app.sim.constraint_draft.initial_velocity[0]).speed(0.5).suffix(" m/s"));
+                ui.add(egui::DragValue::new(&mut app.sim.constraint_draft.initial_velocity[1]).speed(0.5).suffix(" m/s"));
+                ui.add(egui::DragValue::new(&mut app.sim.constraint_draft.initial_velocity[2]).speed(0.5).suffix(" m/s"));
+            });
+        }
         _ => {}
     }
 
@@ -769,6 +1221,22 @@ fn draw_load_body(app: &mut SolveApp, ui: &mut egui::Ui) {
                 .suffix(unit_suffix),
         )
     });
+
+    if matches!(app.sim.load_draft.kind, LoadKind::ImpactImpulse | LoadKind::BlastWave | LoadKind::DynamicAcceleration) {
+        ui_kit::row(ui, "Pulse Duration", |ui| {
+            ui.add(egui::DragValue::new(&mut app.sim.load_draft.duration_ms).range(0.01..=5000.0).speed(0.25).suffix(" ms"))
+        });
+    }
+    if app.sim.load_draft.kind == LoadKind::BlastWave {
+        ui_kit::row(ui, "TNT Mass", |ui| {
+            ui.add(egui::DragValue::new(&mut app.sim.load_draft.tnt_mass_kg).range(0.01..=100_000.0).speed(0.25).suffix(" kg"))
+        });
+        ui_kit::row(ui, "Detonation (mm)", |ui| {
+            ui.add(egui::DragValue::new(&mut app.sim.load_draft.detonation_point[0]).speed(5.0).prefix("X "));
+            ui.add(egui::DragValue::new(&mut app.sim.load_draft.detonation_point[1]).speed(5.0).prefix("Y "));
+            ui.add(egui::DragValue::new(&mut app.sim.load_draft.detonation_point[2]).speed(5.0).prefix("Z "));
+        });
+    }
 
     let mut dir_idx = app.sim.load_draft.dir_mode.index();
     ui_kit::choice_row(ui, "Direction", "sim_load_dir", &mut dir_idx, &LoadDirMode::LABELS);
@@ -1019,25 +1487,131 @@ fn draw_solver_data_body(app: &mut SolveApp, ui: &mut egui::Ui) {
         return;
     };
 
-    ui_kit::choice_row(ui, "File", "sim_dat_tab", &mut app.sim.solver_data_tab, &["Solver Output (.dat)", "Input Deck (.inp)"]);
-    let content = if app.sim.solver_data_tab == 0 {
-        if results.dat_text.trim().is_empty() {
+    ui_kit::choice_row(
+        ui,
+        "View",
+        "sim_dat_tab",
+        &mut app.sim.solver_data_tab,
+        &["Solver Output (.dat)", "Nodal Results Table", "Input Deck (.inp)"],
+    );
+
+    // Rich export actions: Open in DATA Spreadsheet (Primary green), Export CSV, Export VTK, Copy, Expand Table Window.
+    let mut export_csv_clicked = false;
+    let mut copy_csv_clicked = false;
+    let mut open_data_clicked = false;
+    let mut export_vtk_clicked = false;
+    let mut save_raw_clicked = false;
+    ui.add_space(t.space_4);
+    ui.horizontal_wrapped(|ui| {
+        if ui_kit::button(ui, "Open in DATA", ui_kit::Button::Primary).clicked() {
+            open_data_clicked = true;
+        }
+        if ui_kit::button(ui, "Export CSV…", ui_kit::Button::Normal).clicked() {
+            export_csv_clicked = true;
+        }
+        if ui_kit::button(ui, "Export VTK…", ui_kit::Button::Small).clicked() {
+            export_vtk_clicked = true;
+        }
+        if ui_kit::button(ui, "Copy CSV", ui_kit::Button::Small).clicked() {
+            copy_csv_clicked = true;
+        }
+        if draw_fit_expand_icon_button(ui, app.sim.show_solver_data_window, "Expand Solver Data Table in Window") {
+            app.sim.show_solver_data_window = !app.sim.show_solver_data_window;
+        }
+    });
+
+    if export_csv_clicked {
+        let csv_text = crate::sim::build_results_csv(&study);
+        let default_name = format!("{}_results.csv", study.name.to_ascii_lowercase());
+        app.pick_save(&default_name, &["csv"], move |app, path| {
+            let Some(path) = path else { return };
+            match std::fs::write(&path, csv_text) {
+                Ok(()) => app.set_status(format!("Exported CSV to {path}"), false),
+                Err(e) => app.set_status(format!("Failed to write CSV: {e}"), true),
+            }
+        });
+    }
+    if copy_csv_clicked {
+        let csv_text = crate::sim::build_results_csv(&study);
+        ui.ctx().copy_text(csv_text);
+        app.set_status("Copied nodal results CSV to clipboard.", false);
+    }
+    if export_vtk_clicked {
+        let vtk_text = crate::sim::build_results_vtk(&study);
+        let default_name = format!("{}_results.vtk", study.name.to_ascii_lowercase());
+        app.pick_save(&default_name, &["vtk"], move |app, path| {
+            let Some(path) = path else { return };
+            match std::fs::write(&path, vtk_text) {
+                Ok(()) => app.set_status(format!("Exported VTK to {path}"), false),
+                Err(e) => app.set_status(format!("Failed to write VTK: {e}"), true),
+            }
+        });
+    }
+    if open_data_clicked {
+        if let Err(err) = crate::sim::copy_results_to_data_spreadsheet(app) {
+            app.set_status(err, true);
+        }
+        return;
+    }
+
+    ui.add_space(t.space_4);
+    if app.sim.solver_data_tab == 1 {
+        ui_kit::text(ui, "Field Summary", ui_kit::Text::Heading("sim_dat_summary"));
+        for field in &results.fields {
+            ui_kit::value_row(ui, &field.name, &format!("{:.3} .. {:.3} {}", field.min_val, field.max_val, field.unit));
+        }
+        ui.add_space(t.space_4);
+        let total_nodes = study.mesh_data.as_ref().map(|m| m.nodes.len()).unwrap_or(0);
+        let preview_cap = total_nodes.min(200);
+        ui.horizontal(|ui| {
+            ui_kit::text(ui, &format!("Nodal Table ({preview_cap} of {total_nodes})"), ui_kit::Text::Heading("sim_dat_preview"));
+            if ui_kit::button(ui, "Full Table Window", ui_kit::Button::Small).clicked() {
+                app.sim.show_solver_data_window = true;
+                app.sim.solver_data_win_tab = 0;
+            }
+        });
+        draw_solver_data_table_grid(app, ui, &study, results, "sc_sim_dat_inline_grid", 240.0, Some(200));
+        return;
+    }
+
+    let (content, ext, raw_label) = if app.sim.solver_data_tab == 0 {
+        let txt = if results.dat_text.trim().is_empty() {
             "Solver produced no .dat text output."
         } else {
             results.dat_text.as_str()
-        }
-    } else if results.inp_text.trim().is_empty() {
-        "No input deck recorded."
+        };
+        (txt, "dat", "Save .dat…")
     } else {
-        results.inp_text.as_str()
+        let txt = if results.inp_text.trim().is_empty() {
+            "No input deck recorded."
+        } else {
+            results.inp_text.as_str()
+        };
+        (txt, "inp", "Save .inp…")
     };
 
-    if ui_kit::button(ui, "Copy to Clipboard", ui_kit::Button::Small).clicked() {
-        ui.ctx().copy_text(content.to_string());
-        app.set_status("Copied solver file text to clipboard.", false);
+    ui.horizontal(|ui| {
+        if ui_kit::button(ui, "Copy Text", ui_kit::Button::Small).clicked() {
+            ui.ctx().copy_text(content.to_string());
+            app.set_status("Copied solver file text to clipboard.", false);
+        }
+        if ui_kit::button(ui, raw_label, ui_kit::Button::Small).clicked() {
+            save_raw_clicked = true;
+        }
+    });
+    if save_raw_clicked {
+        let owned = content.to_string();
+        let default_name = format!("{}.{ext}", study.name.to_ascii_lowercase());
+        app.pick_save(&default_name, &[ext], move |app, path| {
+            let Some(path) = path else { return };
+            match std::fs::write(&path, owned) {
+                Ok(()) => app.set_status(format!("Saved {path}"), false),
+                Err(e) => app.set_status(format!("Failed to save file: {e}"), true),
+            }
+        });
     }
     ui.add_space(t.space_4);
-    egui::ScrollArea::both().max_height(360.0).show(ui, |ui| {
+    egui::ScrollArea::both().max_height(320.0).show(ui, |ui| {
         ui.add(egui::Label::new(egui::RichText::new(content).monospace().size(11.0).color(t.text)).wrap_mode(egui::TextWrapMode::Extend));
     });
 }
@@ -1169,5 +1743,470 @@ fn draw_histogram_window(app: &mut SolveApp, ctx: &egui::Context) {
 
     if closed || action != ui_kit::Action::None {
         app.sim.show_histogram = false;
+    }
+}
+
+fn draw_fit_expand_icon_button(ui: &mut egui::Ui, active: bool, tooltip: &str) -> bool {
+    let t = Tokens::get();
+    let size = egui::vec2(26.0, 26.0);
+    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
+    let hovered = resp.hovered();
+    let bg = if active {
+        t.accent_soft
+    } else if hovered {
+        t.hover
+    } else {
+        t.control_fill
+    };
+    let border = if active {
+        t.accent
+    } else if hovered {
+        t.text_dim
+    } else {
+        t.control_border
+    };
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, t.radius_sm, bg);
+    painter.rect_stroke(rect, t.radius_sm, egui::Stroke::new(1.0, border), egui::StrokeKind::Inside);
+    let icon_rect = egui::Rect::from_center_size(rect.center(), egui::Vec2::splat(15.0));
+    let mode = if hovered || active { "fit_all_on" } else { "fit_all_off" };
+    crate::icons::paint_icon(&painter, icon_rect, mode, 1.0);
+    resp.backing_on_hover_text(tooltip).clicked()
+}
+
+fn field_node_value(field: &tanit_engine::doc::sim_study::ResultField, idx: usize) -> f64 {
+    field
+        .values
+        .get(idx)
+        .copied()
+        .or_else(|| {
+            field
+                .normalized_values
+                .get(idx)
+                .map(|&n| field.min_val + f64::from(n) * (field.max_val - field.min_val))
+        })
+        .unwrap_or(0.0)
+}
+
+fn draw_solver_data_table_grid(
+    app: &mut SolveApp,
+    ui: &mut egui::Ui,
+    study: &tanit_engine::doc::sim_study::SimulationStudy,
+    results: &tanit_engine::doc::sim_study::SimResults,
+    grid_id: &str,
+    max_height: f32,
+    row_cap: Option<usize>,
+) {
+    let t = Tokens::get();
+    let nodes = study.mesh_data.as_ref().map(|m| m.nodes.as_slice()).unwrap_or(&[]);
+    if nodes.is_empty() {
+        ui_kit::value_row(ui, "Status", "No mesh nodes available");
+        return;
+    }
+
+    let filter = app.sim.solver_data_search.trim().to_ascii_lowercase();
+    let mut row_indices: Vec<usize> = (0..nodes.len())
+        .filter(|&i| {
+            if filter.is_empty() {
+                return true;
+            }
+            let p = nodes[i];
+            let node_str = (i + 1).to_string();
+            node_str.contains(&filter)
+                || format!("{:.2} {:.2} {:.2}", p[0], p[1], p[2]).contains(&filter)
+        })
+        .collect();
+
+    if let Some(sort_col) = app.sim.solver_data_sort_col {
+        let desc = app.sim.solver_data_sort_desc;
+        row_indices.sort_by(|&a, &b| {
+            let va = match sort_col {
+                0 => (a + 1) as f64,
+                1 => nodes[a][0],
+                2 => nodes[a][1],
+                3 => nodes[a][2],
+                c => results
+                    .fields
+                    .get(c - 4)
+                    .map(|f| field_node_value(f, a))
+                    .unwrap_or(0.0),
+            };
+            let vb = match sort_col {
+                0 => (b + 1) as f64,
+                1 => nodes[b][0],
+                2 => nodes[b][1],
+                3 => nodes[b][2],
+                c => results
+                    .fields
+                    .get(c - 4)
+                    .map(|f| field_node_value(f, b))
+                    .unwrap_or(0.0),
+            };
+            let ord = va.partial_cmp(&vb).unwrap_or(std::cmp::Ordering::Equal);
+            if desc { ord.reverse() } else { ord }
+        });
+    }
+
+    let total_matched = row_indices.len();
+    if let Some(cap) = row_cap {
+        row_indices.truncate(cap);
+    }
+
+    let col_headers: Vec<String> = {
+        let mut h = vec!["Node".into(), "X (mm)".into(), "Y (mm)".into(), "Z (mm)".into()];
+        for f in &results.fields {
+            if f.unit.is_empty() {
+                h.push(f.name.clone());
+            } else {
+                h.push(format!("{} ({})", f.name, f.unit));
+            }
+        }
+        h
+    };
+
+    egui::ScrollArea::both().max_height(max_height).show(ui, |ui| {
+        egui::Grid::new(grid_id)
+            .striped(true)
+            .spacing([12.0, 4.0])
+            .min_col_width(64.0)
+            .show(ui, |ui| {
+                for (ci, header) in col_headers.iter().enumerate() {
+                    let arrow = if app.sim.solver_data_sort_col == Some(ci) {
+                        if app.sim.solver_data_sort_desc { " ▼" } else { " ▲" }
+                    } else {
+                        ""
+                    };
+                    let btn_label = format!("{header}{arrow}");
+                    let resp = ui.add(
+                        egui::Button::new(egui::RichText::new(btn_label).strong().size(11.5).color(t.text))
+                            .frame(false),
+                    );
+                    if resp.clicked() {
+                        if app.sim.solver_data_sort_col == Some(ci) {
+                            app.sim.solver_data_sort_desc = !app.sim.solver_data_sort_desc;
+                        } else {
+                            app.sim.solver_data_sort_col = Some(ci);
+                            app.sim.solver_data_sort_desc = ci >= 4;
+                        }
+                    }
+                }
+                ui.end_row();
+
+                for &idx in &row_indices {
+                    let p = nodes[idx];
+                    ui.label(egui::RichText::new(format!("{}", idx + 1)).monospace().size(11.0).color(t.text));
+                    ui.label(egui::RichText::new(format!("{:.3}", p[0])).monospace().size(11.0).color(t.text_dim));
+                    ui.label(egui::RichText::new(format!("{:.3}", p[1])).monospace().size(11.0).color(t.text_dim));
+                    ui.label(egui::RichText::new(format!("{:.3}", p[2])).monospace().size(11.0).color(t.text_dim));
+                    for f in &results.fields {
+                        let v = field_node_value(f, idx);
+                        ui.label(egui::RichText::new(format!("{v:.4}")).monospace().size(11.0).color(t.text));
+                    }
+                    ui.end_row();
+                }
+            });
+    });
+
+    if row_indices.len() < total_matched {
+        ui.add_space(t.space_2);
+        ui.label(
+            egui::RichText::new(format!("Showing {} of {} matching nodes (open Full Table Window for all rows).", row_indices.len(), total_matched))
+                .small()
+                .color(t.text_dim),
+        );
+    }
+}
+
+fn draw_solver_data_window(app: &mut SolveApp, ctx: &egui::Context) {
+    let Some(study) = crate::sim::overlay::active_study(app).cloned() else {
+        app.sim.show_solver_data_window = false;
+        return;
+    };
+    let Some(results) = &study.results else {
+        app.sim.show_solver_data_window = false;
+        return;
+    };
+
+    let t = Tokens::get();
+    let title = format!("Solver Data Table — {}", study.name);
+    let mut open_data_clicked = false;
+    let mut export_csv_clicked = false;
+    let mut export_vtk_clicked = false;
+    let mut copy_csv_clicked = false;
+    let mut save_raw_clicked: Option<(&'static str, String)> = None;
+
+    let (closed, action) = ui_kit::Window::new(egui::Id::unique("sc_sim_solver_data_win"), "display-mesh-info", &title)
+        .cards(4.2)
+        .actions("", "Close", None)
+        .show(ctx, true, |ui| {
+            ui_kit::choice_row(
+                ui,
+                "View",
+                "sim_dat_win_tab",
+                &mut app.sim.solver_data_win_tab,
+                &["Nodal Results Table", "Field Summary", "Solver Output (.dat)", "Input Deck (.inp)"],
+            );
+            ui.add_space(t.space_4);
+
+            ui.horizontal_wrapped(|ui| {
+                if ui_kit::button(ui, "Open in DATA", ui_kit::Button::Primary).clicked() {
+                    open_data_clicked = true;
+                }
+                if ui_kit::button(ui, "Export CSV…", ui_kit::Button::Normal).clicked() {
+                    export_csv_clicked = true;
+                }
+                if ui_kit::button(ui, "Export VTK…", ui_kit::Button::Small).clicked() {
+                    export_vtk_clicked = true;
+                }
+                if ui_kit::button(ui, "Copy CSV", ui_kit::Button::Small).clicked() {
+                    copy_csv_clicked = true;
+                }
+                if app.sim.solver_data_win_tab == 0 {
+                    ui.separator();
+                    ui.label(egui::RichText::new("Filter:").small().color(t.text_dim));
+                    ui.add(
+                        egui::TextEdit::singleline(&mut app.sim.solver_data_search)
+                            .desired_width(140.0)
+                            .hint_text("Node # or coord"),
+                    );
+                }
+            });
+            ui.add_space(t.space_4);
+
+            match app.sim.solver_data_win_tab {
+                0 => {
+                    let node_count = study.mesh_data.as_ref().map(|m| m.nodes.len()).unwrap_or(0);
+                    let elem_count = study.mesh_data.as_ref().map(|m| m.element_count).unwrap_or(0);
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(format!("Solver: {}", results.solver_name)).small().color(t.text_dim));
+                        ui.separator();
+                        ui.label(egui::RichText::new(format!("Nodes: {node_count}")).small().color(t.text_dim));
+                        ui.separator();
+                        ui.label(egui::RichText::new(format!("Elements: {elem_count}")).small().color(t.text_dim));
+                        ui.separator();
+                        ui.label(egui::RichText::new("Click any column header to sort").small().color(t.accent));
+                    });
+                    ui.add_space(t.space_4);
+                    draw_solver_data_table_grid(app, ui, &study, results, "sc_sim_dat_window_grid", 360.0, None);
+                }
+                1 => {
+                    ui_kit::text(ui, "Result Field Statistics", ui_kit::Text::Heading("sim_dat_win_stats"));
+                    egui::ScrollArea::both().max_height(340.0).show(ui, |ui| {
+                        egui::Grid::new("sc_sim_dat_stats_grid")
+                            .striped(true)
+                            .spacing([16.0, 5.0])
+                            .show(ui, |ui| {
+                                for h in ["Field", "Unit", "Min", "Mean", "Max", "Peak Node"] {
+                                    ui.label(egui::RichText::new(h).strong().size(12.0).color(t.text));
+                                }
+                                ui.end_row();
+                                let n_nodes = study.mesh_data.as_ref().map(|m| m.nodes.len()).unwrap_or(0);
+                                for field in &results.fields {
+                                    let mut sum = 0.0_f64;
+                                    let mut cnt = 0usize;
+                                    let mut peak_node = 1usize;
+                                    let mut peak_val = f64::NEG_INFINITY;
+                                    for i in 0..n_nodes {
+                                        let v = field_node_value(field, i);
+                                        sum += v;
+                                        cnt += 1;
+                                        if v > peak_val {
+                                            peak_val = v;
+                                            peak_node = i + 1;
+                                        }
+                                    }
+                                    let mean = if cnt > 0 { sum / (cnt as f64) } else { 0.0 };
+                                    ui.label(egui::RichText::new(&field.name).size(11.5).color(t.text));
+                                    ui.label(egui::RichText::new(&field.unit).size(11.5).color(t.text_dim));
+                                    ui.label(egui::RichText::new(format!("{:.4}", field.min_val)).monospace().size(11.5).color(t.text));
+                                    ui.label(egui::RichText::new(format!("{mean:.4}")).monospace().size(11.5).color(t.text));
+                                    ui.label(egui::RichText::new(format!("{:.4}", field.max_val)).monospace().size(11.5).color(t.text));
+                                    ui.label(egui::RichText::new(format!("#{peak_node}")).monospace().size(11.5).color(t.accent));
+                                    ui.end_row();
+                                }
+                            });
+                    });
+                }
+                tab => {
+                    let (content, ext, save_label) = if tab == 2 {
+                        let txt = if results.dat_text.trim().is_empty() {
+                            "Solver produced no .dat text output."
+                        } else {
+                            results.dat_text.as_str()
+                        };
+                        (txt, "dat", "Save .dat…")
+                    } else {
+                        let txt = if results.inp_text.trim().is_empty() {
+                            "No input deck recorded."
+                        } else {
+                            results.inp_text.as_str()
+                        };
+                        (txt, "inp", "Save .inp…")
+                    };
+                    ui.horizontal(|ui| {
+                        if ui_kit::button(ui, "Copy Text", ui_kit::Button::Small).clicked() {
+                            ui.ctx().copy_text(content.to_string());
+                            app.set_status("Copied solver text to clipboard.", false);
+                        }
+                        if ui_kit::button(ui, save_label, ui_kit::Button::Small).clicked() {
+                            save_raw_clicked = Some((ext, content.to_string()));
+                        }
+                    });
+                    ui.add_space(t.space_4);
+                    egui::ScrollArea::both().max_height(360.0).show(ui, |ui| {
+                        ui.add(
+                            egui::Label::new(egui::RichText::new(content).monospace().size(11.0).color(t.text))
+                                .wrap_mode(egui::TextWrapMode::Extend),
+                        );
+                    });
+                }
+            }
+        });
+
+    if export_csv_clicked {
+        let csv_text = crate::sim::build_results_csv(&study);
+        let default_name = format!("{}_results.csv", study.name.to_ascii_lowercase());
+        app.pick_save(&default_name, &["csv"], move |app, path| {
+            let Some(path) = path else { return };
+            match std::fs::write(&path, csv_text) {
+                Ok(()) => app.set_status(format!("Exported CSV to {path}"), false),
+                Err(e) => app.set_status(format!("Failed to write CSV: {e}"), true),
+            }
+        });
+    }
+    if copy_csv_clicked {
+        let csv_text = crate::sim::build_results_csv(&study);
+        ctx.copy_text(csv_text);
+        app.set_status("Copied nodal results CSV to clipboard.", false);
+    }
+    if export_vtk_clicked {
+        let vtk_text = crate::sim::build_results_vtk(&study);
+        let default_name = format!("{}_results.vtk", study.name.to_ascii_lowercase());
+        app.pick_save(&default_name, &["vtk"], move |app, path| {
+            let Some(path) = path else { return };
+            match std::fs::write(&path, vtk_text) {
+                Ok(()) => app.set_status(format!("Exported VTK to {path}"), false),
+                Err(e) => app.set_status(format!("Failed to write VTK: {e}"), true),
+            }
+        });
+    }
+    if let Some((ext, owned)) = save_raw_clicked {
+        let default_name = format!("{}.{ext}", study.name.to_ascii_lowercase());
+        app.pick_save(&default_name, &[ext], move |app, path| {
+            let Some(path) = path else { return };
+            match std::fs::write(&path, owned) {
+                Ok(()) => app.set_status(format!("Saved {path}"), false),
+                Err(e) => app.set_status(format!("Failed to save file: {e}"), true),
+            }
+        });
+    }
+    if open_data_clicked
+        && let Err(err) = crate::sim::copy_results_to_data_spreadsheet(app)
+    {
+        app.set_status(err, true);
+    }
+
+    if closed || action != ui_kit::Action::None {
+        app.sim.show_solver_data_window = false;
+    }
+}
+
+/// Non-blocking floating suggestion card (toast) in the bottom-right corner above the status bar
+/// shown when returning to SIM after editing CAD geometry in Design.
+pub fn draw_stale_geometry_toast(app: &mut SolveApp, ctx: &egui::Context) {
+    if !crate::sim::should_show_stale_toast(app) {
+        crate::shell::register_panel(app, "sim:stale_toast", None);
+        return;
+    }
+    let Some(study) = crate::sim::overlay::active_study(app).cloned() else {
+        crate::shell::register_panel(app, "sim:stale_toast", None);
+        return;
+    };
+
+    let t = Tokens::get();
+    let vp = crate::agent_chat::tool_space(app, crate::shell::content_rect(app, app.viewport.rect.unwrap_or_else(|| ctx.content_rect())));
+    if !vp.is_finite() || !vp.is_positive() {
+        return;
+    }
+    let safe = crate::shell::bottom_readout_rect(app, vp);
+    let mut right_x = safe.right() - 12.0;
+    let bottom_y = safe.bottom() - 12.0;
+    if let Some(drect) = app.viewport.dialog_rect
+        && drect.is_finite()
+        && drect.right() > safe.right() - 48.0
+        && drect.bottom() > safe.bottom() - 180.0
+    {
+        right_x = (drect.left() - t.space_12).max(safe.left() + 280.0);
+    }
+
+    let mut dismiss_clicked = false;
+    let mut update_clicked = false;
+    let mut new_sim_clicked = false;
+
+    let area_resp = ui_kit::Container::new(ctx, ui_kit::Surface::Toast)
+        .area(egui::Id::unique("sc_sim_stale_geometry_toast"))
+        .order(egui::Order::Foreground)
+        .pivot(egui::Align2::RIGHT_BOTTOM)
+        .fixed_pos(egui::pos2(right_x, bottom_y))
+        .constrain(true)
+        .show(ctx, |ui| {
+            let frame = ui_kit::Container::completion_notice_frame(ctx).inner_margin(egui::Margin::same(12));
+            ui_kit::Container::show_backing(ui, frame, |ui| {
+                ui.set_max_width(304.0);
+                ui.horizontal(|ui| {
+                    let (icon_rect, _) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
+                    crate::icons::paint_icon(ui.painter(), icon_rect, "refresh", 1.0);
+                    ui.label(
+                        egui::RichText::new(format!("{} Out of Date", study.name))
+                            .strong()
+                            .size(t.font_label)
+                            .color(t.text),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let x_btn = ui.add(
+                            egui::Button::new(egui::RichText::new("×").size(14.0).color(t.text_dim))
+                                .frame(false),
+                        );
+                        if x_btn.backing_on_hover_text("Dismiss").clicked() {
+                            dismiss_clicked = true;
+                        }
+                    });
+                });
+                ui.add_space(t.space_4);
+                ui.label(
+                    egui::RichText::new("CAD geometry changed. Update this study or clone into a new study.")
+                        .small()
+                        .color(t.text_dim),
+                );
+                ui.add_space(t.space_8);
+                ui.horizontal(|ui| {
+                    if ui_kit::button(ui, "Update SIM", ui_kit::Button::Primary)
+                        .backing_on_hover_text("Re-map references onto updated CAD, remesh, and re-run solver on this study")
+                        .clicked()
+                    {
+                        update_clicked = true;
+                    }
+                    if ui_kit::button(ui, "New SIM", ui_kit::Button::Normal)
+                        .backing_on_hover_text("Clone setup into a new study, re-map references, remesh, and solve")
+                        .clicked()
+                    {
+                        new_sim_clicked = true;
+                    }
+                });
+            });
+        });
+
+    crate::shell::register_panel(app, "sim:stale_toast", Some(area_resp.response.rect));
+
+    if dismiss_clicked {
+        app.sim.stale_notice_dismissed = true;
+    } else if update_clicked {
+        if let Err(err) = crate::sim::update_active_study_from_cad(app) {
+            app.set_status(err, true);
+        }
+    } else if new_sim_clicked
+        && let Err(err) = crate::sim::clone_and_update_study_from_cad(app)
+    {
+        app.set_status(err, true);
     }
 }

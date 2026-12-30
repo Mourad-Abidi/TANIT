@@ -321,22 +321,100 @@ fn extrude_start(app: &mut SolveApp, ui: &mut egui::Ui) {
     });
 }
 
+fn sim_engine_path_row(ui: &mut egui::Ui, label: &str, value: &mut String, hint: &str, os_help: &str) {
+    let t = Tokens::get();
+    ui_kit::row(ui, label, |ui| {
+        let icon_w = t.space_24;
+        let field_w = (ui.available_width() - icon_w - t.space_4).max(80.0);
+        ui.horizontal(|ui| {
+            ui.allocate_ui_with_layout(egui::vec2(field_w, ui.spacing().interact_size.y), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui_kit::text_field(ui, value, hint);
+            });
+            if !crate::ui_kit::settings_search::suppress_chrome(ui) {
+                ui_kit::help_icon(ui, os_help);
+            }
+        });
+    });
+}
+
 /// Settings section for configuring Simulation (SIM) mesher and solver folders and executable paths.
 fn simulation_engines_section(app: &mut SolveApp, ui: &mut egui::Ui) {
     ui_kit::settings_section(ui, "simulation_engines", "Simulation Engines (Meshers & Solvers)", |ui| {
         let label_width = 160.0;
         ui_kit::settings_form(ui, label_width, |ui| {
-            ui_kit::text_row(ui, "Meshers Folder", &mut app.preferences.sim_meshers_dir, "Auto (<exe_dir>/bin, bin/, PATH)");
-            ui_kit::text_row(ui, "Gmsh Executable", &mut app.preferences.sim_gmsh_path, "Auto (gmsh)");
-            ui_kit::text_row(ui, "Netgen Executable", &mut app.preferences.sim_netgen_path, "Auto (netgen)");
+            sim_engine_path_row(
+                ui,
+                "Meshers Folder",
+                &mut app.preferences.sim_meshers_dir,
+                "Auto (<exe_dir>/bin, bin/, PATH)",
+                "Shared folder scanned for Gmsh and Netgen before checking system PATH.\n• Linux: /usr/bin or <tanit>/bin\n• Windows: C:\\Program Files\\Gmsh or <tanit>\\bin\n• macOS: /opt/homebrew/bin or App bundle Contents/MacOS",
+            );
+            sim_engine_path_row(
+                ui,
+                "Gmsh Executable",
+                &mut app.preferences.sim_gmsh_path,
+                "Auto (gmsh)",
+                "Gmsh CAD & tetrahedral/surface mesher binary.\n• Linux: gmsh (/usr/bin/gmsh)\n• Windows: gmsh.exe (C:\\Program Files\\Gmsh\\gmsh.exe)\n• macOS: /opt/homebrew/bin/gmsh or /Applications/Gmsh.app/Contents/MacOS/gmsh",
+            );
+            sim_engine_path_row(
+                ui,
+                "Netgen Executable",
+                &mut app.preferences.sim_netgen_path,
+                "Auto (netgen)",
+                "Netgen / NGSolve volume mesher executable.\n• Linux: netgen (/usr/bin/netgen)\n• Windows: netgen.exe (ngsuite\\bin\\netgen.exe)\n• macOS: /opt/homebrew/bin/netgen or Netgen.app/Contents/MacOS/netgen",
+            );
 
             ui.separator();
 
-            ui_kit::text_row(ui, "Solvers Folder", &mut app.preferences.sim_solvers_dir, "Auto (<exe_dir>/bin, bin/, PATH)");
-            ui_kit::text_row(ui, "CalculiX (ccx)", &mut app.preferences.sim_calculix_path, "Auto (ccx)");
-            ui_kit::text_row(ui, "Elmer (ElmerSolver)", &mut app.preferences.sim_elmer_path, "Auto (ElmerSolver)");
-            ui_kit::text_row(ui, "Mystran Executable", &mut app.preferences.sim_mystran_path, "Auto (mystran)");
-            ui_kit::text_row(ui, "Z88 (z88r)", &mut app.preferences.sim_z88_path, "Auto (z88r)");
+            sim_engine_path_row(
+                ui,
+                "Solvers Folder",
+                &mut app.preferences.sim_solvers_dir,
+                "Auto (<exe_dir>/bin, bin/, PATH)",
+                "Shared directory scanned for all FEA, Explicit, and CFD solver binaries before system PATH.\n• Linux: /usr/bin or <tanit>/bin\n• Windows: C:\\tanit\\solvers\\bin\n• macOS: /opt/homebrew/bin",
+            );
+            sim_engine_path_row(
+                ui,
+                "CalculiX (ccx)",
+                &mut app.preferences.sim_calculix_path,
+                "Auto (ccx)",
+                "CalculiX implicit static, modal, buckling, nonlinear, and thermal solver.\n• Linux: ccx or ccx_2.22 (/usr/bin/ccx)\n• Windows: ccx.exe or ccx_MT.exe (pick the .exe, not a .bat script)\n• macOS: /opt/homebrew/bin/ccx or /usr/local/bin/ccx",
+            );
+            sim_engine_path_row(
+                ui,
+                "CFD / OpenFOAM",
+                &mut app.preferences.sim_cfd_path,
+                "Auto (simpleFoam)",
+                "External OpenFOAM CFD executable:\n• Linux: simpleFoam or pimpleFoam (/opt/openfoam*/platforms/*/bin/simpleFoam or /usr/lib/openfoam/...)\n• Windows: simpleFoam.exe (ESI OpenFOAM Windows / MSYS2 bin)\n• macOS: simpleFoam (/opt/homebrew/bin or OpenFOAM wrapper script)",
+            );
+            sim_engine_path_row(
+                ui,
+                "Elmer (ElmerSolver)",
+                &mut app.preferences.sim_elmer_path,
+                "Auto (ElmerSolver)",
+                "Elmer multiphysics solver executable.\n• Linux: ElmerSolver (/usr/bin/ElmerSolver)\n• Windows: ElmerSolver.exe (C:\\Program Files\\Elmer\\bin\\ElmerSolver.exe)\n• macOS: /opt/homebrew/bin/ElmerSolver or Elmer.app/Contents/MacOS/ElmerSolver",
+            );
+            sim_engine_path_row(
+                ui,
+                "Mystran Executable",
+                &mut app.preferences.sim_mystran_path,
+                "Auto (mystran)",
+                "MYSTRAN Nastran .bdf structural solver binary.\n• Linux: mystran (/usr/local/bin/mystran)\n• Windows: mystran.exe (C:\\mystran\\mystran.exe)\n• macOS: /usr/local/bin/mystran or /opt/homebrew/bin/mystran",
+            );
+            sim_engine_path_row(
+                ui,
+                "OpenCourant Explicit",
+                &mut app.preferences.sim_opencourant_path,
+                "Auto (opencourant)",
+                "External OpenCourant / OpenRadioss explicit dynamic & blast solver CLI:\n• Linux: opencourant or OpenRadioss starter_linux64_gf (keep engine_linux64_gf in the same folder)\n• Windows: opencourant.exe or starter_win64.exe (with engine_win64.exe alongside it)\n• macOS: opencourant or starter_macos (with engine_macos alongside it)",
+            );
+            sim_engine_path_row(
+                ui,
+                "Z88 (z88r)",
+                &mut app.preferences.sim_z88_path,
+                "Auto (z88r)",
+                "Z88 structural FEA solver executable.\n• Linux: z88r (/usr/local/bin/z88r)\n• Windows: z88r.exe (C:\\Z88Aurora\\win\\bin\\z88r.exe)\n• macOS: /usr/local/bin/z88r or /opt/homebrew/bin/z88r",
+            );
         });
 
         #[cfg(not(target_arch = "wasm32"))]
@@ -405,6 +483,24 @@ fn simulation_engines_section(app: &mut SolveApp, ui: &mut egui::Ui) {
                     crate::sim::solver::SolverBackend::Z88,
                     &app.preferences.sim_solvers_dir,
                     &app.preferences.sim_z88_path,
+                ),
+            );
+            status_row(
+                ui,
+                "CFD (OpenFOAM)",
+                crate::sim::solver::CliPhysicsSolver::find_binary_configured(
+                    crate::sim::solver::SolverBackend::Cfd,
+                    &app.preferences.sim_solvers_dir,
+                    &app.preferences.sim_cfd_path,
+                ),
+            );
+            status_row(
+                ui,
+                "OpenCourant",
+                crate::sim::solver::CliPhysicsSolver::find_binary_configured(
+                    crate::sim::solver::SolverBackend::OpenCourant,
+                    &app.preferences.sim_solvers_dir,
+                    &app.preferences.sim_opencourant_path,
                 ),
             );
         }

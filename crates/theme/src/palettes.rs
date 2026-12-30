@@ -308,6 +308,7 @@ impl Tokens {
             paper_white: Color32::from_rgb(0xF2, 0xF2, 0xF2),
             paper_ink: Color32::from_rgb(0x1E, 0x1E, 0x1E),
             paper_blueprint: Color32::from_rgb(0x1F, 0x4E, 0x8F),
+            sim_constraint: Color32::from_rgb(207, 34, 46),
             paper_blueprint_ink: Color32::from_rgb(0xF1, 0xF6, 0xFF),
             paper_prussian_blue: Color32::from_rgb(0x0A, 0x35, 0x55),
             paper_prussian_blue_ink: Color32::from_rgb(0xD6, 0xE3, 0xEC),

@@ -18,6 +18,8 @@ pub enum SolverBackend {
     Mystran,
     Z88,
     Elmer,
+    Cfd,
+    OpenCourant,
 }
 
 impl SolverBackend {
@@ -28,6 +30,8 @@ impl SolverBackend {
             Self::Mystran => "Mystran",
             Self::Z88 => "Z88",
             Self::Elmer => "Elmer",
+            Self::Cfd => "CFD Solver",
+            Self::OpenCourant => "OpenCourant",
         }
     }
 
@@ -37,6 +41,8 @@ impl SolverBackend {
             Self::Mystran => "sim.solver_mystran",
             Self::Z88 => "sim.solver_z88",
             Self::Elmer => "sim.solver_elmer",
+            Self::Cfd => "sim.solver_cfd",
+            Self::OpenCourant => "sim.solver_opencourant",
         }
     }
 
@@ -48,6 +54,15 @@ impl SolverBackend {
             Self::Mystran => &["mystran"],
             Self::Z88 => &["z88r", "z88"],
             Self::Elmer => &["ElmerSolver", "elmer"],
+            Self::Cfd => &["simpleFoam", "pimpleFoam", "icoFoam", "openfoam-cfd"],
+            Self::OpenCourant => &[
+                "opencourant",
+                "opencourant-cli",
+                "openradioss",
+                "starter_linux64_gf",
+                "starter_win64",
+                "starter_macos",
+            ],
         }
     }
 
@@ -59,6 +74,8 @@ impl SolverBackend {
             Self::Mystran => "job.bdf",
             Self::Z88 => "z88i1.txt",
             Self::Elmer => "case.sif",
+            Self::Cfd => "system/controlDict",
+            Self::OpenCourant => "opencourant_0000.rad",
         }
     }
 }
@@ -108,7 +125,7 @@ fn normalize_values(values: &[f64]) -> (f64, f64, Vec<f32>) {
     (min_v, max_v, norm)
 }
 
-fn make_result_field(name: &str, unit: &str, values: Vec<f64>) -> ResultField {
+pub(crate) fn make_result_field(name: &str, unit: &str, values: Vec<f64>) -> ResultField {
     let (mn, mx, norm) = normalize_values(&values);
     ResultField { name: name.into(), unit: unit.into(), min_val: mn, max_val: mx, normalized_values: norm, values }
 }
@@ -222,7 +239,7 @@ fn point_tri_dist_sq(p: [f64; 3], a: [f64; 3], b: [f64; 3], c: [f64; 3]) -> f64 
 }
 
 /// Select 1-based mesh node IDs matching a list of [`SimGeomRef`] targets.
-fn select_nodes_for_refs(mesh: &SimMesh, refs: &[SimGeomRef]) -> Vec<usize> {
+pub(crate) fn select_nodes_for_refs(mesh: &SimMesh, refs: &[SimGeomRef]) -> Vec<usize> {
     if mesh.nodes.is_empty() || refs.is_empty() {
         return Vec::new();
     }
@@ -515,6 +532,11 @@ pub fn write_calculix_inp(study: &SimulationStudy) -> String {
 
     let _ = writeln!(out, "*STEP");
     let _ = writeln!(out, "*STATIC");
+    let fixed_all: BTreeSet<usize> = bc_groups
+        .iter()
+        .filter(|(_, kind, _, _)| !matches!(kind, ConstraintKind::Roller | ConstraintKind::Spring))
+        .flat_map(|(nids, _, _, _)| nids.iter().copied())
+        .collect();
     let load_groups = mesh.map(|m| resolve_load_nodes(study, m)).unwrap_or_default();
     let has_cload = load_groups.iter().any(|(nids, kind, mag, _)| !nids.is_empty() && mag.abs() > 0.0 && *kind != LoadKind::Gravity);
     if has_cload {
@@ -523,15 +545,18 @@ pub fn write_calculix_inp(study: &SimulationStudy) -> String {
             if nids.is_empty() || mag.abs() <= 0.0 || *kind == LoadKind::Gravity {
                 continue;
             }
+            // Prefer free (unconstrained) loaded nodes so shared boundary edges don't swallow force.
+            let free_nids: Vec<usize> = nids.iter().copied().filter(|id| !fixed_all.contains(id)).collect();
+            let active_nids = if free_nids.is_empty() { nids.as_slice() } else { free_nids.as_slice() };
             // Convert MPa pressure into equivalent nodal force over estimated loaded area if Pressure.
             let total_force = if *kind == LoadKind::Pressure {
-                let area = (nids.len() as f64) * mesh.map(|m| m.element_size * m.element_size * 0.5).unwrap_or(25.0);
+                let area = (active_nids.len() as f64) * mesh.map(|m| m.element_size * m.element_size * 0.5).unwrap_or(25.0);
                 mag * area
             } else {
                 *mag
             };
-            let per_node = total_force / (nids.len() as f64);
-            for &nid in nids {
+            let per_node = total_force / (active_nids.len() as f64);
+            for &nid in active_nids {
                 for dof in 0..3 {
                     let comp = per_node * dir[dof];
                     if comp.abs() > 1e-12 {
@@ -551,6 +576,10 @@ pub fn write_calculix_inp(study: &SimulationStudy) -> String {
     let _ = writeln!(out, "U");
     let _ = writeln!(out, "*EL FILE");
     let _ = writeln!(out, "S, E");
+    let _ = writeln!(out, "*NODE PRINT, NSET=Nall");
+    let _ = writeln!(out, "U");
+    let _ = writeln!(out, "*EL PRINT, ELSET=Eall");
+    let _ = writeln!(out, "S");
     let _ = writeln!(out, "*END STEP");
     out
 }
@@ -813,6 +842,18 @@ pub fn parse_calculix_frd(text: &str, step_name: &str) -> Result<SimResults, Str
         return Err("CalculiX .frd file contained no DISP or STRESS nodal blocks.".to_string());
     }
 
+    // Align node order strictly with sorted 1-based node IDs (`BTreeMap` keys) so nodal
+    // displacement and stress indices always match `mesh.nodes[nid - 1]`.
+    let sorted_ids: BTreeSet<usize> = disp_map
+        .keys()
+        .copied()
+        .chain(stress_map.keys().copied())
+        .chain(strain_map.keys().copied())
+        .collect();
+    if !sorted_ids.is_empty() {
+        node_order = sorted_ids.into_iter().collect();
+    }
+
     let mut disp_mags = Vec::with_capacity(node_order.len());
     let mut disp_x = Vec::with_capacity(node_order.len());
     let mut disp_y = Vec::with_capacity(node_order.len());
@@ -885,9 +926,7 @@ pub fn parse_calculix_frd(text: &str, step_name: &str) -> Result<SimResults, Str
         unit: primary_unit,
         deformed_offsets,
         stress_tensors,
-        inp_text: String::new(),
-        dat_text: String::new(),
-        is_dirty: false,
+        ..Default::default()
     })
 }
 
@@ -934,10 +973,7 @@ pub fn parse_elmer_vtu(xml: &str, step_name: &str) -> Result<SimResults, String>
         max_val: primary_max,
         unit: primary_unit,
         deformed_offsets,
-        stress_tensors: Vec::new(),
-        inp_text: String::new(),
-        dat_text: String::new(),
-        is_dirty: false,
+        ..Default::default()
     })
 }
 
@@ -980,10 +1016,7 @@ pub fn parse_mystran_f06(text: &str, step_name: &str) -> Result<SimResults, Stri
         max_val: mx,
         unit: "mm".into(),
         deformed_offsets: offsets,
-        stress_tensors: Vec::new(),
-        inp_text: String::new(),
-        dat_text: String::new(),
-        is_dirty: false,
+        ..Default::default()
     })
 }
 
@@ -1031,10 +1064,7 @@ pub fn parse_z88_outputs(o2_text: &str, o3_text: Option<&str>, step_name: &str) 
         max_val: primary_max,
         unit: primary_unit,
         deformed_offsets: offsets,
-        stress_tensors: Vec::new(),
-        inp_text: String::new(),
-        dat_text: String::new(),
-        is_dirty: false,
+        ..Default::default()
     })
 }
 
@@ -1076,7 +1106,7 @@ impl PhysicsSolver for MockPhysicsSolver {
                 stress_tensors: Vec::new(),
                 inp_text,
                 dat_text: "Preview solver summary (no external .dat file).".to_string(),
-                is_dirty: false,
+                ..Default::default()
             });
         }
 
@@ -1205,12 +1235,12 @@ impl PhysicsSolver for MockPhysicsSolver {
             stress_tensors,
             inp_text,
             dat_text,
-            is_dirty: false,
+            ..Default::default()
         })
     }
 }
 
-/// External CLI subprocess solver runner for CalculiX, Mystran, Z88, and Elmer.
+/// External CLI subprocess solver runner for CalculiX, Mystran, Z88, Elmer, OpenFOAM CFD, and OpenCourant.
 #[cfg(not(target_arch = "wasm32"))]
 pub struct CliPhysicsSolver {
     pub backend: SolverBackend,
@@ -1246,6 +1276,23 @@ impl CliPhysicsSolver {
             search_dirs.push(exe_bin);
         }
         search_dirs.push(std::path::PathBuf::from("bin"));
+        if backend == SolverBackend::Cfd {
+            for root in ["/opt", "/usr/lib/openfoam"] {
+                if let Ok(entries) = std::fs::read_dir(root) {
+                    for entry in entries.flatten() {
+                        let p = entry.path();
+                        if p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.to_ascii_lowercase().contains("openfoam")) {
+                            search_dirs.push(p.join("bin"));
+                            if let Ok(plats) = std::fs::read_dir(p.join("platforms")) {
+                                for plat in plats.flatten() {
+                                    search_dirs.push(plat.path().join("bin"));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if let Ok(path_var) = std::env::var("PATH") {
             search_dirs.extend(std::env::split_paths(&path_var));
         }
@@ -1285,87 +1332,220 @@ impl CliPhysicsSolver {
                 let _ = write("mesh.boundary", &boundary)?;
                 write("case.sif", &sif)
             }
+            SolverBackend::Cfd => {
+                let case = crate::sim::cfd_solver::write_openfoam_case(study);
+                case.write_to_dir(work_dir)?;
+                Ok(work_dir.join("system/controlDict"))
+            }
+            SolverBackend::OpenCourant => {
+                let _ = write("opencourant_0001.rad", &crate::sim::opencourant_solver::write_opencourant_engine_deck(study))?;
+                write("opencourant_0000.rad", &crate::sim::opencourant_solver::write_opencourant_deck(study))
+            }
             SolverBackend::Mock => write("study.json", "{}"),
         }
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn run_subprocess_with_logs(
+    binary: &std::path::Path,
+    args: &[&str],
+    work_dir: &std::path::Path,
+    pid_slot: &std::sync::Arc<std::sync::Mutex<Option<u32>>>,
+    label: &str,
+    on_progress: &(dyn Fn(f32, &str) + Send),
+) -> Result<(String, String), String> {
+    let mut cmd = std::process::Command::new(binary);
+    cmd.args(args)
+        .current_dir(work_dir)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+
+    let mut child = cmd.spawn().map_err(|e| format!("failed to spawn {label} ({}): {e}", binary.display()))?;
+    if let Ok(mut guard) = pid_slot.lock() {
+        *guard = Some(child.id());
+    }
+
+    let stderr_handle = child.stderr.take().map(|stderr| {
+        std::thread::spawn(move || {
+            use std::io::Read;
+            let mut buf = String::new();
+            let mut reader = std::io::BufReader::new(stderr);
+            let _ = reader.read_to_string(&mut buf);
+            buf
+        })
+    });
+
+    let mut stdout_log = String::new();
+    if let Some(stdout) = child.stdout.take() {
+        use std::io::BufRead;
+        let reader = std::io::BufReader::new(stdout);
+        for (idx, line) in reader.lines().enumerate() {
+            if let Ok(text) = line {
+                let frac = (0.15 + (idx as f32 * 0.02)).min(0.95);
+                on_progress(frac, &text);
+                let _ = writeln!(stdout_log, "{text}");
+            }
+        }
+    }
+
+    let status = child.wait().map_err(|e| format!("failed waiting for {label}: {e}"))?;
+    if let Ok(mut guard) = pid_slot.lock() {
+        *guard = None;
+    }
+    let stderr_log = stderr_handle.and_then(|h| h.join().ok()).unwrap_or_default();
+
+    if !status.success() {
+        let code_text = status
+            .code()
+            .map(|c| format!("exit code {c}"))
+            .unwrap_or_else(|| "terminated by signal".to_string());
+        let detail_src = if !stderr_log.trim().is_empty() {
+            stderr_log.trim()
+        } else {
+            stdout_log.trim()
+        };
+        let tail: Vec<&str> = detail_src
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .rev()
+            .take(6)
+            .collect();
+        let detail = if tail.is_empty() {
+            format!("executable: {}", binary.display())
+        } else {
+            let ordered: Vec<&str> = tail.into_iter().rev().collect();
+            ordered.join(" | ")
+        };
+        return Err(format!("{label} failed ({code_text}): {detail}"));
+    }
+
+    Ok((stdout_log, stderr_log))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 impl PhysicsSolver for CliPhysicsSolver {
     fn solve(&self, study: &SimulationStudy, on_progress: Box<dyn Fn(f32, &str) + Send>) -> Result<SimResults, String> {
-        validate_study_prerequisites(study)?;
+        match self.backend {
+            SolverBackend::Cfd => crate::sim::cfd_solver::validate_cfd_prerequisites(study)?,
+            SolverBackend::OpenCourant => crate::sim::opencourant_solver::validate_opencourant_prerequisites(study)?,
+            _ => validate_study_prerequisites(study)?,
+        }
 
         let work_dir = std::env::temp_dir().join(format!("tanit_sim_{}", study.id));
+        let _ = std::fs::remove_dir_all(&work_dir);
         std::fs::create_dir_all(&work_dir).map_err(|e| format!("failed to prepare solver workspace: {e}"))?;
-        let deck_path = self.write_input_deck(&work_dir, study)?;
-        let inp_text = std::fs::read_to_string(&deck_path).unwrap_or_default();
 
         let Some(binary) = Self::find_binary_configured(self.backend, &self.custom_dir, &self.custom_exe) else {
+            let _ = self.write_input_deck(&work_dir, study);
             return Err(format!(
-                "{} executable not found in Settings folder, <exe_dir>/bin/, bin/, or PATH. Input deck ({}) prepared; run scripts/bundle_sim_engines.sh or use Preview Solver.",
+                "{} executable not found in Settings folder, <exe_dir>/bin/, bin/, or PATH. Input deck ({}) prepared; configure path in Settings -> Tools or use built-in solver.",
                 self.backend.label(),
                 self.backend.input_filename()
             ));
         };
 
+        let bin_name = binary
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        let deck_path = if self.backend == SolverBackend::OpenCourant && (bin_name.contains("starter") || bin_name.contains("openradioss")) {
+            let _ = std::fs::write(work_dir.join("opencourant_0001.rad"), crate::sim::opencourant_solver::write_opencourant_engine_deck(study));
+            let starter_path = work_dir.join("opencourant_0000.rad");
+            let starter_txt = crate::sim::opencourant_solver::write_openradioss_starter_deck(study);
+            std::fs::write(&starter_path, &starter_txt).map_err(|e| format!("failed to write opencourant_0000.rad: {e}"))?;
+            starter_path
+        } else {
+            self.write_input_deck(&work_dir, study)?
+        };
+        let inp_text = std::fs::read_to_string(&deck_path).unwrap_or_default();
+
         on_progress(0.1, &format!("Launching {}...", self.backend.label()));
-        let mut cmd = std::process::Command::new(&binary);
-        cmd.current_dir(&work_dir)
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-        }
-        match self.backend {
-            SolverBackend::Calculix => {
-                cmd.arg("-i").arg("job");
-            }
-            SolverBackend::Mystran => {
-                cmd.arg("job.bdf");
-            }
-            SolverBackend::Z88 => {
-                cmd.arg("-t").arg("-sorcg");
-            }
-            SolverBackend::Elmer => {
-                cmd.arg("case.sif");
-            }
-            SolverBackend::Mock => return MockPhysicsSolver.solve(study, on_progress),
-        }
 
-        let mut child = cmd.spawn().map_err(|e| format!("failed to spawn {}: {e}", self.backend.label()))?;
-        if let Ok(mut guard) = self.pid_slot.lock() {
-            *guard = Some(child.id());
-        }
-
-        let mut stdout_log = String::new();
-        if let Some(stdout) = child.stdout.take() {
-            use std::io::BufRead;
-            let reader = std::io::BufReader::new(stdout);
-            for (idx, line) in reader.lines().enumerate() {
-                if let Ok(text) = line {
-                    let frac = (0.15 + (idx as f32 * 0.02)).min(0.95);
-                    on_progress(frac, &text);
-                    let _ = writeln!(stdout_log, "{text}");
+        let exec_res: Result<(String, String), String> = match self.backend {
+            SolverBackend::Calculix => run_subprocess_with_logs(&binary, &["-i", "job"], &work_dir, &self.pid_slot, self.backend.label(), &*on_progress),
+            SolverBackend::Mystran => run_subprocess_with_logs(&binary, &["job.bdf"], &work_dir, &self.pid_slot, self.backend.label(), &*on_progress),
+            SolverBackend::Z88 => run_subprocess_with_logs(&binary, &["-t", "-sorcg"], &work_dir, &self.pid_slot, self.backend.label(), &*on_progress),
+            SolverBackend::Elmer => run_subprocess_with_logs(&binary, &["case.sif"], &work_dir, &self.pid_slot, self.backend.label(), &*on_progress),
+            SolverBackend::Cfd => run_subprocess_with_logs(&binary, &["-case", "."], &work_dir, &self.pid_slot, self.backend.label(), &*on_progress),
+            SolverBackend::OpenCourant => {
+                if bin_name.contains("starter") || bin_name.contains("openradioss") {
+                    let (mut out1, err1) = run_subprocess_with_logs(
+                        &binary,
+                        &["-i", "opencourant_0000.rad"],
+                        &work_dir,
+                        &self.pid_slot,
+                        "OpenCourant Starter",
+                        &*on_progress,
+                    )?;
+                    let engine_bin = binary.parent().and_then(|dir| {
+                        ["engine_linux64_gf", "engine_linux64_gf_ompi", "engine_win64.exe", "engine_macos", "openradioss_engine"]
+                            .iter()
+                            .map(|name| dir.join(name))
+                            .find(|p| p.is_file())
+                    });
+                    if let Some(eng) = engine_bin {
+                        let (out2, err2) = run_subprocess_with_logs(
+                            &eng,
+                            &["-i", "opencourant_0001.rad"],
+                            &work_dir,
+                            &self.pid_slot,
+                            "OpenCourant Engine",
+                            &*on_progress,
+                        )?;
+                        out1.push('\n');
+                        out1.push_str(&out2);
+                        Ok((out1, format!("{err1}\n{err2}")))
+                    } else {
+                        Ok((out1, err1))
+                    }
+                } else {
+                    run_subprocess_with_logs(
+                        &binary,
+                        &["opencourant_0000.rad"],
+                        &work_dir,
+                        &self.pid_slot,
+                        self.backend.label(),
+                        &*on_progress,
+                    )
                 }
             }
-        }
+            SolverBackend::Mock => return MockPhysicsSolver.solve(study, on_progress),
+        };
 
-        let status = child.wait().map_err(|e| format!("failed waiting for {}: {e}", self.backend.label()))?;
-        if let Ok(mut guard) = self.pid_slot.lock() {
-            *guard = None;
-        }
-        if !status.success() {
-            let _ = std::fs::remove_dir_all(&work_dir);
-            return Err(format!("{} exited with {status}", self.backend.label()));
-        }
+        let (stdout_log, stderr_log) = match exec_res {
+            Ok(logs) => logs,
+            Err(e) => {
+                let _ = std::fs::remove_dir_all(&work_dir);
+                return Err(e);
+            }
+        };
+        let combined_log = if stderr_log.trim().is_empty() {
+            stdout_log
+        } else if stdout_log.trim().is_empty() {
+            stderr_log
+        } else {
+            format!("{stdout_log}\n--- stderr ---\n{stderr_log}")
+        };
 
         let step_name = study.steps.first().map(|s| s.name.as_str()).unwrap_or("Step 1: Static");
         let parsed = match self.backend {
             SolverBackend::Calculix => {
                 let text = std::fs::read_to_string(work_dir.join("job.frd")).map_err(|e| format!("missing CalculiX job.frd: {e}"))?;
-                let dat_text = std::fs::read_to_string(work_dir.join("job.dat")).unwrap_or(stdout_log);
+                let dat_raw = std::fs::read_to_string(work_dir.join("job.dat")).unwrap_or_default();
+                let dat_text = match (dat_raw.trim().is_empty(), combined_log.trim().is_empty()) {
+                    (true, true) => String::new(),
+                    (true, false) => combined_log,
+                    (false, true) => dat_raw,
+                    (false, false) => format!("{dat_raw}\n--- Solver Console ---\n{combined_log}"),
+                };
                 parse_calculix_frd(&text, step_name).map(|mut r| {
                     r.inp_text = inp_text;
                     r.dat_text = dat_text;
@@ -1376,7 +1556,7 @@ impl PhysicsSolver for CliPhysicsSolver {
                 let text = std::fs::read_to_string(work_dir.join("case_t0001.vtu")).map_err(|e| format!("missing Elmer case_t0001.vtu: {e}"))?;
                 parse_elmer_vtu(&text, step_name).map(|mut r| {
                     r.inp_text = inp_text;
-                    r.dat_text = stdout_log;
+                    r.dat_text = combined_log;
                     r
                 })
             }
@@ -1384,7 +1564,7 @@ impl PhysicsSolver for CliPhysicsSolver {
                 let text = std::fs::read_to_string(work_dir.join("job.f06")).map_err(|e| format!("missing Mystran job.f06: {e}"))?;
                 parse_mystran_f06(&text, step_name).map(|mut r| {
                     r.inp_text = inp_text;
-                    r.dat_text = stdout_log;
+                    r.dat_text = combined_log;
                     r
                 })
             }
@@ -1393,10 +1573,34 @@ impl PhysicsSolver for CliPhysicsSolver {
                 let o3 = std::fs::read_to_string(work_dir.join("z88o3.txt")).ok();
                 parse_z88_outputs(&o2, o3.as_deref(), step_name).map(|mut r| {
                     r.inp_text = inp_text;
-                    r.dat_text = stdout_log;
+                    r.dat_text = combined_log;
                     r
                 })
             }
+            SolverBackend::Cfd => {
+                let time_dir = crate::sim::cfd_solver::find_latest_openfoam_time_dir(&work_dir)
+                    .unwrap_or_else(|| work_dir.join("0"));
+                let u_path = time_dir.join("U");
+                let p_path = time_dir.join("p");
+                let u_txt = std::fs::read_to_string(&u_path).map_err(|e| format!("missing OpenFOAM U field in {}: {e}", time_dir.display()))?;
+                let p_txt = std::fs::read_to_string(&p_path).ok();
+                crate::sim::cfd_solver::parse_openfoam_outputs(
+                    &u_txt,
+                    p_txt.as_deref(),
+                    study.cfd_settings.fluid.density_kg_m3,
+                    step_name,
+                )
+                .map(|mut r| {
+                    r.inp_text = inp_text;
+                    r.dat_text = combined_log;
+                    r
+                })
+            }
+            SolverBackend::OpenCourant => crate::sim::opencourant_solver::parse_opencourant_work_dir(&work_dir, study, step_name).map(|mut r| {
+                r.inp_text = inp_text;
+                r.dat_text = combined_log;
+                r
+            }),
             SolverBackend::Mock => MockPhysicsSolver.solve(study, on_progress),
         };
         let _ = std::fs::remove_dir_all(&work_dir);

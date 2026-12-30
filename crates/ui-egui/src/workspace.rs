@@ -238,10 +238,29 @@ pub fn tab_label(tab: &str) -> &str {
 /// Workspace switching has one lifecycle for menus and automation.
 pub fn enter(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String> {
     if workspace.starts_with("plugin:") {
+        if crate::render_workspace::active(app) {
+            let _ = crate::render_workspace::enter(app, false);
+        }
+        if crate::drawing_workspace::active(app) {
+            let _ = crate::drawing_workspace::enter(app, false);
+        }
+        app.sim.open_panel = None;
         return crate::plugin_workspaces::enter(app, workspace);
     }
     if workspace == "sim" || workspace.starts_with("sim:") {
         return enter_sim(app, workspace);
+    }
+    if workspace == "data" {
+        if crate::render_workspace::active(app) {
+            let _ = crate::render_workspace::enter(app, false);
+        }
+        if crate::drawing_workspace::active(app) {
+            let _ = crate::drawing_workspace::enter(app, false);
+        }
+        app.sim.open_panel = None;
+        app.model_workspace = ModelWorkspace::Design;
+        crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Data);
+        return Ok(());
     }
     if !matches!(workspace, "design" | "assembly" | "render" | "drawing" | "animation") {
         return Err(tr!(app, "ui.plugin_workspace.unknown").to_owned());
@@ -250,6 +269,11 @@ pub fn enter(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String> {
     // the user away from the built-in workspaces.
     if let Some(reason) = crate::plugin_workspaces::leave_best_effort(app) {
         app.messages.push(&reason, true, crate::now_ms());
+    }
+    // Entering any CAD workspace ensures we leave SIM/DATA/PCB/CAM cleanly so we never get stuck.
+    app.sim.open_panel = None;
+    if !matches!(app.project.active_document().map(|d| d.environment), Some(tanit_engine::doc::project_model::EnvironmentKind::Cad) | None) {
+        crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Cad);
     }
     if app.preferences.workspace_follows_view {
         return focus_workspace(app, workspace);
@@ -263,6 +287,7 @@ fn enter_legacy(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String
             if crate::render_workspace::active(app) {
                 crate::render_workspace::enter(app, false)?;
             }
+            app.model_workspace = ModelWorkspace::Design;
             crate::drawing_workspace::enter(app, true)
         }
         "design" | "assembly" | "animation" => {
@@ -296,7 +321,10 @@ fn enter_legacy(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String
             Ok(())
         }
         "render" => {
-            crate::drawing_workspace::enter(app, false)?;
+            if crate::drawing_workspace::active(app) {
+                crate::drawing_workspace::enter(app, false)?;
+            }
+            app.model_workspace = ModelWorkspace::Design;
             crate::render_workspace::enter(app, true)
         }
         _ => Err("workspace must be design, assembly, drawing, render or animation".into()),
@@ -304,6 +332,16 @@ fn enter_legacy(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String
 }
 
 pub fn enter_sim(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String> {
+    if let Some(reason) = crate::plugin_workspaces::leave_best_effort(app) {
+        app.messages.push(&reason, true, crate::now_ms());
+    }
+    if crate::render_workspace::active(app) {
+        let _ = crate::render_workspace::enter(app, false);
+    }
+    if crate::drawing_workspace::active(app) {
+        let _ = crate::drawing_workspace::enter(app, false);
+    }
+    app.model_workspace = ModelWorkspace::Design;
     let ws = if workspace == "sim" {
         SimWorkspace::Structural
     } else if let Some(key) = workspace.strip_prefix("sim:") {
@@ -355,14 +393,63 @@ pub(crate) fn remember_view(app: &mut crate::SolveApp, view: u64) {
 /// Project committed local focus. This is presentation and receiver state, never an edit.
 /// It deliberately leaves the current sketch/tool and every view camera untouched.
 pub(crate) fn apply_focused_view(app: &mut crate::SolveApp, view: &tanit_views::DesignView) -> Result<(), String> {
+    use tanit_engine::doc::project_model::EnvironmentKind;
     use tanit_views::ViewKind;
     if !app.preferences.workspace_follows_view {
         return Ok(());
     }
-    if view.kind == ViewKind::Sheet {
-        crate::sheet_views::focus(app, view)?;
-    } else if view.kind == ViewKind::Render {
-        crate::render_workspace::focus_view_framing(app, view.id);
+    match view.kind {
+        ViewKind::Data => {
+            if crate::render_workspace::active(app) {
+                let _ = crate::render_workspace::enter(app, false);
+            }
+            if crate::drawing_workspace::active(app) {
+                let _ = crate::drawing_workspace::enter(app, false);
+            }
+            app.sim.open_panel = None;
+            if app.project.active_document().is_none_or(|d| d.environment != EnvironmentKind::Data) {
+                if let Some(doc_id) = app.project.environment(EnvironmentKind::Data).and_then(|e| e.documents.first()).map(|d| d.id.clone()) {
+                    app.project.activate_document(&doc_id);
+                } else {
+                    let doc_id = app.project.create_document(EnvironmentKind::Data, None, None).id.clone();
+                    app.project.activate_document(&doc_id);
+                }
+            }
+        }
+        ViewKind::Sheet => {
+            if crate::render_workspace::active(app) {
+                let _ = crate::render_workspace::enter(app, false);
+            }
+            app.sim.open_panel = None;
+            if app.project.active_document().is_some_and(|d| d.environment != EnvironmentKind::Cad) {
+                crate::project_tree::switch_or_create_environment(app, EnvironmentKind::Cad);
+            }
+            crate::sheet_views::focus(app, view)?;
+        }
+        ViewKind::Render => {
+            if crate::drawing_workspace::active(app) {
+                let _ = crate::drawing_workspace::enter(app, false);
+            }
+            app.sim.open_panel = None;
+            if app.project.active_document().is_some_and(|d| d.environment != EnvironmentKind::Cad) {
+                crate::project_tree::switch_or_create_environment(app, EnvironmentKind::Cad);
+            }
+            if !crate::render_workspace::active(app) {
+                let _ = crate::render_workspace::enter(app, true);
+            }
+            crate::render_workspace::focus_view_framing(app, view.id);
+        }
+        ViewKind::Model | ViewKind::Animation => {
+            if crate::render_workspace::active(app) {
+                let _ = crate::render_workspace::enter(app, false);
+            }
+            if crate::drawing_workspace::active(app) {
+                let _ = crate::drawing_workspace::enter(app, false);
+            }
+            if app.project.active_document().is_some_and(|d| d.environment == EnvironmentKind::Data) {
+                crate::project_tree::switch_or_create_environment(app, EnvironmentKind::Cad);
+            }
+        }
     }
     let home = crate::documents::view_workspace(view.kind);
     let current_workspace = if drawing_tab(&app.ui.tab) {
@@ -567,6 +654,14 @@ fn focus_workspace(app: &mut crate::SolveApp, workspace: &str) -> Result<(), Str
             "animation" => ModelWorkspace::Animation,
             _ => ModelWorkspace::Design,
         };
+    } else {
+        app.model_workspace = ModelWorkspace::Design;
+        if kind == ViewKind::Sheet && crate::render_workspace::active(app) {
+            let _ = crate::render_workspace::enter(app, false);
+        }
+        if kind == ViewKind::Render && crate::drawing_workspace::active(app) {
+            let _ = crate::drawing_workspace::enter(app, false);
+        }
     }
     crate::sketch_view::sync(app)?;
     let origin = app.view_windows.current_window();
@@ -717,6 +812,30 @@ pub fn view_accent_tab(kind: &str) -> &'static str {
         "Render" => "RENDER",
         _ => "MODEL",
     }
+}
+
+/// Returns `true` when `cmd_id` is CFD-only and should stay hidden in non-CFD SIM workspaces
+/// (such as Structural FEM).
+pub fn sim_command_hidden_for_workspace(app: &crate::SolveApp, cmd_id: &str) -> bool {
+    if !sim_active(app) || app.sim_workspace == SimWorkspace::Cfd {
+        return false;
+    }
+    matches!(
+        cmd_id,
+        "sim.cfd_setup"
+            | "sim.fluid_material"
+            | "sim.fluid_section_1d"
+            | "sim.flow_equation"
+            | "sim.flux_equation"
+            | "sim.solver_cfd"
+            | "sim.cfd_examples"
+            | "sim.initial_flow_velocity"
+            | "sim.initial_pressure"
+            | "sim.flow_inlet_bc"
+            | "sim.flow_outlet_bc"
+            | "sim.flow_wall_bc"
+            | "sim.flow_velocity_bc"
+    )
 }
 
 /// The stroke colour of a design view kind's icon in the Tabs board: its fill in the light theme
@@ -1444,16 +1563,18 @@ pub const SECTIONS: &[Section] = &[
     Section { tab: "WELDMENTS", panel: "MODIFY", promoted: 1, ids: &["frame.rotate_member", "frame.trim"] },
     Section { tab: "WELDMENTS", panel: "CONFIGURE", promoted: 2, ids: CONFIGURE },
     // SIM Sections
-    Section { tab: "SIM MODEL", panel: "ANALYSIS", promoted: 1, ids: &["sim.new_analysis"] },
+    Section { tab: "SIM MODEL", panel: "ANALYSIS", promoted: 2, ids: &["sim.new_analysis", "sim.cfd_setup"] },
     Section { tab: "SIM MODEL", panel: "MATERIALS", promoted: 4, ids: &["sim.solid_material", "sim.non_linear_mechanical_material", "sim.reinforced_material", "sim.material_editor", "sim.fluid_material"] },
     Section { tab: "SIM MODEL", panel: "GEOMETRY", promoted: 4, ids: &["sim.beam_cross_section", "sim.beam_rotation", "sim.shell_plate_thickness", "sim.fluid_section_1d"] },
     Section { tab: "SIM MODEL", panel: "FEATURES", promoted: 3, ids: &["sim.plane_mpc", "sim.section_print_feature", "sim.local_coordinate_system"] },
     Section { tab: "SIM CONSTRAINTS", panel: "SUPPORT", promoted: 3, ids: &["sim.fixed_bc", "sim.displacement_bc", "sim.rigid_body_constraint"] },
     Section { tab: "SIM CONSTRAINTS", panel: "CONTACT", promoted: 3, ids: &["sim.contact_constraint", "sim.tie_constraint", "sim.spring_bc"] },
+    Section { tab: "SIM CONSTRAINTS", panel: "DYNAMIC", promoted: 2, ids: &["sim.dynamic_initial_velocity", "sim.dynamic_rigid_wall"] },
     Section { tab: "SIM LOADS", panel: "FORCE", promoted: 2, ids: &["sim.force_load", "sim.pressure_load"] },
     Section { tab: "SIM LOADS", panel: "BODY", promoted: 2, ids: &["sim.centrifugal_load", "sim.gravity_load"] },
+    Section { tab: "SIM LOADS", panel: "DYNAMIC", promoted: 2, ids: &["sim.dynamic_crash_event", "sim.dynamic_explosion_load"] },
     Section { tab: "SIM FLOW BCS", panel: "INITIAL", promoted: 2, ids: &["sim.initial_flow_velocity", "sim.initial_pressure"] },
-    Section { tab: "SIM FLOW BCS", panel: "BOUNDARY", promoted: 1, ids: &["sim.flow_velocity_bc"] },
+    Section { tab: "SIM FLOW BCS", panel: "BOUNDARY", promoted: 4, ids: &["sim.flow_inlet_bc", "sim.flow_outlet_bc", "sim.flow_wall_bc", "sim.flow_velocity_bc"] },
     Section { tab: "SIM THERMAL BCS", panel: "INITIAL", promoted: 1, ids: &["sim.initial_temperature"] },
     Section { tab: "SIM THERMAL BCS", panel: "BOUNDARY", promoted: 2, ids: &["sim.temperature_bc", "sim.heat_flux_load"] },
     Section { tab: "SIM THERMAL BCS", panel: "SOURCE", promoted: 1, ids: &["sim.body_heat_source"] },
@@ -1472,7 +1593,7 @@ pub const SECTIONS: &[Section] = &[
         "sim.heat_equation", "sim.electrostatic_equation", "sim.electricforce_equation", "sim.magnetodynamic_equation",
         "sim.magnetodynamic_2d_equation", "sim.static_current_equation"
     ] },
-    Section { tab: "SIM SOLVE", panel: "SOLVERS", promoted: 4, ids: &["sim.solver_calculix", "sim.solver_mystran", "sim.solver_z88", "sim.solver_elmer"] },
+    Section { tab: "SIM SOLVE", panel: "SOLVERS", promoted: 6, ids: &["sim.solver_calculix", "sim.solver_opencourant", "sim.solver_cfd", "sim.solver_mystran", "sim.solver_z88", "sim.solver_elmer"] },
     Section { tab: "SIM SOLVE", panel: "RUN", promoted: 2, ids: &["sim.solver_job_control", "sim.run_solver"] },
     Section { tab: "SIM EQUATIONS", panel: "MECHANICAL", promoted: 2, ids: &["sim.elasticity_equation", "sim.deformation_equation"] },
     Section { tab: "SIM EQUATIONS", panel: "FLUID", promoted: 2, ids: &["sim.flow_equation", "sim.flux_equation"] },
@@ -1481,7 +1602,7 @@ pub const SECTIONS: &[Section] = &[
         "sim.electrostatic_equation", "sim.electricforce_equation", "sim.magnetodynamic_equation",
         "sim.magnetodynamic_2d_equation", "sim.static_current_equation"
     ] },
-    Section { tab: "SIM SOLVERS", panel: "CONTROLLERS", promoted: 4, ids: &["sim.solver_elmer", "sim.solver_calculix", "sim.solver_mystran", "sim.solver_z88"] },
+    Section { tab: "SIM SOLVERS", panel: "CONTROLLERS", promoted: 6, ids: &["sim.solver_elmer", "sim.solver_calculix", "sim.solver_opencourant", "sim.solver_cfd", "sim.solver_mystran", "sim.solver_z88"] },
     Section { tab: "SIM JOB", panel: "RUN", promoted: 2, ids: &["sim.solver_job_control", "sim.run_solver"] },
     Section { tab: "SIM MONITOR", panel: "RESULTS", promoted: 2, ids: &["sim.show_result", "sim.purge_results"] },
     Section { tab: "SIM RESULTS", panel: "PIPELINE", promoted: 4, ids: &["sim.purge_results", "sim.show_result", "sim.post_pipeline_from_result", "sim.pipeline_branch"] },
@@ -1499,10 +1620,10 @@ pub const SECTIONS: &[Section] = &[
     Section { tab: "SIM VISUALIZE", panel: "CHARTS", promoted: 3, ids: &["sim.create_lineplot", "sim.create_histogram", "sim.create_table"] },
     Section { tab: "SIM MANAGE", panel: "VIEW", promoted: 2, ids: &["sim.clipping_plane_on_face", "sim.remove_all_clipping_planes"] },
     Section { tab: "SIM MANAGE", panel: "MESH INFO", promoted: 3, ids: &["sim.clear_fem_mesh", "sim.clear_mesh_groups", "sim.display_mesh_info"] },
-    Section { tab: "SIM MANAGE", panel: "EXAMPLES", promoted: 1, ids: &["sim.fem_examples"] },
+    Section { tab: "SIM MANAGE", panel: "EXAMPLES", promoted: 3, ids: &["sim.fem_examples", "sim.cfd_examples", "sim.opencourant_examples"] },
     Section { tab: "SIM UTILITIES", panel: "VIEW", promoted: 2, ids: &["sim.clipping_plane_on_face", "sim.remove_all_clipping_planes"] },
     Section { tab: "SIM UTILITIES", panel: "MESH", promoted: 3, ids: &["sim.clear_fem_mesh", "sim.clear_mesh_groups", "sim.display_mesh_info"] },
-    Section { tab: "SIM UTILITIES", panel: "EXAMPLES", promoted: 1, ids: &["sim.fem_examples"] },
+    Section { tab: "SIM UTILITIES", panel: "EXAMPLES", promoted: 3, ids: &["sim.fem_examples", "sim.cfd_examples", "sim.opencourant_examples"] },
 ];
 
 const LEGACY_SURFACE_CREATE: Section =
@@ -1953,11 +2074,11 @@ pub fn visible_tabs(app: &crate::SolveApp) -> Vec<&'static str> {
     if assembly_active(app) {
         return ASSEMBLY_TABS.to_vec();
     }
-    if animation_active(app) {
-        return Vec::new();
-    }
     if sim_active(app) {
         return app.sim_workspace.tabs().to_vec();
+    }
+    if animation_active(app) {
+        return Vec::new();
     }
     let active_env = app.project.active_document().map(|d| d.environment).unwrap_or(tanit_engine::doc::project_model::EnvironmentKind::Cad);
     if app.docs.views.active().kind != tanit_views::ViewKind::Model {

@@ -7,9 +7,11 @@
 //! - **Draggable & vertically resizable** themed min/max contour legend window anchored left of the View Cube
 //!   whose tick labels scale dynamically as the legend expands toward the bottom of the viewport
 
+use std::collections::HashMap;
+
 use egui::{Color32, Mesh, Pos2, Rect, Sense, Stroke, Vec2, epaint::Vertex};
 use tanit_engine::doc::project_model::{EnvironmentDocumentData, EnvironmentKind};
-use tanit_engine::doc::sim_study::{ConstraintKind, LoadKind, SimulationStudy};
+use tanit_engine::doc::sim_study::{ConstraintKind, LoadKind, SimGeomKind, SimGeomRef, SimulationStudy, StudyStatus};
 use tanit_theme::Tokens;
 
 use crate::SolveApp;
@@ -23,6 +25,24 @@ const MAX_LEGEND_W: f32 = 320.0;
 /// Compute how many evenly spaced scalar tick labels fit cleanly inside a legend bar of height `bar_h`.
 pub fn legend_tick_count(bar_h: f32) -> usize {
     ((bar_h / 42.0).round() as usize).clamp(3, 25)
+}
+
+/// Compute effective contour opacity (`0.0..=1.0`) for the 3D result mesh overlay.
+///
+/// Inside SIM it uses the user's configured transparency; when switching back to Design
+/// it drops to a subtle `20%` opacity ghost so the CAD geometry remains readable, and hides
+/// (`0.0`) once the CAD model is modified (`study_dirty`) so stale stress results never overlap
+/// edited geometry.
+pub fn effective_contour_alpha(in_sim: bool, study_dirty: bool, user_transparency: f32) -> f32 {
+    if !in_sim {
+        if study_dirty {
+            0.0
+        } else {
+            (1.0 - user_transparency).clamp(0.15, 1.0).min(0.20)
+        }
+    } else {
+        (1.0 - user_transparency).clamp(0.15, 1.0)
+    }
 }
 
 /// Return the currently active [`SimulationStudy`], if any.
@@ -311,11 +331,11 @@ fn basis_for_normal(n: [f32; 3]) -> ([f32; 3], [f32; 3], [f32; 3]) {
     (u, v, w)
 }
 
-/// Measure local world units per screen pixel at `origin` so 3D glyphs keep crisp,
-/// consistent screen proportions at any zoom level without ever stretching.
-fn world_per_pixel(origin: [f32; 3], project: &impl Fn([f32; 3]) -> Option<(Pos2, f32)>) -> f32 {
+/// Measure pixels-per-world-unit at `origin` so 3D-world-sized arrows/blocks keep clean
+/// screen-space thickness without ever shrinking into specks or stretching out of proportion.
+fn pixels_per_world(origin: [f32; 3], project: &impl Fn([f32; 3]) -> Option<(Pos2, f32)>) -> f32 {
     let Some((p0, _)) = project(origin) else {
-        return 0.25;
+        return 1.0;
     };
     let step = 1.0_f32;
     let mut max_px = 0.0_f32;
@@ -324,7 +344,7 @@ fn world_per_pixel(origin: [f32; 3], project: &impl Fn([f32; 3]) -> Option<(Pos2
             max_px = max_px.max((p1 - p0).length());
         }
     }
-    if max_px > 1e-4 { (step / max_px).clamp(0.01, 50.0) } else { 0.25 }
+    if max_px > 1e-5 { max_px / step } else { 1.0 }
 }
 
 /// Filter sample positions so glyphs do not overlap closer than `min_px` on screen.
@@ -402,14 +422,14 @@ fn draw_3d_constraint_block(
     }
 }
 
-/// Draw a compact, crisp 3D shaded solid arrow pointing along `dir` with its tip anchored at `tip`.
+/// Draw a 3D shaded solid arrow pointing along `dir` with its tip anchored at `tip`.
 fn draw_3d_arrow(
     painter: &egui::Painter,
     tip: [f32; 3],
     dir: [f32; 3],
     total_len: f32,
-    shaft_r: f32,
-    head_r: f32,
+    shaft_r_world: f32,
+    head_r_world: f32,
     base_color: Color32,
     project: &impl Fn([f32; 3]) -> Option<(Pos2, f32)>,
 ) {
@@ -428,11 +448,13 @@ fn draw_3d_arrow(
     let su = screen_vec / screen_len;
     let sn = Vec2::new(-su.y, su.x);
 
-    // Subtle dark halo for contrast against both bright and dark geometry.
+    let ppw = pixels_per_world(tip, project);
+    let hw_s = (shaft_r_world * ppw).clamp(1.6, 5.5);
+    let hw_h = (head_r_world * ppw).clamp(4.2, 13.0);
+
     let edge = Stroke::new(0.75, shade_color(base_color, 0.36));
 
     // Cylindrical shaded shaft (light top-half + shaded bottom-half).
-    let hw_s = shaft_r.max(1.6);
     let shaft_light = vec![p_tail, p_neck, p_neck + sn * hw_s, p_tail + sn * hw_s];
     let shaft_dark = vec![p_tail - sn * hw_s, p_neck - sn * hw_s, p_neck, p_tail];
     painter.add(egui::Shape::convex_polygon(shaft_light, shade_color(base_color, 1.15), Stroke::NONE));
@@ -442,7 +464,6 @@ fn draw_3d_arrow(
     painter.line_segment([p_tail - sn * hw_s, p_tail + sn * hw_s], edge);
 
     // Crisp 3D faceted cone arrowhead.
-    let hw_h = head_r.max(4.4);
     let head_light = vec![p_tip, p_neck, p_neck + sn * hw_h];
     let head_dark = vec![p_tip, p_neck - sn * hw_h, p_neck];
     painter.add(egui::Shape::convex_polygon(head_light, shade_color(base_color, 1.22), Stroke::NONE));
@@ -461,35 +482,33 @@ fn draw_constraint_glyphs(
     body_scale: f32,
     project: &impl Fn([f32; 3]) -> Option<(Pos2, f32)>,
 ) {
-    let spaced = filter_screen_spaced(samples, 16.0, project);
-    let max_world_pad = (body_scale * 0.045).clamp(0.8, 6.0);
-    for &(pos, normal) in &spaced {
-        let wpp = world_per_pixel(pos, project);
-        // Compact ~9 px square pad on screen, never exceeding `max_world_pad` in world units.
-        let half = (4.2 * wpp).min(max_world_pad).max(0.4);
-        let depth = (2.6 * wpp).min(max_world_pad * 0.65).max(0.25);
+    let spaced = filter_screen_spaced(samples, 14.0, project);
+    // Constraint 3D pad size scales dynamically with the 3D model's bounding diagonal (`body_scale`).
+    let half = (body_scale * 0.024).max(0.25);
+    let depth = (body_scale * 0.014).max(0.15);
 
+    for &(pos, normal) in &spaced {
         match kind {
             ConstraintKind::Fixed => {
                 draw_3d_constraint_block(painter, pos, normal, half, half, depth, color, project);
             }
             ConstraintKind::Pin => {
-                // Clean compact red 3D pad + crisp pin apex cone.
-                draw_3d_constraint_block(painter, pos, normal, half * 0.85, half * 0.85, depth * 0.75, color, project);
+                draw_3d_constraint_block(painter, pos, normal, half * 0.85, half * 0.85, depth * 0.8, color, project);
                 if let Some((p, _)) = project(pos) {
-                    let dot_r = 2.6;
+                    let ppw = pixels_per_world(pos, project);
+                    let dot_r = (body_scale * 0.012 * ppw).clamp(2.2, 6.0);
                     painter.circle_filled(p, dot_r, shade_color(color, 1.2));
-                    painter.circle_stroke(p, dot_r + 0.5, Stroke::new(0.8, shade_color(color, 0.35)));
+                    painter.circle_stroke(p, dot_r + 0.6, Stroke::new(0.8, shade_color(color, 0.35)));
                 }
             }
             ConstraintKind::Roller | ConstraintKind::Displacement => {
-                draw_3d_constraint_block(painter, pos, normal, half * 0.9, half * 0.9, depth * 0.75, color, project);
+                draw_3d_constraint_block(painter, pos, normal, half * 0.9, half * 0.9, depth * 0.8, color, project);
                 if let Some((p, _)) = project(pos) {
                     let n = norm3(normal);
-                    let tip = [pos[0] + n[0] * depth * 2.2, pos[1] + n[1] * depth * 2.2, pos[2] + n[2] * depth * 2.2];
+                    let tip = [pos[0] + n[0] * depth * 2.4, pos[1] + n[1] * depth * 2.4, pos[2] + n[2] * depth * 2.4];
                     if let Some((p2, _)) = project(tip) {
                         painter.line_segment([p, p2], Stroke::new(1.5, shade_color(color, 0.4)));
-                        painter.circle_filled(p2, 2.2, color);
+                        painter.circle_filled(p2, 2.4, color);
                     }
                 }
             }
@@ -520,6 +539,24 @@ fn draw_constraint_glyphs(
                     painter.line_segment([Pos2::new(p.x - 8.0, base_y), Pos2::new(p.x + 8.0, base_y)], Stroke::new(2.0, color));
                 }
             }
+            ConstraintKind::FlowInlet | ConstraintKind::FlowVelocity => {
+                let n = norm3(normal);
+                let arrow_len = (body_scale * 0.12).max(1.2);
+                draw_3d_arrow(painter, pos, [-n[0], -n[1], -n[2]], arrow_len, (body_scale * 0.006).max(0.08), (body_scale * 0.015).max(0.2), color, project);
+            }
+            ConstraintKind::FlowOutlet => {
+                let n = norm3(normal);
+                let arrow_len = (body_scale * 0.12).max(1.2);
+                draw_3d_arrow(painter, [pos[0] + n[0] * arrow_len, pos[1] + n[1] * arrow_len, pos[2] + n[2] * arrow_len], n, arrow_len, (body_scale * 0.006).max(0.08), (body_scale * 0.015).max(0.2), color, project);
+            }
+            ConstraintKind::InitialVelocity => {
+                let n = norm3(normal);
+                let arrow_len = (body_scale * 0.14).max(1.5);
+                draw_3d_arrow(painter, pos, n, arrow_len, (body_scale * 0.007).max(0.09), (body_scale * 0.017).max(0.22), color, project);
+            }
+            ConstraintKind::RigidWallImpact => {
+                draw_3d_constraint_block(painter, pos, normal, half * 1.4, half * 1.4, depth * 0.6, color, project);
+            }
             _ => {
                 if let Some((p, _)) = project(pos) {
                     painter.circle_filled(p, 4.5, color);
@@ -531,8 +568,461 @@ fn draw_constraint_glyphs(
     if let Some(&(first, _)) = spaced.first()
         && let Some((p, _)) = project(first)
     {
-        painter.text(Pos2::new(p.x, p.y + 13.0), egui::Align2::CENTER_TOP, label, egui::FontId::proportional(10.0), color);
+        painter.text(Pos2::new(p.x, p.y + 14.0), egui::Align2::CENTER_TOP, label, egui::FontId::proportional(10.0), color);
     }
+}
+
+fn face_boundary_edges(tris: &[[[f32; 3]; 3]]) -> Vec<([f32; 3], [f32; 3], [f32; 3])> {
+    let key = |p: [f32; 3]| -> (i64, i64, i64) {
+        ((p[0] * 1000.0).round() as i64, (p[1] * 1000.0).round() as i64, (p[2] * 1000.0).round() as i64)
+    };
+    let mut map: HashMap<((i64, i64, i64), (i64, i64, i64)), (usize, [f32; 3], [f32; 3], [f32; 3])> = HashMap::new();
+    for &[a, b, c] in tris {
+        let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let tn = norm3(cross3(ab, ac));
+        for (p0, p1) in [(a, b), (b, c), (c, a)] {
+            let k0 = key(p0);
+            let k1 = key(p1);
+            let ek = if k0 <= k1 { (k0, k1) } else { (k1, k0) };
+            map.entry(ek)
+                .and_modify(|e| e.0 += 1)
+                .or_insert((1, p0, p1, tn));
+        }
+    }
+    map.into_values()
+        .filter(|e| e.0 == 1)
+        .map(|(_, p0, p1, tn)| (p0, p1, tn))
+        .collect()
+}
+
+fn tri_light_factor(normal: [f32; 3]) -> f32 {
+    let l = norm3([0.36, -0.24, 0.90]);
+    let ndotl = (normal[0] * l[0] + normal[1] * l[1] + normal[2] * l[2]).abs();
+    0.70 + 0.42 * ndotl
+}
+
+fn draw_continuous_face_pad(
+    painter: &egui::Painter,
+    tris: &[[[f32; 3]; 3]],
+    ref_normal: [f32; 3],
+    pad_thick: f32,
+    base_color: Color32,
+    extrude: bool,
+    alpha_mult: f32,
+    project: &impl Fn([f32; 3]) -> Option<(Pos2, f32)>,
+) {
+    if tris.is_empty() {
+        return;
+    }
+    // Depth-sorted polygons (triangles and boundary side skirts).
+    let mut quads: Vec<(f32, Vec<Pos2>, Color32)> = Vec::with_capacity(tris.len() * 2);
+    let mut base_edges: Vec<(Pos2, Pos2)> = Vec::new();
+    let mut top_edges: Vec<(Pos2, Pos2)> = Vec::new();
+
+    for &[a, b, c] in tris {
+        let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let mut tn = norm3(cross3(ab, ac));
+        if extrude && (tn[0] * ref_normal[0] + tn[1] * ref_normal[1] + tn[2] * ref_normal[2]) < 0.0 && tris.len() <= 32 {
+            tn = [-tn[0], -tn[1], -tn[2]];
+        }
+        let col_top = shade_color(base_color, tri_light_factor(tn)).gamma_multiply(alpha_mult);
+        if extrude {
+            let a2 = [a[0] + tn[0] * pad_thick, a[1] + tn[1] * pad_thick, a[2] + tn[2] * pad_thick];
+            let b2 = [b[0] + tn[0] * pad_thick, b[1] + tn[1] * pad_thick, b[2] + tn[2] * pad_thick];
+            let c2 = [c[0] + tn[0] * pad_thick, c[1] + tn[1] * pad_thick, c[2] + tn[2] * pad_thick];
+            if let (Some((pa, za)), Some((pb, zb)), Some((pc, zc))) = (project(a2), project(b2), project(c2)) {
+                quads.push(((za + zb + zc) / 3.0, vec![pa, pb, pc], col_top));
+            }
+            if let (Some((pa, za)), Some((pb, zb)), Some((pc, zc))) = (project(a), project(b), project(c)) {
+                let col_bot = shade_color(base_color, 0.56).gamma_multiply(alpha_mult);
+                quads.push(((za + zb + zc) / 3.0, vec![pa, pb, pc], col_bot));
+            }
+        } else if let (Some((pa, za)), Some((pb, zb)), Some((pc, zc))) = (project(a), project(b), project(c)) {
+            quads.push(((za + zb + zc) / 3.0, vec![pa, pb, pc], col_top));
+        }
+    }
+
+    let boundary = face_boundary_edges(tris);
+    for (p0, p1, tn_raw) in boundary {
+        let mut tn = tn_raw;
+        if (tn[0] * ref_normal[0] + tn[1] * ref_normal[1] + tn[2] * ref_normal[2]) < 0.0 && tris.len() <= 32 {
+            tn = [-tn[0], -tn[1], -tn[2]];
+        }
+        let Some((b0, zb0)) = project(p0) else { continue };
+        let Some((b1, zb1)) = project(p1) else { continue };
+        base_edges.push((b0, b1));
+        if extrude {
+            let q0 = [p0[0] + tn[0] * pad_thick, p0[1] + tn[1] * pad_thick, p0[2] + tn[2] * pad_thick];
+            let q1 = [p1[0] + tn[0] * pad_thick, p1[1] + tn[1] * pad_thick, p1[2] + tn[2] * pad_thick];
+            if let (Some((t0, zt0)), Some((t1, zt1))) = (project(q0), project(q1)) {
+                let edge_dir = norm3([p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]]);
+                let side_n = norm3(cross3(edge_dir, tn));
+                let col_side = shade_color(base_color, tri_light_factor(side_n) * 0.84).gamma_multiply(alpha_mult);
+                quads.push(((zb0 + zb1 + zt0 + zt1) * 0.25, vec![b0, b1, t1, t0], col_side));
+                top_edges.push((t0, t1));
+            }
+        }
+    }
+
+    quads.sort_by(|x, y| y.0.partial_cmp(&x.0).unwrap_or(std::cmp::Ordering::Equal));
+    for (_, poly, col) in quads {
+        if poly.len() == 3 {
+            let mut m = Mesh::default();
+            for p in poly {
+                m.vertices.push(Vertex { pos: p, uv: Pos2::ZERO, color: col });
+            }
+            m.indices.extend_from_slice(&[0, 1, 2]);
+            painter.add(egui::Shape::mesh(m));
+        } else {
+            painter.add(egui::Shape::convex_polygon(poly, col, Stroke::NONE));
+        }
+    }
+
+    let rim_stroke = Stroke::new(1.25, shade_color(base_color, 0.42));
+    for (p0, p1) in base_edges {
+        painter.line_segment([p0, p1], rim_stroke);
+    }
+    for (p0, p1) in top_edges {
+        painter.line_segment([p0, p1], rim_stroke);
+    }
+}
+
+fn draw_continuous_edge_pad(
+    painter: &egui::Painter,
+    polyline: &[[f32; 3]],
+    normal: [f32; 3],
+    half_w: f32,
+    pad_thick: f32,
+    base_color: Color32,
+    project: &impl Fn([f32; 3]) -> Option<(Pos2, f32)>,
+) {
+    if polyline.len() < 2 {
+        return;
+    }
+    let n = norm3(normal);
+    let mut polys: Vec<(f32, Vec<Pos2>, Color32, Stroke)> = Vec::new();
+    let outline = Stroke::new(0.95, shade_color(base_color, 0.38));
+
+    for w in polyline.windows(2) {
+        let a = w[0];
+        let b = w[1];
+        let tangent = norm3([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+        let side = norm3(cross3(n, tangent));
+        let off_a0 = [a[0] - side[0] * half_w, a[1] - side[1] * half_w, a[2] - side[2] * half_w];
+        let off_a1 = [a[0] + side[0] * half_w, a[1] + side[1] * half_w, a[2] + side[2] * half_w];
+        let off_b0 = [b[0] - side[0] * half_w, b[1] - side[1] * half_w, b[2] - side[2] * half_w];
+        let off_b1 = [b[0] + side[0] * half_w, b[1] + side[1] * half_w, b[2] + side[2] * half_w];
+        let top_a0 = [off_a0[0] + n[0] * pad_thick, off_a0[1] + n[1] * pad_thick, off_a0[2] + n[2] * pad_thick];
+        let top_a1 = [off_a1[0] + n[0] * pad_thick, off_a1[1] + n[1] * pad_thick, off_a1[2] + n[2] * pad_thick];
+        let top_b0 = [off_b0[0] + n[0] * pad_thick, off_b0[1] + n[1] * pad_thick, off_b0[2] + n[2] * pad_thick];
+        let top_b1 = [off_b1[0] + n[0] * pad_thick, off_b1[1] + n[1] * pad_thick, off_b1[2] + n[2] * pad_thick];
+
+        if let (Some((p0, z0)), Some((p1, z1)), Some((p2, z2)), Some((p3, z3))) =
+            (project(top_a0), project(top_a1), project(top_b1), project(top_b0))
+        {
+            polys.push(((z0 + z1 + z2 + z3) * 0.25, vec![p0, p1, p2, p3], shade_color(base_color, 1.08), outline));
+        }
+        if let (Some((p0, z0)), Some((p1, z1)), Some((p2, z2)), Some((p3, z3))) =
+            (project(off_a0), project(off_b0), project(top_b0), project(top_a0))
+        {
+            polys.push(((z0 + z1 + z2 + z3) * 0.25, vec![p0, p1, p2, p3], shade_color(base_color, 0.72), outline));
+        }
+        if let (Some((p0, z0)), Some((p1, z1)), Some((p2, z2)), Some((p3, z3))) =
+            (project(off_a1), project(off_b1), project(top_b1), project(top_a1))
+        {
+            polys.push(((z0 + z1 + z2 + z3) * 0.25, vec![p0, p1, p2, p3], shade_color(base_color, 0.88), outline));
+        }
+    }
+
+    polys.sort_by(|x, y| y.0.partial_cmp(&x.0).unwrap_or(std::cmp::Ordering::Equal));
+    for (_, pts, fill, stroke) in polys {
+        painter.add(egui::Shape::convex_polygon(pts, fill, stroke));
+    }
+}
+
+fn body_surface_tris(body_surfaces: &[crate::sim::mesher::BodySurfaceMesh], body_name: &str, max_tris: usize) -> Vec<[[f32; 3]; 3]> {
+    let Some(surf) = body_surfaces.iter().find(|b| b.body_name == body_name) else {
+        return Vec::new();
+    };
+    surf.triangles
+        .iter()
+        .take(max_tris)
+        .filter_map(|&[a, b, c]| {
+            let pa = surf.positions.get(a)?;
+            let pb = surf.positions.get(b)?;
+            let pc = surf.positions.get(c)?;
+            Some([
+                [pa[0] as f32, pa[1] as f32, pa[2] as f32],
+                [pb[0] as f32, pb[1] as f32, pb[2] as f32],
+                [pc[0] as f32, pc[1] as f32, pc[2] as f32],
+            ])
+        })
+        .collect()
+}
+
+fn draw_constraint_ref_pad(
+    painter: &egui::Painter,
+    kind: ConstraintKind,
+    r: &SimGeomRef,
+    body_surfaces: &[crate::sim::mesher::BodySurfaceMesh],
+    color: Color32,
+    body_scale: f32,
+    project: &impl Fn([f32; 3]) -> Option<(Pos2, f32)>,
+) {
+    let pad_thick = (body_scale * 0.014).max(0.18);
+    let edge_half_w = (body_scale * 0.010).max(0.12);
+    let translucent = matches!(kind, ConstraintKind::RigidBody | ConstraintKind::Spring);
+
+    match r.kind {
+        SimGeomKind::Face => {
+            if !r.support_tris.is_empty() {
+                draw_continuous_face_pad(
+                    painter,
+                    &r.support_tris,
+                    r.normal,
+                    pad_thick,
+                    color,
+                    !translucent,
+                    if translucent { 0.35 } else { 0.92 },
+                    project,
+                );
+            } else {
+                let half = (body_scale * 0.024).max(0.25);
+                draw_3d_constraint_block(painter, r.point, r.normal, half, half, pad_thick, color, project);
+            }
+        }
+        SimGeomKind::Edge => {
+            if r.support_polyline.len() >= 2 {
+                draw_continuous_edge_pad(painter, &r.support_polyline, r.normal, edge_half_w, pad_thick, color, project);
+            } else {
+                let half = (body_scale * 0.02).max(0.22);
+                draw_3d_constraint_block(painter, r.point, r.normal, half, half, pad_thick, color, project);
+            }
+        }
+        SimGeomKind::Body => {
+            if !r.support_tris.is_empty() {
+                draw_continuous_face_pad(painter, &r.support_tris, r.normal, pad_thick, color, false, 0.42, project);
+            } else {
+                let tris = body_surface_tris(body_surfaces, &r.body_name, 4096);
+                if !tris.is_empty() {
+                    draw_continuous_face_pad(painter, &tris, r.normal, pad_thick, color, false, 0.42, project);
+                } else {
+                    let half = (body_scale * 0.03).max(0.35);
+                    draw_3d_constraint_block(painter, r.point, r.normal, half, half, pad_thick, color, project);
+                }
+            }
+        }
+        SimGeomKind::Vertex => {
+            if let Some((p, _)) = project(r.point) {
+                painter.circle_filled(p, 6.5, color.gamma_multiply(0.30));
+                painter.circle_filled(p, 4.4, color);
+                painter.circle_stroke(p, 6.2, Stroke::new(1.4, shade_color(color, 0.40)));
+            }
+        }
+    }
+
+    // Kind-specific accent symbol at the reference anchor.
+    if let Some((p, _)) = project(r.point) {
+        match kind {
+            ConstraintKind::Pin => {
+                let ppw = pixels_per_world(r.point, project);
+                let dot_r = (body_scale * 0.012 * ppw).clamp(2.5, 5.5);
+                painter.circle_filled(p, dot_r, shade_color(color, 1.25));
+                painter.circle_stroke(p, dot_r + 0.8, Stroke::new(1.0, shade_color(color, 0.35)));
+            }
+            ConstraintKind::Roller | ConstraintKind::Displacement => {
+                let n = norm3(r.normal);
+                let tip = [r.point[0] + n[0] * pad_thick * 2.5, r.point[1] + n[1] * pad_thick * 2.5, r.point[2] + n[2] * pad_thick * 2.5];
+                if let Some((p2, _)) = project(tip) {
+                    painter.line_segment([p, p2], Stroke::new(1.6, shade_color(color, 0.40)));
+                    painter.circle_filled(p2, 2.6, color);
+                }
+            }
+            ConstraintKind::RigidBody => {
+                let rad = 6.5;
+                let diamond = vec![Pos2::new(p.x, p.y - rad), Pos2::new(p.x + rad, p.y), Pos2::new(p.x, p.y + rad), Pos2::new(p.x - rad, p.y)];
+                painter.add(egui::Shape::convex_polygon(diamond, color, Stroke::new(1.1, shade_color(color, 0.4))));
+                let dash_stroke = Stroke::new(1.1, color);
+                for (ox, oy) in [(-14.0, -8.0), (14.0, -8.0), (-14.0, 8.0), (14.0, 8.0)] {
+                    let target = Pos2::new(p.x + ox, p.y + oy);
+                    draw_dashed_line(painter, p, target, 3.5, 2.5, dash_stroke);
+                    painter.circle_filled(target, 2.0, color);
+                }
+            }
+            ConstraintKind::Spring => {
+                let stroke = Stroke::new(1.6, color);
+                let mut prev = p;
+                for i in 1..=5 {
+                    let ox = if i % 2 == 0 { -5.0 } else { 5.0 };
+                    let next = Pos2::new(p.x + ox, p.y + (i as f32) * 3.2);
+                    painter.line_segment([prev, next], stroke);
+                    prev = next;
+                }
+                let base_y = p.y + 16.0;
+                painter.line_segment([Pos2::new(p.x - 8.0, base_y), Pos2::new(p.x + 8.0, base_y)], Stroke::new(2.0, color));
+            }
+            _ => {}
+        }
+    }
+}
+
+fn draw_load_ref_highlight(
+    painter: &egui::Painter,
+    r: &SimGeomRef,
+    body_surfaces: &[crate::sim::mesher::BodySurfaceMesh],
+    color: Color32,
+    project: &impl Fn([f32; 3]) -> Option<(Pos2, f32)>,
+) {
+    match r.kind {
+        SimGeomKind::Face | SimGeomKind::Body => {
+            let owned_tris: Vec<[[f32; 3]; 3]>;
+            let tris: &[[[f32; 3]; 3]] = if !r.support_tris.is_empty() {
+                &r.support_tris
+            } else if r.kind == SimGeomKind::Body {
+                owned_tris = body_surface_tris(body_surfaces, &r.body_name, 2048);
+                &owned_tris
+            } else {
+                &[]
+            };
+            if !tris.is_empty() {
+                let fill = color.gamma_multiply(0.28);
+                let mut m = Mesh::default();
+                for &[a, b, c] in tris {
+                    if let (Some((pa, _)), Some((pb, _)), Some((pc, _))) = (project(a), project(b), project(c)) {
+                        let base = m.vertices.len() as u32;
+                        m.vertices.push(Vertex { pos: pa, uv: Pos2::ZERO, color: fill });
+                        m.vertices.push(Vertex { pos: pb, uv: Pos2::ZERO, color: fill });
+                        m.vertices.push(Vertex { pos: pc, uv: Pos2::ZERO, color: fill });
+                        m.indices.extend_from_slice(&[base, base + 1, base + 2]);
+                    }
+                }
+                if !m.indices.is_empty() {
+                    painter.add(egui::Shape::mesh(m));
+                }
+                let rim = Stroke::new(2.0, color);
+                for (p0, p1, _) in face_boundary_edges(tris) {
+                    if let (Some((s0, _)), Some((s1, _))) = (project(p0), project(p1)) {
+                        painter.line_segment([s0, s1], rim);
+                    }
+                }
+            }
+        }
+        SimGeomKind::Edge => {
+            if r.support_polyline.len() >= 2 {
+                let halo = Stroke::new(5.5, color.gamma_multiply(0.32));
+                let core = Stroke::new(2.4, color);
+                for w in r.support_polyline.windows(2) {
+                    if let (Some((p0, _)), Some((p1, _))) = (project(w[0]), project(w[1])) {
+                        painter.line_segment([p0, p1], halo);
+                        painter.line_segment([p0, p1], core);
+                    }
+                }
+            }
+        }
+        SimGeomKind::Vertex => {
+            if let Some((p, _)) = project(r.point) {
+                painter.circle_filled(p, 8.5, color.gamma_multiply(0.30));
+                painter.circle_stroke(p, 6.0, Stroke::new(2.0, color));
+                painter.circle_filled(p, 3.0, color);
+            }
+        }
+    }
+}
+
+fn build_dense_load_candidates(refs: &[SimGeomRef]) -> Vec<([f32; 3], [f32; 3])> {
+    let mut raw: Vec<([f32; 3], [f32; 3])> = Vec::new();
+    for r in refs {
+        raw.push((r.point, r.normal));
+        if !r.support_tris.is_empty() {
+            let n_tris = r.support_tris.len();
+            if n_tris <= 32 {
+                // Subdivide triangles on coarse/planar CAD faces so close zoom fills cleanly.
+                let sub = (7usize).saturating_sub(n_tris / 8).clamp(3, 6);
+                for &[a, b, c] in &r.support_tris {
+                    for iu in 0..=sub {
+                        for iv in 0..=(sub - iu) {
+                            let u = (iu as f32 + 0.35) / (sub as f32 + 1.0);
+                            let v = (iv as f32 + 0.35) / (sub as f32 + 1.0);
+                            let w = 1.0 - u - v;
+                            if w >= 0.0 {
+                                let p = [
+                                    a[0] * w + b[0] * u + c[0] * v,
+                                    a[1] * w + b[1] * u + c[1] * v,
+                                    a[2] * w + b[2] * u + c[2] * v,
+                                ];
+                                raw.push((p, r.normal));
+                            }
+                        }
+                    }
+                }
+            } else {
+                let stride = (n_tris / 80).max(1);
+                for &[a, b, c] in r.support_tris.iter().step_by(stride) {
+                    let p = [(a[0] + b[0] + c[0]) / 3.0, (a[1] + b[1] + c[1]) / 3.0, (a[2] + b[2] + c[2]) / 3.0];
+                    raw.push((p, r.normal));
+                }
+            }
+        } else if r.support_polyline.len() >= 2 {
+            let mut cum = Vec::with_capacity(r.support_polyline.len());
+            cum.push(0.0_f32);
+            for w in r.support_polyline.windows(2) {
+                let d = ((w[1][0] - w[0][0]).powi(2) + (w[1][1] - w[0][1]).powi(2) + (w[1][2] - w[0][2]).powi(2)).sqrt();
+                cum.push(cum.last().copied().unwrap_or(0.0) + d);
+            }
+            let total = cum.last().copied().unwrap_or(0.0);
+            if total > 1e-6 {
+                let n_pts = 33usize;
+                for k in 0..n_pts {
+                    let s = total * (k as f32 / (n_pts - 1) as f32);
+                    let seg = cum.partition_point(|&d| d < s).saturating_sub(1).min(r.support_polyline.len() - 2);
+                    let d0 = cum[seg];
+                    let d1 = cum[seg + 1];
+                    let t = if (d1 - d0).abs() > 1e-6 { ((s - d0) / (d1 - d0)).clamp(0.0, 1.0) } else { 0.0 };
+                    let a = r.support_polyline[seg];
+                    let b = r.support_polyline[seg + 1];
+                    raw.push(([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], r.normal));
+                }
+            }
+        }
+        for &p in &r.samples {
+            raw.push((p, r.normal));
+        }
+    }
+    if raw.len() <= 2 {
+        return raw;
+    }
+    // Furthest-point ordering up to 96 points so zoomed-out keeps centered arrows and zoomed-in adds density evenly.
+    let target = raw.len().min(96);
+    let mut ordered = Vec::with_capacity(target);
+    let mut min_dist = vec![f32::INFINITY; raw.len()];
+    let mut chosen = 0usize;
+    for _ in 0..target {
+        let p = raw[chosen];
+        ordered.push(p);
+        min_dist[chosen] = -1.0;
+        let mut next_idx = 0usize;
+        let mut best_d = -1.0_f32;
+        for (i, &(q, _)) in raw.iter().enumerate() {
+            if min_dist[i] < 0.0 {
+                continue;
+            }
+            let d = (q[0] - p.0[0]).powi(2) + (q[1] - p.0[1]).powi(2) + (q[2] - p.0[2]).powi(2);
+            if d < min_dist[i] {
+                min_dist[i] = d;
+            }
+            if min_dist[i] > best_d {
+                best_d = min_dist[i];
+                next_idx = i;
+            }
+        }
+        if best_d <= 0.0 {
+            break;
+        }
+        chosen = next_idx;
+    }
+    ordered
 }
 
 fn draw_load_glyphs(
@@ -545,26 +1035,29 @@ fn draw_load_glyphs(
     body_scale: f32,
     project: &impl Fn([f32; 3]) -> Option<(Pos2, f32)>,
 ) {
-    let spaced = filter_screen_spaced(samples, 16.0, project);
-    let max_world_arrow = (body_scale * 0.28).clamp(3.0, 40.0);
+    // Filtering dense candidate positions at fixed 28 px separation yields fewer arrows zoomed out and many arrows zoomed in close.
+    let spaced = filter_screen_spaced(samples, 28.0, project);
+    // Load 3D arrow dimensions scale dynamically with the 3D model's bounding diagonal (`body_scale`).
+    let arrow_len = (body_scale * 0.14).max(1.5);
+    let shaft_r_world = (body_scale * 0.007).max(0.1);
+    let head_r_world = (body_scale * 0.018).max(0.25);
     let mut first_tail_2d: Option<Pos2> = None;
 
     for &(pos, _) in &spaced {
-        let wpp = world_per_pixel(pos, project);
-        // Clean ~32 px arrow in screen space, naturally foreshortened in 3D, never overly stretched.
-        let arrow_len = (32.0 * wpp).min(max_world_arrow).max(2.0);
         match kind {
             LoadKind::Centrifugal => {
                 if let Some((p, _)) = project(pos) {
-                    painter.circle_stroke(p, 14.0, Stroke::new(1.8, color));
-                    draw_arrow_2d(painter, Pos2::new(p.x + 14.0, p.y - 4.0), Pos2::new(p.x + 14.0, p.y + 4.0), color, 1.8, 7.0);
+                    let ppw = pixels_per_world(pos, project);
+                    let r = (body_scale * 0.06 * ppw).clamp(10.0, 26.0);
+                    painter.circle_stroke(p, r, Stroke::new(1.8, color));
+                    draw_arrow_2d(painter, Pos2::new(p.x + r, p.y - 4.0), Pos2::new(p.x + r, p.y + 4.0), color, 1.8, 7.0);
                     if first_tail_2d.is_none() {
-                        first_tail_2d = Some(Pos2::new(p.x, p.y - 16.0));
+                        first_tail_2d = Some(Pos2::new(p.x, p.y - r - 2.0));
                     }
                 }
             }
             _ => {
-                draw_3d_arrow(painter, pos, dir, arrow_len, 2.0, 4.8, color, project);
+                draw_3d_arrow(painter, pos, dir, arrow_len, shaft_r_world, head_r_world, color, project);
                 if first_tail_2d.is_none() {
                     let d = norm3(dir);
                     let tail = [pos[0] - d[0] * arrow_len, pos[1] - d[1] * arrow_len, pos[2] - d[2] * arrow_len];
@@ -581,7 +1074,7 @@ fn draw_load_glyphs(
 fn study_scale(study: &SimulationStudy) -> f32 {
     let mut min = [f64::INFINITY; 3];
     let mut max = [f64::NEG_INFINITY; 3];
-    for b in study.cad_links.iter().filter_map(|l| l.bounds) {
+    for b in study.cad_links.iter().filter(|l| l.included).filter_map(|l| l.bounds) {
         min[0] = min[0].min(b[0]);
         min[1] = min[1].min(b[1]);
         min[2] = min[2].min(b[2]);
@@ -626,11 +1119,13 @@ pub fn paint_sim_overlay(
         return;
     };
     let t = Tokens::get();
-    let any_body_hidden = !study.cad_links.is_empty() && study.cad_links.iter().any(|l| !app.session.body_visible(&l.body_name));
-    let show_solid_yellow = app.sim.show_mesh_wireframe && (any_body_hidden || app.sim.solid_mesh_display);
+    let in_sim = crate::workspace::sim_active(app);
+    let study_dirty = study.status == StudyStatus::DirtyGeometry;
+    let any_body_hidden = !study.cad_links.is_empty() && study.cad_links.iter().any(|l| l.included && !app.session.body_visible(&l.body_name));
+    let show_solid_yellow = in_sim && app.sim.show_mesh_wireframe && (any_body_hidden || app.sim.solid_mesh_display);
 
     // Advance live deformation animation if playing.
-    let anim_scale = if app.sim.anim_playing {
+    let anim_scale = if in_sim && app.sim.anim_playing {
         let dt = ui.ctx().input(|i| f64::from(i.stable_dt.min(0.1)));
         app.sim.anim_elapsed += dt;
         let fps = f64::from(app.sim.anim_fps.max(1.0));
@@ -652,8 +1147,10 @@ pub fn paint_sim_overlay(
         1.0
     };
 
+    let alpha_mult = effective_contour_alpha(in_sim, study_dirty, app.sim.result_transparency);
+
     if let Some(mesh) = &study.mesh_data {
-        let contour_values = if app.sim.show_results_contour {
+        let contour_values = if app.sim.show_results_contour && alpha_mult > 0.0 {
             study.results.as_ref().and_then(|r| {
                 app.sim
                     .active_result_field
@@ -666,7 +1163,7 @@ pub fn paint_sim_overlay(
             None
         };
 
-        let warp_active = contour_values.is_some() && (app.sim.warp_enabled || app.sim.anim_playing);
+        let warp_active = in_sim && contour_values.is_some() && (app.sim.warp_enabled || app.sim.anim_playing);
         let warp_mult = if warp_active { app.sim.warp_factor * anim_scale } else { 0.0 };
         let offsets = study.results.as_ref().map(|r| r.deformed_offsets.as_slice()).unwrap_or(&[]);
         let displaced_pos = |idx: usize, base: [f64; 3]| -> [f64; 3] {
@@ -682,11 +1179,6 @@ pub fn paint_sim_overlay(
         };
 
         let display_mode = app.sim.result_display_mode;
-        let alpha_mult = if contour_values.is_some() {
-            (1.0 - app.sim.result_transparency).clamp(0.15, 1.0)
-        } else {
-            1.0
-        };
         let draw_contour_faces = contour_values.is_some()
             && matches!(display_mode, crate::sim::ResultDisplayMode::Surface | crate::sim::ResultDisplayMode::SurfaceWithEdges);
         let draw_solid_mesh = (draw_contour_faces || (contour_values.is_none() && show_solid_yellow))
@@ -730,14 +1222,14 @@ pub fn paint_sim_overlay(
             sorted.sort_by(|x, y| y.0.partial_cmp(&x.0).unwrap_or(std::cmp::Ordering::Equal));
 
             let edge_stroke = if contour_values.is_some() {
-                Stroke::new(0.65, Color32::from_rgba_unmultiplied(15, 18, 22, 130))
+                Stroke::new(0.65, Color32::from_rgba_unmultiplied(15, 18, 22, 130).gamma_multiply(alpha_mult))
             } else {
                 Stroke::new(0.85, Color32::BLACK)
             };
             let draw_edges = if contour_values.is_some() {
-                display_mode == crate::sim::ResultDisplayMode::SurfaceWithEdges
+                in_sim && display_mode == crate::sim::ResultDisplayMode::SurfaceWithEdges
             } else {
-                app.sim.show_mesh_wireframe
+                in_sim && app.sim.show_mesh_wireframe
             };
             for (_, pts, cols) in sorted {
                 let mut tri_mesh = Mesh::default();
@@ -760,7 +1252,7 @@ pub fn paint_sim_overlay(
             for (idx, &n_raw) in mesh.nodes.iter().enumerate() {
                 let n = displaced_pos(idx, n_raw);
                 if let Some((p, _)) = project([n[0] as f32, n[1] as f32, n[2] as f32]) {
-                    let c = jet_color(vals[idx % vals.len()]);
+                    let c = jet_color(vals[idx % vals.len()]).gamma_multiply(alpha_mult);
                     painter.circle_filled(p, 2.5, c);
                 }
             }
@@ -781,15 +1273,15 @@ pub fn paint_sim_overlay(
                     project([nb[0] as f32, nb[1] as f32, nb[2] as f32]),
                     project([nc[0] as f32, nc[1] as f32, nc[2] as f32]),
                 ) {
-                    let ca = jet_color(vals[a % vals.len()]);
-                    let cb = jet_color(vals[b % vals.len()]);
-                    let cc = jet_color(vals[c % vals.len()]);
+                    let ca = jet_color(vals[a % vals.len()]).gamma_multiply(alpha_mult);
+                    let cb = jet_color(vals[b % vals.len()]).gamma_multiply(alpha_mult);
+                    let cc = jet_color(vals[c % vals.len()]).gamma_multiply(alpha_mult);
                     painter.line_segment([pa, pb], Stroke::new(1.0, ca));
                     painter.line_segment([pb, pc], Stroke::new(1.0, cb));
                     painter.line_segment([pc, pa], Stroke::new(1.0, cc));
                 }
             }
-        } else if app.sim.show_mesh_wireframe {
+        } else if in_sim && app.sim.show_mesh_wireframe {
             // Wireframe-only preview over a visible CAD body.
             let stroke = Stroke::new(0.9, t.mesh_accent.gamma_multiply(0.82));
             for seg in &mesh.wireframe_segments {
@@ -800,30 +1292,30 @@ pub fn paint_sim_overlay(
         }
     }
 
+    if !in_sim {
+        crate::shell::register_panel(app, "sim:legend", None);
+        return;
+    }
+
     let scale = study_scale(&study);
-    let constraint_color = t.error; // Red for constraints
+    let constraint_color = t.sim_constraint; // Exact #CF222E red for continuous constraint pads
     let load_color = t.agent_ok; // Green for loads
 
-    // 3. Constraints — distributed 3D RED clamp blocks/symbols (toggleable via Browser eye icon).
+    // 3. Constraints — continuous 3D RED (#CF222E) conformal pads over constrained faces/edges/bodies.
     if app.sim.show_constraints {
         for bc in &study.constraints {
-            let mut samples: Vec<([f32; 3], [f32; 3])> = Vec::new();
             if !bc.refs.is_empty() {
                 for r in &bc.refs {
-                    if r.samples.is_empty() {
-                        samples.push((r.point, r.normal));
-                    } else {
-                        for &p in &r.samples {
-                            samples.push((p, r.normal));
-                        }
-                    }
+                    draw_constraint_ref_pad(painter, bc.kind, r, &app.sim.body_surfaces, constraint_color, scale, &project);
+                }
+                if let Some(first) = bc.refs.first()
+                    && let Some((p, _)) = project(first.point)
+                {
+                    painter.text(Pos2::new(p.x, p.y + 14.0), egui::Align2::CENTER_TOP, &bc.name, egui::FontId::proportional(10.0), constraint_color);
                 }
             } else if let Some(pos) = bc.glyph_pos {
                 let n = bc.glyph_normal.unwrap_or([0.0, 0.0, -1.0]);
-                samples.push((pos, n));
-            }
-            if !samples.is_empty() {
-                draw_constraint_glyphs(painter, bc.kind, &samples, &bc.name, constraint_color, scale, &project);
+                draw_constraint_glyphs(painter, bc.kind, &[(pos, n)], &bc.name, constraint_color, scale, &project);
             }
         }
 
@@ -831,49 +1323,31 @@ pub fn paint_sim_overlay(
         if app.sim.open_panel == Some(crate::sim::panels::SimTaskPanel::Constraint)
             && !app.sim.constraint_draft.refs.is_empty()
         {
-            let mut samples = Vec::new();
+            let draft_col = constraint_color.gamma_multiply(0.88);
             for r in &app.sim.constraint_draft.refs {
-                if r.samples.is_empty() {
-                    samples.push((r.point, r.normal));
-                } else {
-                    for &p in &r.samples {
-                        samples.push((p, r.normal));
-                    }
-                }
+                draw_constraint_ref_pad(painter, app.sim.constraint_draft.kind, r, &app.sim.body_surfaces, draft_col, scale, &project);
             }
-            draw_constraint_glyphs(
-                painter,
-                app.sim.constraint_draft.kind,
-                &samples,
-                &app.sim.constraint_draft.name,
-                constraint_color.gamma_multiply(0.85),
-                scale,
-                &project,
-            );
+            if let Some(first) = app.sim.constraint_draft.refs.first()
+                && let Some((p, _)) = project(first.point)
+            {
+                painter.text(Pos2::new(p.x, p.y + 14.0), egui::Align2::CENTER_TOP, &app.sim.constraint_draft.name, egui::FontId::proportional(10.0), draft_col);
+            }
         }
     }
 
-    // 4. Loads — distributed 3D GREEN arrows (toggleable via Browser eye icon).
+    // 4. Loads — green geometry highlight + zoom-adaptive 3D GREEN arrows (toggleable via Browser eye icon).
     if app.sim.show_loads {
         for load in &study.loads {
             let dir = norm3(load.direction);
-            let mut samples: Vec<([f32; 3], [f32; 3])> = Vec::new();
+            let label = format!("{:.0} {}", load.magnitude, load.unit);
             if !load.refs.is_empty() {
                 for r in &load.refs {
-                    if r.samples.is_empty() {
-                        samples.push((r.point, r.normal));
-                    } else {
-                        for &p in &r.samples {
-                            samples.push((p, r.normal));
-                        }
-                    }
+                    draw_load_ref_highlight(painter, r, &app.sim.body_surfaces, load_color, &project);
                 }
+                let candidates = build_dense_load_candidates(&load.refs);
+                draw_load_glyphs(painter, load.kind, &candidates, dir, &label, load_color, scale, &project);
             } else if let Some(pos) = load.glyph_pos {
-                samples.push((pos, dir));
-            }
-            if !samples.is_empty() {
-                let label = format!("{:.0} {}", load.magnitude, load.unit);
-                draw_load_glyphs(painter, load.kind, &samples, dir, &label, load_color, scale, &project);
+                draw_load_glyphs(painter, load.kind, &[(pos, dir)], dir, &label, load_color, scale, &project);
             }
         }
 
@@ -881,28 +1355,62 @@ pub fn paint_sim_overlay(
         if app.sim.open_panel == Some(crate::sim::panels::SimTaskPanel::Load)
             && !app.sim.load_draft.refs.is_empty()
         {
-            let mut samples = Vec::new();
+            let draft_col = load_color.gamma_multiply(0.88);
             for r in &app.sim.load_draft.refs {
-                if r.samples.is_empty() {
-                    samples.push((r.point, r.normal));
-                } else {
-                    for &p in &r.samples {
-                        samples.push((p, r.normal));
-                    }
-                }
+                draw_load_ref_highlight(painter, r, &app.sim.body_surfaces, draft_col, &project);
             }
+            let candidates = build_dense_load_candidates(&app.sim.load_draft.refs);
             let dir = app.sim.load_draft.resolved_direction();
             let label = format!("{:.0} {}", app.sim.load_draft.magnitude, app.sim.load_draft.unit);
-            draw_load_glyphs(
-                painter,
-                app.sim.load_draft.kind,
-                &samples,
-                dir,
-                &label,
-                load_color.gamma_multiply(0.85),
-                scale,
-                &project,
+            draw_load_glyphs(painter, app.sim.load_draft.kind, &candidates, dir, &label, draft_col, scale, &project);
+        }
+        // Live preview while the OpenCourant panel is open: show blast detonation sphere or impact velocity arrow.
+        if app.sim.open_panel == Some(crate::sim::panels::SimTaskPanel::OpenCourant) {
+            let oc = &study.explicit_settings;
+            let is_blast = matches!(
+                oc.event_kind,
+                tanit_engine::doc::sim_study::DynamicEventKind::ExplosionBlast
+                    | tanit_engine::doc::sim_study::DynamicEventKind::ShockBlastImpulse
             );
+            if is_blast {
+                if let Some((p, _)) = project(oc.blast_origin_mm) {
+                    let blast_col = t.warning;
+                    painter.circle_filled(p, 6.0, blast_col);
+                    painter.circle_stroke(p, 14.0, Stroke::new(1.6, blast_col.gamma_multiply(0.75)));
+                    painter.circle_stroke(p, 24.0, Stroke::new(1.1, blast_col.gamma_multiply(0.45)));
+                    painter.text(
+                        Pos2::new(p.x, p.y - 28.0),
+                        egui::Align2::CENTER_BOTTOM,
+                        format!("Blast {:.1} kg TNT", oc.blast_tnt_kg),
+                        egui::FontId::proportional(10.5),
+                        blast_col,
+                    );
+                }
+            } else {
+                let v = [
+                    oc.initial_velocity_ms[0] as f32,
+                    oc.initial_velocity_ms[1] as f32,
+                    oc.initial_velocity_ms[2] as f32,
+                ];
+                let v_dir = norm3(v);
+                if let Some(b) = study.cad_links.iter().find_map(|l| l.bounds) {
+                    let center = [
+                        ((b[0] + b[3]) * 0.5) as f32,
+                        ((b[1] + b[4]) * 0.5) as f32,
+                        ((b[2] + b[5]) * 0.5) as f32,
+                    ];
+                    draw_3d_arrow(
+                        painter,
+                        [center[0] + v_dir[0] * scale * 0.25, center[1] + v_dir[1] * scale * 0.25, center[2] + v_dir[2] * scale * 0.25],
+                        v_dir,
+                        (scale * 0.18).max(2.0),
+                        (scale * 0.008).max(0.12),
+                        (scale * 0.02).max(0.3),
+                        t.warning,
+                        &project,
+                    );
+                }
+            }
         }
     }
 

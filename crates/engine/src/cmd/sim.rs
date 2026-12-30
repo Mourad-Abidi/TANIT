@@ -21,6 +21,7 @@ macro_rules! sim_cmd {
 pub static COMMANDS: &[CommandSpec] = &[
     // Structural & Model
     sim_cmd!("sim.new_analysis", "New Analysis", "new-analysis", "SIM MODEL", "ANALYSIS"),
+    sim_cmd!("sim.cfd_setup", "CFD Flow Setup", "solver-cfd", "SIM MODEL", "ANALYSIS"),
     sim_cmd!("sim.solid_material", "Solid Material", "solid-material", "SIM MODEL", "MATERIALS"),
     sim_cmd!("sim.non_linear_mechanical_material", "Non-Linear Mechanical Material", "non-linear-mechanical-material", "SIM MODEL", "MATERIALS"),
     sim_cmd!("sim.reinforced_material", "Reinforced Material (Concrete)", "reinforced-material", "SIM MODEL", "MATERIALS"),
@@ -41,11 +42,16 @@ pub static COMMANDS: &[CommandSpec] = &[
     sim_cmd!("sim.contact_constraint", "Contact Constraint", "contact-constraint", "SIM CONSTRAINTS", "CONTACT"),
     sim_cmd!("sim.tie_constraint", "Tie Constraint", "tie-constraint", "SIM CONSTRAINTS", "CONTACT"),
     sim_cmd!("sim.spring_bc", "Spring BC", "spring-bc", "SIM CONSTRAINTS", "CONTACT"),
+    sim_cmd!("sim.dynamic_initial_velocity", "Initial Velocity (Impact)", "force-load", "SIM CONSTRAINTS", "DYNAMIC"),
+    sim_cmd!("sim.dynamic_rigid_wall", "Rigid Impact Wall", "fixed-bc", "SIM CONSTRAINTS", "DYNAMIC"),
 
     // Flow BCs
     sim_cmd!("sim.initial_flow_velocity", "Initial Flow Velocity Condition", "initial-flow-velocity-condition", "SIM FLOW BCS", "INITIAL"),
     sim_cmd!("sim.initial_pressure", "Initial Pressure Condition", "initial-pressure-condition", "SIM FLOW BCS", "INITIAL"),
     sim_cmd!("sim.flow_velocity_bc", "Flow Velocity Boundary Condition", "flow-velocity-boundary-condition", "SIM FLOW BCS", "BOUNDARY"),
+    sim_cmd!("sim.flow_inlet_bc", "Flow Inlet BC", "flow-velocity-boundary-condition", "SIM FLOW BCS", "BOUNDARY"),
+    sim_cmd!("sim.flow_outlet_bc", "Flow Outlet BC", "initial-pressure-condition", "SIM FLOW BCS", "BOUNDARY"),
+    sim_cmd!("sim.flow_wall_bc", "Flow Wall BC", "fixed-bc", "SIM FLOW BCS", "BOUNDARY"),
 
     // Thermal BCs
     sim_cmd!("sim.initial_temperature", "Initial Temperature", "initial-temperature", "SIM THERMAL BCS", "INITIAL"),
@@ -67,6 +73,8 @@ pub static COMMANDS: &[CommandSpec] = &[
     sim_cmd!("sim.pressure_load", "Pressure Load", "pressure-load", "SIM LOADS", "FORCE"),
     sim_cmd!("sim.centrifugal_load", "Centrifugal Load", "centrifugal-load", "SIM LOADS", "BODY"),
     sim_cmd!("sim.gravity_load", "Gravity Load", "gravity-load", "SIM LOADS", "BODY"),
+    sim_cmd!("sim.dynamic_crash_event", "Crash / Impact Setup", "solver-opencourant", "SIM LOADS", "DYNAMIC"),
+    sim_cmd!("sim.dynamic_explosion_load", "Explosion / Blast Wave", "pressure-load", "SIM LOADS", "DYNAMIC"),
 
     // Mesh
     sim_cmd!("sim.mesh_netgen", "Mesh From Shape by Netgen", "mesh-from-shape-by-netgen", "SIM MESH", "GENERATE"),
@@ -100,6 +108,8 @@ pub static COMMANDS: &[CommandSpec] = &[
     sim_cmd!("sim.solver_mystran", "Solver Mystran", "solver-mystran", "SIM SOLVE", "SOLVERS"),
     sim_cmd!("sim.solver_z88", "Solver Z88", "solver-z88", "SIM SOLVE", "SOLVERS"),
     sim_cmd!("sim.solver_elmer", "Solver Elmer", "solver-elmer", "SIM SOLVE", "SOLVERS"),
+    sim_cmd!("sim.solver_cfd", "CFD Solver", "solver-cfd", "SIM SOLVE", "SOLVERS"),
+    sim_cmd!("sim.solver_opencourant", "Solver OpenCourant", "solver-opencourant", "SIM SOLVE", "SOLVERS"),
     sim_cmd!("sim.solver_job_control", "Solver Job Control", "solver-job-control", "SIM SOLVE", "RUN"),
     sim_cmd!("sim.run_solver", "Run Solver", "run-solver", "SIM SOLVE", "RUN"),
 
@@ -134,4 +144,6 @@ pub static COMMANDS: &[CommandSpec] = &[
     sim_cmd!("sim.clear_mesh_groups", "Clear Mesh Groups", "clear-mesh-groups", "SIM MANAGE", "MESH INFO"),
     sim_cmd!("sim.display_mesh_info", "Display Mesh Info", "display-mesh-info", "SIM MANAGE", "MESH INFO"),
     sim_cmd!("sim.fem_examples", "FEM Examples", "fem-examples", "SIM MANAGE", "EXAMPLES"),
+    sim_cmd!("sim.cfd_examples", "CFD Flow Examples", "solver-cfd", "SIM MANAGE", "EXAMPLES"),
+    sim_cmd!("sim.opencourant_examples", "OpenCourant Crash/Blast Example", "solver-opencourant", "SIM MANAGE", "EXAMPLES"),
 ];

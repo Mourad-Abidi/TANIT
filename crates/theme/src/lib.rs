@@ -1220,6 +1220,8 @@ pub struct Tokens {
     pub agent_ok: Color32,
     pub agent_busy: Color32,
     pub error: Color32,
+    /// Simulation structural constraint pads (#CF222E).
+    pub sim_constraint: Color32,
     pub warning: Color32,
     pub icon: Color32,
     pub timeline: Color32,

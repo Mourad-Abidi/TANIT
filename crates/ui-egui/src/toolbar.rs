@@ -2021,7 +2021,9 @@ impl<'n> RibbonPanels<'n> {
                         continue;
                     }
                     let Some((action, selected)) = command_action(node) else { continue };
-                    if action.availability == Availability::Hidden {
+                    if action.availability == Availability::Hidden
+                        || crate::workspace::sim_command_hidden_for_workspace(app, selected.id)
+                    {
                         continue;
                     }
                     let split = matches!(purpose, ActionSetPurpose::Split { default } if default == &node.id).then_some(set);
@@ -2988,7 +2990,7 @@ fn command_items(app: &SolveApp, commands: &[&'static tanit_engine::CommandSpec]
 
 fn catalog_item(app: &SolveApp, node: &Node) -> Option<ui_kit::Item> {
     let (a, command) = command_action(node)?;
-    if a.availability == Availability::Hidden {
+    if a.availability == Availability::Hidden || crate::workspace::sim_command_hidden_for_workspace(app, command.id) {
         return None;
     }
     let label = resolve(&a.label);

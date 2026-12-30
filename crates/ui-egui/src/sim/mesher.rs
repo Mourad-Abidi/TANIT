@@ -160,16 +160,27 @@ pub fn generate_body_conforming_mesh(
     params: &MeshParams,
     backend_label: &str,
 ) -> Result<SimMesh, String> {
-    let has_tris = surfaces.iter().any(|s| !s.positions.is_empty() && !s.triangles.is_empty());
+    let active_surfaces: Vec<&BodySurfaceMesh> = if bodies.is_empty() {
+        surfaces.iter().collect()
+    } else {
+        let matched: Vec<&BodySurfaceMesh> = surfaces
+            .iter()
+            .filter(|s| bodies.iter().any(|b| b.included && (b.body_id == s.body_id || b.body_name == s.body_name)))
+            .collect();
+        matched
+    };
+    let has_tris = active_surfaces.iter().any(|s| !s.positions.is_empty() && !s.triangles.is_empty());
     if !has_tris {
-        let mut mesh = MockMeshEngine.generate_mesh(bodies, params)?;
+        let active_bodies: Vec<CadBodyLink> = bodies.iter().filter(|b| b.included).cloned().collect();
+        let mesh_bodies = if active_bodies.is_empty() { bodies } else { &active_bodies };
+        let mut mesh = MockMeshEngine.generate_mesh(mesh_bodies, params)?;
         mesh.backend = backend_label.to_string();
         return Ok(mesh);
     }
 
     let target_size = params.global_size.max(0.5);
-    // Compute a welding tolerance scaled to the assembly bounding box.
-    let all_bounds: Vec<[f64; 6]> = surfaces.iter().map(|s| s.bounds).collect();
+    // Compute a welding tolerance scaled to the included bodies bounding box.
+    let all_bounds: Vec<[f64; 6]> = active_surfaces.iter().map(|s| s.bounds).collect();
     let diag = suggested_element_size(&all_bounds) * 15.0;
     let weld_tol = (diag * 1e-5).clamp(1e-5, 1e-2);
     let inv_tol = 1.0 / weld_tol;
@@ -196,7 +207,7 @@ pub fn generate_body_conforming_mesh(
     }
 
     let mut tris: Vec<[usize; 3]> = Vec::new();
-    for surf in surfaces {
+    for surf in active_surfaces {
         for &[a, b, c] in &surf.triangles {
             let (Some(&pa), Some(&pb), Some(&pc)) = (surf.positions.get(a), surf.positions.get(b), surf.positions.get(c)) else {
                 continue;

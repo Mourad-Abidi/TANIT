@@ -864,6 +864,8 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
             act("sim.ctx.activate_study", "Activate Study", "perspective").with(json!({"doc_id": doc_id, "study_id": study_id})),
             act("sim.solid_material", "Assign Material…", "solid-material"),
             act("sim.mesh_gmsh", "Mesh with Gmsh…", "mesh-from-shape-by-gmsh"),
+            act("sim.solver_cfd", "Open CFD Solver Panel…", "solver-cfd"),
+            act("sim.solver_opencourant", "Open OpenCourant Panel…", "solver-opencourant"),
             act("sim.run_solver", "Run Solver", "run-solver"),
             act("sim.ctx.duplicate_study", "Duplicate Study", "duplicate").with(json!({"doc_id": doc_id, "study_id": study_id})),
             act("sim.ctx.delete_study", "Delete Study", "delete").with(json!({"doc_id": doc_id, "study_id": study_id})),
@@ -888,16 +890,27 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
                     act("sim.display_mesh_info", "Display Mesh Info", "display-mesh-info"),
                     act("sim.clear_fem_mesh", "Clear Mesh", "delete"),
                 ],
-                "constraints" => vec![
-                    act("sim.fixed_bc", "Add Fixed Support", "fixed-bc"),
-                    act("sim.displacement_bc", "Add Displacement BC", "displacement-bc"),
-                    act("sim.spring_bc", "Add Spring BC", "spring-bc"),
-                    act("sim.ctx.clear_constraints", "Clear Constraints", "delete").with(ctx),
-                ],
+                "constraints" => {
+                    let is_cfd = app.sim_workspace == crate::workspace::SimWorkspace::Cfd;
+                    let mut items = Vec::new();
+                    if is_cfd {
+                        items.push(act("sim.flow_inlet_bc", "Add CFD Inlet BC", "flow-velocity-boundary-condition"));
+                        items.push(act("sim.flow_outlet_bc", "Add CFD Outlet BC", "initial-pressure-condition"));
+                        items.push(act("sim.flow_wall_bc", "Add CFD Wall BC", "fixed-bc"));
+                    } else {
+                        items.push(act("sim.fixed_bc", "Add Fixed Support", "fixed-bc"));
+                        items.push(act("sim.displacement_bc", "Add Displacement BC", "displacement-bc"));
+                        items.push(act("sim.spring_bc", "Add Spring BC", "spring-bc"));
+                        items.push(act("sim.dynamic_initial_velocity", "Add Impact Initial Velocity", "force-load"));
+                    }
+                    items.push(act("sim.ctx.clear_constraints", "Clear Constraints", "delete").with(ctx));
+                    items
+                }
                 "loads" => vec![
                     act("sim.force_load", "Add Force Load", "force-load"),
                     act("sim.pressure_load", "Add Pressure Load", "pressure-load"),
                     act("sim.gravity_load", "Add Gravity Load", "gravity-load"),
+                    act("sim.dynamic_explosion_load", "Add Explosion / Blast Wave", "pressure-load"),
                     act("sim.ctx.clear_loads", "Clear Loads", "delete").with(ctx),
                 ],
                 "results" => vec![
@@ -907,14 +920,28 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
                     act("sim.ctx.reset_legend", "Reset Legend Position", "refresh"),
                     act("sim.purge_results", "Purge Results", "purge-results"),
                 ],
-                _ => vec![
-                    act("sim.solver_calculix", "Open Solver Panel…", "solver-calculix"),
-                    act("sim.run_solver", "Run Solver", "run-solver"),
-                ],
+                _ => {
+                    if app.sim_workspace == crate::workspace::SimWorkspace::Cfd {
+                        vec![
+                            act("sim.cfd_setup", "Open CFD Flow Setup…", "cfd-setup"),
+                            act("sim.solver_cfd", "Open CFD Solver Panel…", "solver-cfd"),
+                            act("sim.run_solver", "Run Solver", "run-solver"),
+                        ]
+                    } else {
+                        vec![
+                            act("sim.solver_calculix", "Open Solver Panel…", "solver-calculix"),
+                            act("sim.solver_opencourant", "Open OpenCourant Explicit Panel…", "solver-opencourant"),
+                            act("sim.run_solver", "Run Solver", "run-solver"),
+                        ]
+                    }
+                }
             }
         }
         Target::SimItem { folder_key, item_name, .. } => match folder_key.as_str() {
             "geometry" | "fluid_domain" => vec![
+                act("sim.ctx.mesh_this_part", "Mesh This Part Only", "mesh-from-shape-by-gmsh").with(json!({"item_name": item_name})),
+                act("sim.ctx.toggle_part_included", "Include / Exclude from Mesh", "refresh").with(json!({"item_name": item_name})),
+                act("sim.ctx.include_all_parts", "Include All Parts", "display-mesh-info"),
                 act("sim.ctx.toggle_body_visibility", "Show / Hide Body", "eye").with(json!({"item_name": item_name})),
                 act("sim.solid_material", "Assign Material…", "solid-material"),
             ],

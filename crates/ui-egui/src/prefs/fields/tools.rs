@@ -88,6 +88,8 @@ macro_rules! tools_preferences {
             remember_dialog_values: bool = false, PAGE_TOOLS => check_id_help("prefs.remember_dialog_values", "prefs.remember_dialog_values.help");
             /// Optional folder override containing CalculiX, Elmer, Mystran, or Z88 executables.
             sim_calculix_path: String = String::new(), PAGE_TOOLS;
+            /// Optional executable path override for CFD solver (e.g. OpenFOAM `simpleFoam`/`pimpleFoam`).
+            sim_cfd_path: String = String::new(), PAGE_TOOLS;
             /// Optional executable path override for ElmerSolver.
             sim_elmer_path: String = String::new(), PAGE_TOOLS;
             /// Optional executable path override for Gmsh.
@@ -98,6 +100,8 @@ macro_rules! tools_preferences {
             sim_mystran_path: String = String::new(), PAGE_TOOLS;
             /// Optional executable path override for Netgen.
             sim_netgen_path: String = String::new(), PAGE_TOOLS;
+            /// Optional executable path override for OpenCourant explicit dynamic solver.
+            sim_opencourant_path: String = String::new(), PAGE_TOOLS;
             /// Optional folder containing solver executables (`ccx`, `ElmerSolver`, `mystran`, `z88r`). Empty uses `<exe_dir>/bin/`, `bin/`, and `PATH`.
             sim_solvers_dir: String = String::new(), PAGE_TOOLS;
             /// Optional executable path override for Z88 (`z88r`).
