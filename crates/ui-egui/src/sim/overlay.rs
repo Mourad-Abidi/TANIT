@@ -11,7 +11,7 @@ use std::collections::HashMap;
 
 use egui::{Color32, Mesh, Pos2, Rect, Sense, Stroke, Vec2, epaint::Vertex};
 use tanit_engine::doc::project_model::{EnvironmentDocumentData, EnvironmentKind};
-use tanit_engine::doc::sim_study::{ConstraintKind, LoadKind, SimGeomKind, SimGeomRef, SimulationStudy};
+use tanit_engine::doc::sim_study::{ConstraintKind, LoadKind, SimGeomKind, SimGeomRef, SimulationStudy, StudyStatus};
 use tanit_theme::Tokens;
 
 use crate::SolveApp;
@@ -25,6 +25,24 @@ const MAX_LEGEND_W: f32 = 320.0;
 /// Compute how many evenly spaced scalar tick labels fit cleanly inside a legend bar of height `bar_h`.
 pub fn legend_tick_count(bar_h: f32) -> usize {
     ((bar_h / 42.0).round() as usize).clamp(3, 25)
+}
+
+/// Compute effective contour opacity (`0.0..=1.0`) for the 3D result mesh overlay.
+///
+/// Inside SIM it uses the user's configured transparency; when switching back to Design
+/// it drops to a subtle `20%` opacity ghost so the CAD geometry remains readable, and hides
+/// (`0.0`) once the CAD model is modified (`study_dirty`) so stale stress results never overlap
+/// edited geometry.
+pub fn effective_contour_alpha(in_sim: bool, study_dirty: bool, user_transparency: f32) -> f32 {
+    if !in_sim {
+        if study_dirty {
+            0.0
+        } else {
+            (1.0 - user_transparency).clamp(0.15, 1.0).min(0.20)
+        }
+    } else {
+        (1.0 - user_transparency).clamp(0.15, 1.0)
+    }
 }
 
 /// Return the currently active [`SimulationStudy`], if any.
@@ -520,6 +538,24 @@ fn draw_constraint_glyphs(
                     let base_y = p.y + 16.0;
                     painter.line_segment([Pos2::new(p.x - 8.0, base_y), Pos2::new(p.x + 8.0, base_y)], Stroke::new(2.0, color));
                 }
+            }
+            ConstraintKind::FlowInlet | ConstraintKind::FlowVelocity => {
+                let n = norm3(normal);
+                let arrow_len = (body_scale * 0.12).max(1.2);
+                draw_3d_arrow(painter, pos, [-n[0], -n[1], -n[2]], arrow_len, (body_scale * 0.006).max(0.08), (body_scale * 0.015).max(0.2), color, project);
+            }
+            ConstraintKind::FlowOutlet => {
+                let n = norm3(normal);
+                let arrow_len = (body_scale * 0.12).max(1.2);
+                draw_3d_arrow(painter, [pos[0] + n[0] * arrow_len, pos[1] + n[1] * arrow_len, pos[2] + n[2] * arrow_len], n, arrow_len, (body_scale * 0.006).max(0.08), (body_scale * 0.015).max(0.2), color, project);
+            }
+            ConstraintKind::InitialVelocity => {
+                let n = norm3(normal);
+                let arrow_len = (body_scale * 0.14).max(1.5);
+                draw_3d_arrow(painter, pos, n, arrow_len, (body_scale * 0.007).max(0.09), (body_scale * 0.017).max(0.22), color, project);
+            }
+            ConstraintKind::RigidWallImpact => {
+                draw_3d_constraint_block(painter, pos, normal, half * 1.4, half * 1.4, depth * 0.6, color, project);
             }
             _ => {
                 if let Some((p, _)) = project(pos) {
@@ -1038,7 +1074,7 @@ fn draw_load_glyphs(
 fn study_scale(study: &SimulationStudy) -> f32 {
     let mut min = [f64::INFINITY; 3];
     let mut max = [f64::NEG_INFINITY; 3];
-    for b in study.cad_links.iter().filter_map(|l| l.bounds) {
+    for b in study.cad_links.iter().filter(|l| l.included).filter_map(|l| l.bounds) {
         min[0] = min[0].min(b[0]);
         min[1] = min[1].min(b[1]);
         min[2] = min[2].min(b[2]);
@@ -1083,11 +1119,13 @@ pub fn paint_sim_overlay(
         return;
     };
     let t = Tokens::get();
-    let any_body_hidden = !study.cad_links.is_empty() && study.cad_links.iter().any(|l| !app.session.body_visible(&l.body_name));
-    let show_solid_yellow = app.sim.show_mesh_wireframe && (any_body_hidden || app.sim.solid_mesh_display);
+    let in_sim = crate::workspace::sim_active(app);
+    let study_dirty = study.status == StudyStatus::DirtyGeometry;
+    let any_body_hidden = !study.cad_links.is_empty() && study.cad_links.iter().any(|l| l.included && !app.session.body_visible(&l.body_name));
+    let show_solid_yellow = in_sim && app.sim.show_mesh_wireframe && (any_body_hidden || app.sim.solid_mesh_display);
 
     // Advance live deformation animation if playing.
-    let anim_scale = if app.sim.anim_playing {
+    let anim_scale = if in_sim && app.sim.anim_playing {
         let dt = ui.ctx().input(|i| f64::from(i.stable_dt.min(0.1)));
         app.sim.anim_elapsed += dt;
         let fps = f64::from(app.sim.anim_fps.max(1.0));
@@ -1109,8 +1147,10 @@ pub fn paint_sim_overlay(
         1.0
     };
 
+    let alpha_mult = effective_contour_alpha(in_sim, study_dirty, app.sim.result_transparency);
+
     if let Some(mesh) = &study.mesh_data {
-        let contour_values = if app.sim.show_results_contour {
+        let contour_values = if app.sim.show_results_contour && alpha_mult > 0.0 {
             study.results.as_ref().and_then(|r| {
                 app.sim
                     .active_result_field
@@ -1123,7 +1163,7 @@ pub fn paint_sim_overlay(
             None
         };
 
-        let warp_active = contour_values.is_some() && (app.sim.warp_enabled || app.sim.anim_playing);
+        let warp_active = in_sim && contour_values.is_some() && (app.sim.warp_enabled || app.sim.anim_playing);
         let warp_mult = if warp_active { app.sim.warp_factor * anim_scale } else { 0.0 };
         let offsets = study.results.as_ref().map(|r| r.deformed_offsets.as_slice()).unwrap_or(&[]);
         let displaced_pos = |idx: usize, base: [f64; 3]| -> [f64; 3] {
@@ -1139,11 +1179,6 @@ pub fn paint_sim_overlay(
         };
 
         let display_mode = app.sim.result_display_mode;
-        let alpha_mult = if contour_values.is_some() {
-            (1.0 - app.sim.result_transparency).clamp(0.15, 1.0)
-        } else {
-            1.0
-        };
         let draw_contour_faces = contour_values.is_some()
             && matches!(display_mode, crate::sim::ResultDisplayMode::Surface | crate::sim::ResultDisplayMode::SurfaceWithEdges);
         let draw_solid_mesh = (draw_contour_faces || (contour_values.is_none() && show_solid_yellow))
@@ -1187,14 +1222,14 @@ pub fn paint_sim_overlay(
             sorted.sort_by(|x, y| y.0.partial_cmp(&x.0).unwrap_or(std::cmp::Ordering::Equal));
 
             let edge_stroke = if contour_values.is_some() {
-                Stroke::new(0.65, Color32::from_rgba_unmultiplied(15, 18, 22, 130))
+                Stroke::new(0.65, Color32::from_rgba_unmultiplied(15, 18, 22, 130).gamma_multiply(alpha_mult))
             } else {
                 Stroke::new(0.85, Color32::BLACK)
             };
             let draw_edges = if contour_values.is_some() {
-                display_mode == crate::sim::ResultDisplayMode::SurfaceWithEdges
+                in_sim && display_mode == crate::sim::ResultDisplayMode::SurfaceWithEdges
             } else {
-                app.sim.show_mesh_wireframe
+                in_sim && app.sim.show_mesh_wireframe
             };
             for (_, pts, cols) in sorted {
                 let mut tri_mesh = Mesh::default();
@@ -1217,7 +1252,7 @@ pub fn paint_sim_overlay(
             for (idx, &n_raw) in mesh.nodes.iter().enumerate() {
                 let n = displaced_pos(idx, n_raw);
                 if let Some((p, _)) = project([n[0] as f32, n[1] as f32, n[2] as f32]) {
-                    let c = jet_color(vals[idx % vals.len()]);
+                    let c = jet_color(vals[idx % vals.len()]).gamma_multiply(alpha_mult);
                     painter.circle_filled(p, 2.5, c);
                 }
             }
@@ -1238,15 +1273,15 @@ pub fn paint_sim_overlay(
                     project([nb[0] as f32, nb[1] as f32, nb[2] as f32]),
                     project([nc[0] as f32, nc[1] as f32, nc[2] as f32]),
                 ) {
-                    let ca = jet_color(vals[a % vals.len()]);
-                    let cb = jet_color(vals[b % vals.len()]);
-                    let cc = jet_color(vals[c % vals.len()]);
+                    let ca = jet_color(vals[a % vals.len()]).gamma_multiply(alpha_mult);
+                    let cb = jet_color(vals[b % vals.len()]).gamma_multiply(alpha_mult);
+                    let cc = jet_color(vals[c % vals.len()]).gamma_multiply(alpha_mult);
                     painter.line_segment([pa, pb], Stroke::new(1.0, ca));
                     painter.line_segment([pb, pc], Stroke::new(1.0, cb));
                     painter.line_segment([pc, pa], Stroke::new(1.0, cc));
                 }
             }
-        } else if app.sim.show_mesh_wireframe {
+        } else if in_sim && app.sim.show_mesh_wireframe {
             // Wireframe-only preview over a visible CAD body.
             let stroke = Stroke::new(0.9, t.mesh_accent.gamma_multiply(0.82));
             for seg in &mesh.wireframe_segments {
@@ -1255,6 +1290,11 @@ pub fn paint_sim_overlay(
                 }
             }
         }
+    }
+
+    if !in_sim {
+        crate::shell::register_panel(app, "sim:legend", None);
+        return;
     }
 
     let scale = study_scale(&study);
@@ -1323,6 +1363,54 @@ pub fn paint_sim_overlay(
             let dir = app.sim.load_draft.resolved_direction();
             let label = format!("{:.0} {}", app.sim.load_draft.magnitude, app.sim.load_draft.unit);
             draw_load_glyphs(painter, app.sim.load_draft.kind, &candidates, dir, &label, draft_col, scale, &project);
+        }
+        // Live preview while the OpenCourant panel is open: show blast detonation sphere or impact velocity arrow.
+        if app.sim.open_panel == Some(crate::sim::panels::SimTaskPanel::OpenCourant) {
+            let oc = &study.explicit_settings;
+            let is_blast = matches!(
+                oc.event_kind,
+                tanit_engine::doc::sim_study::DynamicEventKind::ExplosionBlast
+                    | tanit_engine::doc::sim_study::DynamicEventKind::ShockBlastImpulse
+            );
+            if is_blast {
+                if let Some((p, _)) = project(oc.blast_origin_mm) {
+                    let blast_col = t.warning;
+                    painter.circle_filled(p, 6.0, blast_col);
+                    painter.circle_stroke(p, 14.0, Stroke::new(1.6, blast_col.gamma_multiply(0.75)));
+                    painter.circle_stroke(p, 24.0, Stroke::new(1.1, blast_col.gamma_multiply(0.45)));
+                    painter.text(
+                        Pos2::new(p.x, p.y - 28.0),
+                        egui::Align2::CENTER_BOTTOM,
+                        format!("Blast {:.1} kg TNT", oc.blast_tnt_kg),
+                        egui::FontId::proportional(10.5),
+                        blast_col,
+                    );
+                }
+            } else {
+                let v = [
+                    oc.initial_velocity_ms[0] as f32,
+                    oc.initial_velocity_ms[1] as f32,
+                    oc.initial_velocity_ms[2] as f32,
+                ];
+                let v_dir = norm3(v);
+                if let Some(b) = study.cad_links.iter().find_map(|l| l.bounds) {
+                    let center = [
+                        ((b[0] + b[3]) * 0.5) as f32,
+                        ((b[1] + b[4]) * 0.5) as f32,
+                        ((b[2] + b[5]) * 0.5) as f32,
+                    ];
+                    draw_3d_arrow(
+                        painter,
+                        [center[0] + v_dir[0] * scale * 0.25, center[1] + v_dir[1] * scale * 0.25, center[2] + v_dir[2] * scale * 0.25],
+                        v_dir,
+                        (scale * 0.18).max(2.0),
+                        (scale * 0.008).max(0.12),
+                        (scale * 0.02).max(0.3),
+                        t.warning,
+                        &project,
+                    );
+                }
+            }
         }
     }
 

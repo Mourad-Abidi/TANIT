@@ -3,7 +3,7 @@
 use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
-use tanit_engine::doc::sim_study::MaterialAssignment;
+use tanit_engine::doc::sim_study::{FluidMaterialProps, MaterialAssignment};
 
 const MATERIALS_JSON: &str = include_str!("tanit_sim_materials.json");
 
@@ -101,4 +101,111 @@ pub fn match_cad_material(cad_name: &str) -> Option<&'static SimMaterialEntry> {
             }
             None
         })
+}
+
+/// Embedded engineering fluid catalog for CFD studies (Air, Water, Oils, Gases, Coolants).
+pub fn fluid_catalog() -> &'static [FluidMaterialProps] {
+    static FLUIDS: OnceLock<Vec<FluidMaterialProps>> = OnceLock::new();
+    FLUIDS.get_or_init(|| {
+        vec![
+            FluidMaterialProps {
+                id: "fluid_air_20c".into(),
+                name: "Air (20 °C, 1 atm)".into(),
+                density_kg_m3: 1.204,
+                dynamic_viscosity_pa_s: 1.825e-5,
+                specific_heat_j_kgk: 1007.0,
+                thermal_conductivity_w_mk: 0.0257,
+                reference_pressure_pa: 101_325.0,
+                reference_temperature_k: 293.15,
+            },
+            FluidMaterialProps {
+                id: "fluid_water_20c".into(),
+                name: "Water (Liquid, 20 °C)".into(),
+                density_kg_m3: 998.2,
+                dynamic_viscosity_pa_s: 1.002e-3,
+                specific_heat_j_kgk: 4182.0,
+                thermal_conductivity_w_mk: 0.598,
+                reference_pressure_pa: 101_325.0,
+                reference_temperature_k: 293.15,
+            },
+            FluidMaterialProps {
+                id: "fluid_oil_sae30".into(),
+                name: "Engine Oil (SAE 30, 40 °C)".into(),
+                density_kg_m3: 876.0,
+                dynamic_viscosity_pa_s: 0.10,
+                specific_heat_j_kgk: 1960.0,
+                thermal_conductivity_w_mk: 0.145,
+                reference_pressure_pa: 101_325.0,
+                reference_temperature_k: 313.15,
+            },
+            FluidMaterialProps {
+                id: "fluid_glycol_50".into(),
+                name: "Ethylene Glycol / Water (50/50)".into(),
+                density_kg_m3: 1068.0,
+                dynamic_viscosity_pa_s: 3.20e-3,
+                specific_heat_j_kgk: 3300.0,
+                thermal_conductivity_w_mk: 0.40,
+                reference_pressure_pa: 101_325.0,
+                reference_temperature_k: 293.15,
+            },
+            FluidMaterialProps {
+                id: "fluid_nitrogen".into(),
+                name: "Nitrogen (N2, 20 °C)".into(),
+                density_kg_m3: 1.165,
+                dynamic_viscosity_pa_s: 1.76e-5,
+                specific_heat_j_kgk: 1040.0,
+                thermal_conductivity_w_mk: 0.0258,
+                reference_pressure_pa: 101_325.0,
+                reference_temperature_k: 293.15,
+            },
+            FluidMaterialProps {
+                id: "fluid_co2".into(),
+                name: "Carbon Dioxide (CO2, 20 °C)".into(),
+                density_kg_m3: 1.842,
+                dynamic_viscosity_pa_s: 1.47e-5,
+                specific_heat_j_kgk: 846.0,
+                thermal_conductivity_w_mk: 0.0162,
+                reference_pressure_pa: 101_325.0,
+                reference_temperature_k: 293.15,
+            },
+            FluidMaterialProps {
+                id: "fluid_jeta".into(),
+                name: "Jet-A / Kerosene Fuel".into(),
+                density_kg_m3: 804.0,
+                dynamic_viscosity_pa_s: 1.64e-3,
+                specific_heat_j_kgk: 2010.0,
+                thermal_conductivity_w_mk: 0.14,
+                reference_pressure_pa: 101_325.0,
+                reference_temperature_k: 293.15,
+            },
+            FluidMaterialProps {
+                id: "fluid_helium".into(),
+                name: "Helium (He, 20 °C)".into(),
+                density_kg_m3: 0.166,
+                dynamic_viscosity_pa_s: 1.96e-5,
+                specific_heat_j_kgk: 5193.0,
+                thermal_conductivity_w_mk: 0.151,
+                reference_pressure_pa: 101_325.0,
+                reference_temperature_k: 293.15,
+            },
+        ]
+    })
+}
+
+/// Convert a [`FluidMaterialProps`] entry into a [`MaterialAssignment`] so the study's
+/// `materials` list and Browser tree remain consistent for CFD studies.
+pub fn fluid_to_assignment(fluid: &FluidMaterialProps, target_body_ids: Vec<String>) -> MaterialAssignment {
+    MaterialAssignment {
+        id: fluid.id.clone(),
+        name: fluid.name.clone(),
+        youngs_modulus_mpa: 0.0,
+        poissons_ratio: 0.499,
+        density_kg_m3: fluid.density_kg_m3,
+        yield_strength_mpa: 0.0,
+        thermal_conductivity_w_mk: fluid.thermal_conductivity_w_mk,
+        expansion_coefficient_um_mk: 0.0,
+        reference_temperature_k: fluid.reference_temperature_k,
+        specific_heat_capacity_j_kgk: fluid.specific_heat_j_kgk,
+        target_body_ids,
+    }
 }

@@ -80,10 +80,21 @@ pub enum StructuralSubType {
     ModalFrequency,
     LinearBuckling,
     NonlinearStatic,
+    ExplicitCrashImpact,
+    ExplosionBlast,
+    DynamicImpactDrop,
 }
 
 impl StructuralSubType {
-    pub const ALL: [Self; 4] = [Self::StaticStress, Self::ModalFrequency, Self::LinearBuckling, Self::NonlinearStatic];
+    pub const ALL: [Self; 7] = [
+        Self::StaticStress,
+        Self::ModalFrequency,
+        Self::LinearBuckling,
+        Self::NonlinearStatic,
+        Self::ExplicitCrashImpact,
+        Self::ExplosionBlast,
+        Self::DynamicImpactDrop,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -91,6 +102,9 @@ impl StructuralSubType {
             Self::ModalFrequency => "Modal Frequency",
             Self::LinearBuckling => "Linear Buckling",
             Self::NonlinearStatic => "Nonlinear Static",
+            Self::ExplicitCrashImpact => "Explicit Crash / Impact",
+            Self::ExplosionBlast => "Explosion / Blast",
+            Self::DynamicImpactDrop => "Dynamic Drop / Transient",
         }
     }
 
@@ -100,8 +114,380 @@ impl StructuralSubType {
             Self::ModalFrequency => "Step 1: Modal",
             Self::LinearBuckling => "Step 1: Buckling",
             Self::NonlinearStatic => "Step 1: Nonlinear Static",
+            Self::ExplicitCrashImpact => "Step 1: Explicit Crash/Impact",
+            Self::ExplosionBlast => "Step 1: Explosion/Blast",
+            Self::DynamicImpactDrop => "Step 1: Dynamic Transient",
         }
     }
+}
+
+/// CFD flow regime selection.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CfdFlowRegime {
+    #[default]
+    SteadyIncompressible,
+    TransientIncompressible,
+    Compressible,
+    ThermalConvection,
+}
+
+impl CfdFlowRegime {
+    pub const ALL: [Self; 4] = [
+        Self::SteadyIncompressible,
+        Self::TransientIncompressible,
+        Self::Compressible,
+        Self::ThermalConvection,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::SteadyIncompressible => "Steady Incompressible (SIMPLE)",
+            Self::TransientIncompressible => "Transient Incompressible (PIMPLE)",
+            Self::Compressible => "Compressible Flow",
+            Self::ThermalConvection => "Thermal Buoyant Flow",
+        }
+    }
+
+    pub fn openfoam_solver(self) -> &'static str {
+        match self {
+            Self::SteadyIncompressible => "simpleFoam",
+            Self::TransientIncompressible => "pimpleFoam",
+            Self::Compressible => "rhoCentralFoam",
+            Self::ThermalConvection => "buoyantSimpleFoam",
+        }
+    }
+}
+
+/// Turbulence model for CFD studies.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CfdTurbulenceModel {
+    Laminar,
+    #[default]
+    KEpsilon,
+    KOmegaSst,
+    SpalartAllmaras,
+    LesSmagorinsky,
+}
+
+impl CfdTurbulenceModel {
+    pub const ALL: [Self; 5] = [
+        Self::Laminar,
+        Self::KEpsilon,
+        Self::KOmegaSst,
+        Self::SpalartAllmaras,
+        Self::LesSmagorinsky,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Laminar => "Laminar",
+            Self::KEpsilon => "k-ε (RANS)",
+            Self::KOmegaSst => "k-ω SST (RANS)",
+            Self::SpalartAllmaras => "Spalart-Allmaras",
+            Self::LesSmagorinsky => "LES (Smagorinsky)",
+        }
+    }
+
+    pub fn openfoam_name(self) -> &'static str {
+        match self {
+            Self::Laminar => "laminar",
+            Self::KEpsilon => "kEpsilon",
+            Self::KOmegaSst => "kOmegaSST",
+            Self::SpalartAllmaras => "SpalartAllmaras",
+            Self::LesSmagorinsky => "Smagorinsky",
+        }
+    }
+}
+
+/// Physical properties of the working fluid in a CFD study.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FluidMaterialProps {
+    pub id: String,
+    pub name: String,
+    pub density_kg_m3: f64,
+    pub dynamic_viscosity_pa_s: f64,
+    pub specific_heat_j_kgk: f64,
+    pub thermal_conductivity_w_mk: f64,
+    pub reference_pressure_pa: f64,
+    pub reference_temperature_k: f64,
+}
+
+impl Default for FluidMaterialProps {
+    fn default() -> Self {
+        Self {
+            id: "fluid_air_20c".into(),
+            name: "Air (20 °C, 1 atm)".into(),
+            density_kg_m3: 1.204,
+            dynamic_viscosity_pa_s: 1.825e-5,
+            specific_heat_j_kgk: 1007.0,
+            thermal_conductivity_w_mk: 0.0257,
+            reference_pressure_pa: 101_325.0,
+            reference_temperature_k: 293.15,
+        }
+    }
+}
+
+impl FluidMaterialProps {
+    /// Kinematic viscosity ν = μ / ρ in m²/s.
+    pub fn kinematic_viscosity(&self) -> f64 {
+        self.dynamic_viscosity_pa_s / self.density_kg_m3.max(1e-9)
+    }
+}
+
+/// Configuration for the dedicated CFD solver panel and study state.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CfdStudySettings {
+    #[serde(default)]
+    pub flow_regime: CfdFlowRegime,
+    #[serde(default)]
+    pub turbulence_model: CfdTurbulenceModel,
+    #[serde(default)]
+    pub fluid: FluidMaterialProps,
+    #[serde(default = "default_cfd_max_iter")]
+    pub max_iterations: u32,
+    #[serde(default = "default_cfd_end_time")]
+    pub end_time_s: f64,
+    #[serde(default = "default_cfd_dt")]
+    pub time_step_s: f64,
+    #[serde(default = "default_cfd_cfl")]
+    pub cfl_limit: f64,
+    #[serde(default = "default_cfd_tol")]
+    pub convergence_tol: f64,
+    #[serde(default = "default_cfd_relax_p")]
+    pub relax_pressure: f64,
+    #[serde(default = "default_cfd_relax_u")]
+    pub relax_velocity: f64,
+    #[serde(default = "default_cfd_gravity")]
+    pub gravity: [f64; 3],
+    #[serde(default = "default_cfd_ref_vel")]
+    pub reference_velocity_ms: [f64; 3],
+    #[serde(default)]
+    pub compressibility_mach: f64,
+}
+
+fn default_cfd_max_iter() -> u32 {
+    500
+}
+fn default_cfd_end_time() -> f64 {
+    1.0
+}
+fn default_cfd_dt() -> f64 {
+    0.005
+}
+fn default_cfd_cfl() -> f64 {
+    0.8
+}
+fn default_cfd_tol() -> f64 {
+    1.0e-5
+}
+fn default_cfd_relax_p() -> f64 {
+    0.3
+}
+fn default_cfd_relax_u() -> f64 {
+    0.7
+}
+fn default_cfd_gravity() -> [f64; 3] {
+    [0.0, 0.0, -9.81]
+}
+fn default_cfd_ref_vel() -> [f64; 3] {
+    [10.0, 0.0, 0.0]
+}
+
+impl Default for CfdStudySettings {
+    fn default() -> Self {
+        Self {
+            flow_regime: CfdFlowRegime::default(),
+            turbulence_model: CfdTurbulenceModel::default(),
+            fluid: FluidMaterialProps::default(),
+            max_iterations: default_cfd_max_iter(),
+            end_time_s: default_cfd_end_time(),
+            time_step_s: default_cfd_dt(),
+            cfl_limit: default_cfd_cfl(),
+            convergence_tol: default_cfd_tol(),
+            relax_pressure: default_cfd_relax_p(),
+            relax_velocity: default_cfd_relax_u(),
+            gravity: default_cfd_gravity(),
+            reference_velocity_ms: default_cfd_ref_vel(),
+            compressibility_mach: 0.03,
+        }
+    }
+}
+
+/// Dynamic event category for the OpenCourant explicit solver.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DynamicEventKind {
+    #[default]
+    CrashImpact,
+    ProjectileImpact,
+    ExplosionBlast,
+    ShockBlastImpulse,
+    CrushBuckling,
+}
+
+impl DynamicEventKind {
+    pub const ALL: [Self; 5] = [
+        Self::CrashImpact,
+        Self::ProjectileImpact,
+        Self::ExplosionBlast,
+        Self::ShockBlastImpulse,
+        Self::CrushBuckling,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::CrashImpact => "Vehicle / Structural Crash",
+            Self::ProjectileImpact => "High-Velocity Impact / Drop",
+            Self::ExplosionBlast => "Explosion / Blast Wave",
+            Self::ShockBlastImpulse => "Shock / Blast Impulse",
+            Self::CrushBuckling => "Dynamic Crush / Buckling",
+        }
+    }
+}
+
+/// Explosion / blast loading formulation for OpenCourant.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BlastEquationModel {
+    #[default]
+    ConwepAirBlast,
+    JwlDetonation,
+    LoadCurvePulse,
+}
+
+impl BlastEquationModel {
+    pub const ALL: [Self; 3] = [Self::ConwepAirBlast, Self::JwlDetonation, Self::LoadCurvePulse];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::ConwepAirBlast => "CONWEP Air Blast (Kingery-Bulmash)",
+            Self::JwlDetonation => "JWL Detonation EOS",
+            Self::LoadCurvePulse => "Triangular / Half-Sine Pulse",
+        }
+    }
+}
+
+/// Configuration for the OpenCourant explicit dynamic FEA solver (crash, impact, explosion).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OpenCourantSettings {
+    #[serde(default)]
+    pub event_kind: DynamicEventKind,
+    #[serde(default)]
+    pub blast_model: BlastEquationModel,
+    #[serde(default = "default_oc_end_time_ms")]
+    pub end_time_ms: f64,
+    #[serde(default = "default_oc_cfl")]
+    pub cfl_safety_factor: f64,
+    #[serde(default = "default_oc_frames")]
+    pub output_frames: u32,
+    #[serde(default)]
+    pub mass_scaling_enabled: bool,
+    #[serde(default = "default_oc_min_dt_us")]
+    pub min_time_step_us: f64,
+    #[serde(default = "default_oc_bv_lin")]
+    pub bulk_viscosity_linear: f64,
+    #[serde(default = "default_oc_bv_quad")]
+    pub bulk_viscosity_quadratic: f64,
+    #[serde(default = "default_oc_erosion")]
+    pub erosion_strain_limit: f64,
+    #[serde(default = "default_oc_friction")]
+    pub contact_friction: f64,
+    #[serde(default = "default_true")]
+    pub self_contact: bool,
+    #[serde(default = "default_oc_init_vel")]
+    pub initial_velocity_ms: [f64; 3],
+    #[serde(default = "default_oc_blast_origin")]
+    pub blast_origin_mm: [f32; 3],
+    #[serde(default = "default_oc_tnt_kg")]
+    pub blast_tnt_kg: f64,
+    #[serde(default = "default_up_normal")]
+    pub rigid_wall_normal: [f32; 3],
+    #[serde(default)]
+    pub rigid_wall_offset_mm: f64,
+    #[serde(default = "default_oc_damping")]
+    pub damping_ratio: f64,
+}
+
+fn default_oc_end_time_ms() -> f64 {
+    20.0
+}
+fn default_oc_cfl() -> f64 {
+    0.90
+}
+fn default_oc_frames() -> u32 {
+    40
+}
+fn default_oc_min_dt_us() -> f64 {
+    0.25
+}
+fn default_oc_bv_lin() -> f64 {
+    0.06
+}
+fn default_oc_bv_quad() -> f64 {
+    1.20
+}
+fn default_oc_erosion() -> f64 {
+    0.45
+}
+fn default_oc_friction() -> f64 {
+    0.25
+}
+fn default_true() -> bool {
+    true
+}
+fn default_oc_init_vel() -> [f64; 3] {
+    [0.0, 0.0, -15.0]
+}
+fn default_oc_blast_origin() -> [f32; 3] {
+    [0.0, 0.0, 150.0]
+}
+fn default_oc_tnt_kg() -> f64 {
+    2.5
+}
+fn default_oc_damping() -> f64 {
+    0.02
+}
+
+impl Default for OpenCourantSettings {
+    fn default() -> Self {
+        Self {
+            event_kind: DynamicEventKind::default(),
+            blast_model: BlastEquationModel::default(),
+            end_time_ms: default_oc_end_time_ms(),
+            cfl_safety_factor: default_oc_cfl(),
+            output_frames: default_oc_frames(),
+            mass_scaling_enabled: false,
+            min_time_step_us: default_oc_min_dt_us(),
+            bulk_viscosity_linear: default_oc_bv_lin(),
+            bulk_viscosity_quadratic: default_oc_bv_quad(),
+            erosion_strain_limit: default_oc_erosion(),
+            contact_friction: default_oc_friction(),
+            self_contact: true,
+            initial_velocity_ms: default_oc_init_vel(),
+            blast_origin_mm: default_oc_blast_origin(),
+            blast_tnt_kg: default_oc_tnt_kg(),
+            rigid_wall_normal: default_up_normal(),
+            rigid_wall_offset_mm: 0.0,
+            damping_ratio: default_oc_damping(),
+        }
+    }
+}
+
+/// Time-history or iterative convergence sample stored in [`SimResults`].
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct TimeHistorySample {
+    pub step_or_time: f64,
+    pub label: String,
+    pub peak_stress_mpa: f64,
+    pub peak_disp_mm: f64,
+    pub max_velocity_ms: f64,
+    pub peak_pressure_kpa: f64,
+    pub kinetic_energy_j: f64,
+    pub internal_energy_j: f64,
+    pub courant_dt_us: f64,
+    pub residual: f64,
 }
 
 /// Lifecycle status of a [`SimulationStudy`].
@@ -143,6 +529,12 @@ pub struct CadBodyLink {
     /// lightweight mesh wireframe generation and viewport overlays.
     #[serde(default)]
     pub bounds: Option<[f64; 6]>,
+    /// Whether this body participates in meshing, constraints, and loads (`true` by default).
+    #[serde(default = "default_true")]
+    pub included: bool,
+    /// Deterministic world-space geometry fingerprint used to detect actual CAD model changes.
+    #[serde(default)]
+    pub geometry_hash: u64,
 }
 
 /// Material assignment stored inside a study.
@@ -253,8 +645,14 @@ pub enum ConstraintKind {
     RigidBody,
     Spring,
     FlowVelocity,
+    FlowInlet,
+    FlowOutlet,
+    FlowWall,
+    FlowSymmetry,
     Temperature,
     Electromagnetic,
+    InitialVelocity,
+    RigidWallImpact,
 }
 
 impl ConstraintKind {
@@ -267,8 +665,14 @@ impl ConstraintKind {
             Self::RigidBody => "Rigid Body",
             Self::Spring => "Spring",
             Self::FlowVelocity => "Flow Velocity BC",
+            Self::FlowInlet => "Flow Inlet (Velocity)",
+            Self::FlowOutlet => "Flow Outlet (Pressure)",
+            Self::FlowWall => "Wall (No-Slip / Slip)",
+            Self::FlowSymmetry => "Symmetry Plane",
             Self::Temperature => "Temperature BC",
             Self::Electromagnetic => "EM BC",
+            Self::InitialVelocity => "Initial Velocity (Crash/Impact)",
+            Self::RigidWallImpact => "Rigid Impact Wall",
         }
     }
 }
@@ -324,7 +728,7 @@ fn default_up_normal() -> [f32; 3] {
 }
 
 /// Boundary condition assigned to one or more target vertices/edges/faces/bodies.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct BoundaryCondition {
     pub id: String,
     pub name: String,
@@ -346,6 +750,21 @@ pub struct BoundaryCondition {
     /// Optional spring stiffness in N/mm (for `Spring`).
     #[serde(default)]
     pub stiffness: Option<f64>,
+    /// Optional CFD velocity vector `[vx, vy, vz]` in m/s (for `FlowInlet` / `FlowVelocity`).
+    #[serde(default)]
+    pub flow_velocity: Option<[f64; 3]>,
+    /// Optional CFD static pressure in Pa (for `FlowOutlet`).
+    #[serde(default)]
+    pub pressure_pa: Option<f64>,
+    /// Optional turbulence intensity in % (for CFD `FlowInlet`).
+    #[serde(default)]
+    pub turbulence_intensity: Option<f64>,
+    /// Optional slip wall flag (for CFD `FlowWall`).
+    #[serde(default)]
+    pub wall_slip: Option<bool>,
+    /// Optional initial velocity `[vx, vy, vz]` in m/s (for OpenCourant `InitialVelocity`).
+    #[serde(default)]
+    pub initial_velocity: Option<[f64; 3]>,
 }
 
 /// Load condition kind.
@@ -360,6 +779,9 @@ pub enum LoadKind {
     HeatFlux,
     BodyHeatSource,
     CurrentDensity,
+    ImpactImpulse,
+    BlastWave,
+    DynamicAcceleration,
 }
 
 impl LoadKind {
@@ -372,12 +794,15 @@ impl LoadKind {
             Self::HeatFlux => "Heat Flux",
             Self::BodyHeatSource => "Body Heat Source",
             Self::CurrentDensity => "Current Density",
+            Self::ImpactImpulse => "Impact / Impulse",
+            Self::BlastWave => "Explosion / Blast Wave",
+            Self::DynamicAcceleration => "Crash / Shock Pulse",
         }
     }
 }
 
 /// Load applied to one or more target vertices/edges/faces/bodies.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct LoadCondition {
     pub id: String,
     pub name: String,
@@ -395,6 +820,15 @@ pub struct LoadCondition {
     pub reversed: bool,
     #[serde(default)]
     pub glyph_pos: Option<[f32; 3]>,
+    /// Optional dynamic pulse duration in ms (for OpenCourant impact/blast loads).
+    #[serde(default)]
+    pub duration_ms: Option<f64>,
+    /// Optional detonation origin `[x, y, z]` in mm (for `BlastWave`).
+    #[serde(default)]
+    pub detonation_point: Option<[f32; 3]>,
+    /// Optional equivalent TNT charge mass in kg (for `BlastWave`).
+    #[serde(default)]
+    pub tnt_mass_kg: Option<f64>,
 }
 
 /// Contact pair between two linked CAD bodies (shown when `cad_links.len() > 1` or non-empty).
@@ -431,7 +865,7 @@ pub struct ResultField {
 }
 
 /// Solved simulation results for a study.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SimResults {
     pub step_name: String,
     #[serde(default)]
@@ -446,7 +880,13 @@ pub struct SimResults {
     /// Nodal Cauchy stress tensors `[sxx, syy, szz, sxy, syz, szx]` in MPa for custom equations.
     #[serde(default)]
     pub stress_tensors: Vec<[f32; 6]>,
-    /// Solver input deck text (`.inp`, `.bdf`, etc.) for inspection.
+    /// Nodal velocity vectors `[vx, vy, vz]` in m/s (for CFD and OpenCourant explicit dynamics).
+    #[serde(default)]
+    pub velocity_vectors: Vec<[f32; 3]>,
+    /// Transient time-history or iterative convergence samples.
+    #[serde(default)]
+    pub time_history: Vec<TimeHistorySample>,
+    /// Solver input deck text (`.inp`, `.bdf`, OpenFOAM case, or OpenCourant `.rad`) for inspection.
     #[serde(default)]
     pub inp_text: String,
     /// Solver `.dat` report / console output text for inspection.
@@ -485,6 +925,10 @@ pub struct SimulationStudy {
     #[serde(default)]
     pub steps: Vec<AnalysisStep>,
     #[serde(default)]
+    pub cfd_settings: CfdStudySettings,
+    #[serde(default)]
+    pub explicit_settings: OpenCourantSettings,
+    #[serde(default)]
     pub results: Option<SimResults>,
 }
 
@@ -495,15 +939,18 @@ impl SimulationStudy {
         let resolved_sub_type = sub_type.or_else(|| workspace.default_sub_type().map(ToOwned::to_owned));
         let steps = match workspace {
             SimWorkspace::StructuralFEM => {
-                let step_name = match resolved_sub_type.as_deref() {
-                    Some("Modal Frequency") => StructuralSubType::ModalFrequency.step_label(),
-                    Some("Linear Buckling") => StructuralSubType::LinearBuckling.step_label(),
-                    Some("Nonlinear Static") => StructuralSubType::NonlinearStatic.step_label(),
-                    _ => StructuralSubType::StaticStress.step_label(),
+                let (step_name, step_type) = match resolved_sub_type.as_deref() {
+                    Some("Modal Frequency") => (StructuralSubType::ModalFrequency.step_label(), "modal"),
+                    Some("Linear Buckling") => (StructuralSubType::LinearBuckling.step_label(), "buckling"),
+                    Some("Nonlinear Static") => (StructuralSubType::NonlinearStatic.step_label(), "nonlinear"),
+                    Some("Explicit Crash / Impact") => (StructuralSubType::ExplicitCrashImpact.step_label(), "explicit_dynamic"),
+                    Some("Explosion / Blast") => (StructuralSubType::ExplosionBlast.step_label(), "explicit_dynamic"),
+                    Some("Dynamic Drop / Transient") => (StructuralSubType::DynamicImpactDrop.step_label(), "explicit_dynamic"),
+                    _ => (StructuralSubType::StaticStress.step_label(), "static"),
                 };
-                vec![AnalysisStep { id: format!("{id}_step_1"), name: step_name.into(), step_type: "static".into() }]
+                vec![AnalysisStep { id: format!("{id}_step_1"), name: step_name.into(), step_type: step_type.into() }]
             }
-            SimWorkspace::CFD => vec![AnalysisStep { id: format!("{id}_step_1"), name: "Solver".into(), step_type: "cfd".into() }],
+            SimWorkspace::CFD => vec![AnalysisStep { id: format!("{id}_step_1"), name: "CFD Solver".into(), step_type: "cfd".into() }],
             SimWorkspace::Thermal => vec![AnalysisStep { id: format!("{id}_step_1"), name: "Solver".into(), step_type: "thermal".into() }],
             SimWorkspace::Electromagnetic => vec![AnalysisStep { id: format!("{id}_step_1"), name: "Solver".into(), step_type: "em".into() }],
             SimWorkspace::Multiphysics => vec![AnalysisStep { id: format!("{id}_step_1"), name: "Solver".into(), step_type: "coupled".into() }],
@@ -539,18 +986,22 @@ impl SimulationStudy {
             loads: Vec::new(),
             contacts,
             steps,
+            cfd_settings: CfdStudySettings::default(),
+            explicit_settings: OpenCourantSettings::default(),
             results: None,
         }
     }
 
-    /// Returns true if any linked CAD body lacks a material assignment.
+    /// Returns true if any included linked CAD body lacks a material assignment.
     pub fn has_unassigned_materials(&self) -> bool {
-        self.cad_links.iter().any(|link| link.material_id.is_none())
+        self.cad_links.iter().any(|link| link.included && link.material_id.is_none())
     }
 
     /// Recompute `status` from the current study contents.
     pub fn refresh_status(&mut self) {
-        if self.cad_links.iter().any(|l| l.is_dirty)
+        let has_outputs = self.mesh_data.is_some() || self.results.is_some();
+        let any_dirty_included = self.cad_links.iter().any(|l| l.included && l.is_dirty);
+        if (has_outputs && any_dirty_included)
             || self.mesh_data.as_ref().is_some_and(|m| m.is_dirty)
             || self.results.as_ref().is_some_and(|r| r.is_dirty)
         {
@@ -566,11 +1017,13 @@ impl SimulationStudy {
         }
     }
 
-    /// Assign a material to all currently linked CAD bodies in this study.
+    /// Assign a material to all currently included CAD bodies in this study.
     pub fn assign_material(&mut self, mat: MaterialAssignment) {
         let mat_id = mat.id.clone();
         for link in &mut self.cad_links {
-            link.material_id = Some(mat_id.clone());
+            if link.included {
+                link.material_id = Some(mat_id.clone());
+            }
         }
         if !self.materials.iter().any(|m| m.id == mat_id) {
             self.materials.push(mat);
@@ -578,17 +1031,30 @@ impl SimulationStudy {
         self.refresh_status();
     }
 
-    /// Mark mesh and results out of date after a linked CAD body is modified, while preserving
-    /// materials, constraints, and loads intact.
+    /// Mark mesh and results out of date after an included linked CAD body is modified, while
+    /// preserving materials, constraints, and loads intact. Studies without a mesh or results
+    /// remain clean instead of spuriously flagging Out of Date before meshing.
     pub fn invalidate_for_cad_change(&mut self, changed_body_ids: &[String]) {
+        let has_outputs = self.mesh_data.is_some() || self.results.is_some();
+        if !has_outputs {
+            self.refresh_status();
+            return;
+        }
         let affects_study = changed_body_ids.is_empty()
             || self.cad_links.is_empty()
-            || self.cad_links.iter().any(|l| changed_body_ids.contains(&l.body_id));
+            || self
+                .cad_links
+                .iter()
+                .any(|l| l.included && (changed_body_ids.contains(&l.body_id) || changed_body_ids.contains(&l.body_name)));
         if !affects_study {
             return;
         }
         for link in &mut self.cad_links {
-            if changed_body_ids.is_empty() || changed_body_ids.contains(&link.body_id) {
+            if link.included
+                && (changed_body_ids.is_empty()
+                    || changed_body_ids.contains(&link.body_id)
+                    || changed_body_ids.contains(&link.body_name))
+            {
                 link.is_dirty = true;
             }
         }
@@ -623,7 +1089,7 @@ impl SimulationStudy {
         };
         let make_item = |folder_key: &str, idx: usize, label: String, icon: &'static str, badge: Option<String>| ProjectTreeNode {
             key: format!("proj:doc:{doc_id}:study:{}:folder:{folder_key}:item:{idx}", self.id),
-            label,
+            label: label.clone(),
             icon,
             depth: depth + 1,
             count: None,
@@ -631,7 +1097,7 @@ impl SimulationStudy {
                 doc_id: doc_id.to_string(),
                 study_id: self.id.clone(),
                 folder_key: folder_key.to_string(),
-                item_name: String::new(),
+                item_name: label,
                 badge,
             },
             children: Vec::new(),
@@ -642,7 +1108,9 @@ impl SimulationStudy {
             .iter()
             .enumerate()
             .map(|(i, link)| {
-                let badge = if link.is_dirty {
+                let badge = if !link.included {
+                    Some("Excluded".to_string())
+                } else if link.is_dirty {
                     Some("Out of Date".to_string())
                 } else if link.material_id.is_none() {
                     Some("Unassigned".to_string())
@@ -674,6 +1142,8 @@ impl SimulationStudy {
                     "Elmer" => "Elmer",
                     "Mystran" => "Mystran",
                     "Z88" => "Z88",
+                    "OpenCourant" => "OpenCourant",
+                    "CFD" | "OpenFOAM" => "CFD",
                     _ => "SIM",
                 };
                 let dirty_badge = res.is_dirty.then(|| "Out of Date".to_string());
@@ -846,14 +1316,21 @@ impl SimulationStudy {
                 nodes.push(make_folder("results", "Results", "folder", (!results_children.is_empty()).then_some(results_children.len()), results_children, results_badge, results_locked, results_dirty));
                 nodes
             }
-            SimWorkspace::CFD => vec![
-                make_folder("fluid_domain", "Fluid Domain", "folder", (!geom_children.is_empty()).then_some(geom_children.len()), geom_children, None, false, false),
-                make_folder("materials", "Fluid Properties", "folder", (!mat_children.is_empty()).then_some(mat_children.len()), mat_children, None, false, false),
-                make_folder("mesh", "Mesh", "folder", None, Vec::new(), mesh_badge, false, mesh_dirty),
-                make_folder("constraints", "Flow BCs", "folder", (!constraint_children.is_empty()).then_some(constraint_children.len()), constraint_children, None, false, false),
-                make_folder("steps", "Solver", "folder", None, Vec::new(), None, false, false),
-                make_folder("results", "Results", "folder", (!results_children.is_empty()).then_some(results_children.len()), results_children, results_badge, results_locked, results_dirty),
-            ],
+            SimWorkspace::CFD => {
+                let cfd_badge = Some(format!(
+                    "{} · {}",
+                    self.cfd_settings.flow_regime.openfoam_solver(),
+                    self.cfd_settings.turbulence_model.label()
+                ));
+                vec![
+                    make_folder("fluid_domain", "Fluid Domain", "folder", (!geom_children.is_empty()).then_some(geom_children.len()), geom_children, None, false, false),
+                    make_folder("materials", "Fluid Properties", "folder", (!mat_children.is_empty()).then_some(mat_children.len()), mat_children, None, false, false),
+                    make_folder("mesh", "Mesh", "folder", None, Vec::new(), mesh_badge, false, mesh_dirty),
+                    make_folder("constraints", "Flow BCs", "folder", (!constraint_children.is_empty()).then_some(constraint_children.len()), constraint_children, None, false, false),
+                    make_folder("steps", "Solver", "folder", None, Vec::new(), cfd_badge, false, false),
+                    make_folder("results", "Results", "folder", (!results_children.is_empty()).then_some(results_children.len()), results_children, results_badge, results_locked, results_dirty),
+                ]
+            }
             SimWorkspace::Thermal => vec![
                 make_folder("geometry", "Geometry", "folder", (!geom_children.is_empty()).then_some(geom_children.len()), geom_children, None, false, false),
                 make_folder("materials", "Thermal Materials", "folder", (!mat_children.is_empty()).then_some(mat_children.len()), mat_children, None, false, false),

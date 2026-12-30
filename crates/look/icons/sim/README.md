@@ -134,9 +134,11 @@ Placed in `icons/sim/`:
 - `elasticity-equation.svg` — Elasticity Equation
 - `deformation-equation.svg` — Deformation Equation
 - `solver-calculix.svg` — Solver CalculiX
+- `solver-cfd.svg` — Solver CFD (Computational Fluid Dynamics)
 - `solver-mystran.svg` — Solver Mystran
 - `solver-z88.svg` — Solver Z88
 - `solver-elmer.svg` — Solver Elmer
+- `solver-opencourant.svg` — Solver OpenCourant (Explicit Crash, Impact & Blast)
 - `solver-job-control.svg` — Solver Job Control
 - `run-solver.svg` — Run Solver
 

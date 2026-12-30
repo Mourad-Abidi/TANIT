@@ -629,9 +629,11 @@ shell-plate-thickness	false
 show-result	false
 solid-material	false
 solver-calculix	false
+solver-cfd	false
 solver-elmer	false
 solver-job-control	false
 solver-mystran	false
+solver-opencourant	false
 solver-z88	false
 func-sphere	false
 spring-bc	false

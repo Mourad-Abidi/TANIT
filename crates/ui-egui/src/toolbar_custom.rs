@@ -317,7 +317,7 @@ pub fn buttons(app: &SolveApp, tab: &str, panel: &str, cmds: &[&'static CommandS
         }
         return shown;
     }
-    match app.toolbar_custom.panels.get(&key(tab, panel)) {
+    let mut result = match app.toolbar_custom.panels.get(&key(tab, panel)) {
         Some(ids) => {
             let found: Vec<_> = ids.iter().filter_map(|id| find_command(id)).collect();
             if found.is_empty() && !cmds.is_empty() {
@@ -339,7 +339,9 @@ pub fn buttons(app: &SolveApp, tab: &str, panel: &str, cmds: &[&'static CommandS
             }
             out
         }
-    }
+    };
+    result.retain(|c| !crate::workspace::sim_command_hidden_for_workspace(app, c.id));
+    result
 }
 
 /// A panel's small gallery cells, in order: the default gallery's commands in their fixed places,

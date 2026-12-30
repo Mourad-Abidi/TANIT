@@ -166,6 +166,7 @@ pub(crate) fn create_document(app: &mut SolveApp, env: EnvironmentKind, name: Op
 /// Activate a document by its ID within the current tab's `Project`.
 pub(crate) fn activate_document(app: &mut SolveApp, doc_id: &str) -> bool {
     sync_from_sessions(app);
+    let was_sim = app.project.active_document().is_some_and(|d| d.environment == EnvironmentKind::Sim);
     let Some(env) = app.project.document(doc_id).map(|d| d.environment) else {
         return false;
     };
@@ -174,6 +175,9 @@ pub(crate) fn activate_document(app: &mut SolveApp, doc_id: &str) -> bool {
     }
     if env != EnvironmentKind::Sim {
         app.sim.open_panel = None;
+        if was_sim {
+            app.sim.stale_notice_dismissed = true;
+        }
     }
     match env {
         EnvironmentKind::Cad => {

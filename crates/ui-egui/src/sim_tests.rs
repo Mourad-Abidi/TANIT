@@ -346,6 +346,7 @@ mod tests {
             glyph_normal: None,
             displacement: None,
             stiffness: None,
+            ..Default::default()
         });
 
         for mesher in [MeshBackend::Netgen, MeshBackend::Gmsh] {
@@ -447,6 +448,7 @@ $EndElements
             direction: [0.0, -1.0, 0.0],
             reversed: false,
             glyph_pos: None,
+            ..Default::default()
         });
 
         let inp = write_calculix_inp(&study);
@@ -625,6 +627,8 @@ surfaceelements
             material_id: Some("m1".into()),
             is_dirty: false,
             bounds: Some([50.0, 50.0, 0.0, 100.0, 100.0, 100.0]),
+            included: true,
+            geometry_hash: 0,
         };
         let mut study = SimulationStudy::new_for_workspace("sim_p".into(), "SIM1".into(), SimWorkspace::StructuralFEM, None, vec![link.clone()]);
         study.assign_material(MaterialAssignment {
@@ -647,6 +651,7 @@ surfaceelements
             glyph_normal: None,
             displacement: None,
             stiffness: None,
+            ..Default::default()
         });
         study.loads.push(LoadCondition {
             id: "l1".into(),
@@ -659,6 +664,7 @@ surfaceelements
             direction: [0.0, 0.0, -1.0],
             reversed: false,
             glyph_pos: Some([75.0, 75.0, 100.0]),
+            ..Default::default()
         });
 
         let res = MockPhysicsSolver.solve(&study, Box::new(|_, _| {})).expect("solve");
@@ -952,5 +958,469 @@ surfaceelements
         let data_doc_id = crate::sim::copy_results_to_data_spreadsheet(&mut h.app).expect("copy to DATA");
         assert!(h.app.project.document(&data_doc_id).is_some());
         assert_eq!(h.app.docs.views.active().kind, tanit_views::ViewKind::Data);
+    }
+
+    #[test]
+    fn cfd_solver_dedicated_panel_openfoam_case_and_builtin_solve_work() {
+        use tanit_engine::doc::sim_study::{CfdFlowRegime, CfdTurbulenceModel, ConstraintKind, SimWorkspace as DocSimWorkspace};
+        use crate::sim::panels::SimTaskPanel;
+        use crate::sim::solver::SolverBackend;
+
+        let mut h = crate::scenario::Harness::new();
+        let _ = crate::sim::create_new_analysis(&mut h.app, DocSimWorkspace::CFD, None);
+
+        // Fluid catalog has Air, Water, etc.
+        let fluids = crate::sim::materials::fluid_catalog();
+        assert!(fluids.len() >= 8);
+        assert!(crate::sim::assign_fluid_props(&mut h.app, &fluids[1])); // Water
+
+        // Dedicated CFD panel opens from solver_cfd, cfd_setup, and fluid_material in CFD workspace
+        assert!(crate::sim::handle_command(&mut h.app, "sim.solver_cfd"));
+        assert_eq!(h.app.sim.open_panel, Some(SimTaskPanel::CfdSolver));
+        assert_eq!(h.app.sim.solver_backend, SolverBackend::Cfd);
+
+        // Flow BCs and mesh
+        assert!(crate::sim::handle_command(&mut h.app, "sim.flow_inlet_bc"));
+        assert_eq!(h.app.sim.open_panel, Some(SimTaskPanel::Constraint));
+        assert!(crate::sim::add_constraint(&mut h.app, ConstraintKind::FlowInlet, "Velocity Inlet"));
+        assert!(crate::sim::add_constraint(&mut h.app, ConstraintKind::FlowOutlet, "Pressure Outlet"));
+        crate::sim::generate_mesh(&mut h.app, crate::sim::mesher::MeshBackend::Mock).expect("cfd mesh");
+
+        // OpenFOAM case dictionary generation & parser round-trip
+        {
+            let study = crate::sim::overlay::active_study(&h.app).unwrap();
+            let case = crate::sim::cfd_solver::write_openfoam_case(study);
+            assert!(case.control_dict.contains("simpleFoam"));
+            assert!(case.turbulence_properties.contains("kEpsilon"));
+            assert!(case.transport_properties.contains("Water"));
+        }
+
+        let u_out = "internalField nonuniform List<vector> 2\n(\n(10.0 0.0 0.0)\n(5.0 5.0 0.0)\n)\n";
+        let p_out = "internalField nonuniform List<scalar> 2\n(\n0.5\n0.1\n)\n";
+        let parsed = crate::sim::cfd_solver::parse_openfoam_outputs(u_out, Some(p_out), 1000.0, "CFD Solver").expect("parse openfoam");
+        assert!(parsed.fields.iter().any(|f| f.name == "Velocity Magnitude"));
+        assert!(parsed.fields.iter().any(|f| f.name == "Static Pressure"));
+
+        // Run Built-in 3D FVM CFD Solver
+        crate::sim::run_solver(&mut h.app, SolverBackend::Cfd).expect("cfd solve");
+        let study = crate::sim::overlay::active_study(&h.app).unwrap();
+        assert_eq!(study.cfd_settings.flow_regime, CfdFlowRegime::SteadyIncompressible);
+        assert_eq!(study.cfd_settings.turbulence_model, CfdTurbulenceModel::KEpsilon);
+        let res = study.results.as_ref().expect("cfd results");
+        assert_eq!(res.solver_name, "CFD");
+        assert!(res.fields.iter().any(|f| f.name == "Velocity Magnitude"));
+        assert!(res.fields.iter().any(|f| f.name == "Static Pressure"));
+        assert!(res.fields.iter().any(|f| f.name == "Wall Shear Stress"));
+        assert!(res.fields.iter().any(|f| f.name == "Courant Number (CFL)"));
+        assert!(!res.time_history.is_empty());
+    }
+
+    #[test]
+    fn opencourant_explicit_panel_crash_and_explosion_solves_work() {
+        use tanit_engine::doc::sim_study::{
+            BlastEquationModel, ConstraintKind, DynamicEventKind, LoadKind, SimWorkspace as DocSimWorkspace,
+        };
+        use crate::sim::panels::SimTaskPanel;
+        use crate::sim::solver::SolverBackend;
+
+        let mut h = crate::scenario::Harness::new();
+        let _ = crate::sim::create_new_analysis(&mut h.app, DocSimWorkspace::StructuralFEM, Some("Explicit Crash / Impact".into()));
+        assert!(crate::sim::assign_solid_material(&mut h.app, "Steel"));
+        crate::sim::generate_mesh(&mut h.app, crate::sim::mesher::MeshBackend::Mock).expect("mesh");
+
+        // Dedicated OpenCourant panel opens
+        assert!(crate::sim::handle_command(&mut h.app, "sim.solver_opencourant"));
+        assert_eq!(h.app.sim.open_panel, Some(SimTaskPanel::OpenCourant));
+        assert_eq!(h.app.sim.solver_backend, SolverBackend::OpenCourant);
+
+        // Courant CFL estimate produces positive wave speed and microsecond dt
+        {
+            let study = crate::sim::overlay::active_study(&h.app).unwrap();
+            let est = crate::sim::opencourant_solver::courant_stability_estimate(study);
+            assert!(est.wave_speed_ms > 4000.0, "steel wave speed > 4000 m/s, got {}", est.wave_speed_ms);
+            assert!(est.critical_dt_us > 0.0 && est.estimated_cycles > 0);
+            let rad = crate::sim::opencourant_solver::write_opencourant_deck(study);
+            assert!(rad.contains("/MAT/PLAS_JOHNS/1"));
+            assert!(rad.contains("/IMPVEL/1"));
+            assert!(rad.contains("/RWALL/PLANE/1"));
+        }
+
+        // Crash / Impact solve
+        assert!(crate::sim::add_constraint(&mut h.app, ConstraintKind::InitialVelocity, "Impact Velocity"));
+        crate::sim::run_solver(&mut h.app, SolverBackend::OpenCourant).expect("opencourant crash solve");
+        {
+            let study = crate::sim::overlay::active_study(&h.app).unwrap();
+            let res = study.results.as_ref().expect("crash results");
+            assert_eq!(res.solver_name, "OpenCourant");
+            assert!(res.fields.iter().any(|f| f.name == "Equivalent Plastic Strain"));
+            assert!(res.fields.iter().any(|f| f.name == "Element Damage / Erosion"));
+            assert!(!res.time_history.is_empty());
+        }
+
+        // Explosion / Blast wave solve
+        {
+            let study = crate::sim::active_study_mut(&mut h.app).unwrap();
+            study.explicit_settings.event_kind = DynamicEventKind::ExplosionBlast;
+            study.explicit_settings.blast_model = BlastEquationModel::ConwepAirBlast;
+            study.explicit_settings.blast_tnt_kg = 5.0;
+        }
+        assert!(crate::sim::add_load(&mut h.app, LoadKind::BlastWave, "TNT Blast", 5.0, "kg TNT"));
+        crate::sim::run_solver(&mut h.app, SolverBackend::OpenCourant).expect("opencourant blast solve");
+        let study = crate::sim::overlay::active_study(&h.app).unwrap();
+        let blast_res = study.results.as_ref().expect("blast results");
+        assert!(blast_res.fields.iter().any(|f| f.name == "Blast Overpressure"));
+        assert!(blast_res.inp_text.contains("/BLAST/CONWEP/1"));
+
+        // Output parser roundtrip
+        let oc_out = "NODE_RESULTS\n1 0.1 0.2 0.3 280.0 0.02 12.0 450.0 320.0 0.04\nEND\nTIME_HISTORY\n1.0 280.0 0.37 12.0 40.0 18.0 0.42\nEND\n";
+        let parsed = crate::sim::opencourant_solver::parse_opencourant_output(oc_out, "Step 1: Blast").expect("parse oc");
+        assert_eq!(parsed.solver_name, "OpenCourant");
+        assert_eq!(parsed.time_history.len(), 1);
+    }
+
+    #[test]
+    fn cfd_and_opencourant_commands_icons_and_serialization_work() {
+        let mut h = crate::scenario::Harness::new();
+        for cmd in [
+            "sim.cfd_setup",
+            "sim.solver_cfd",
+            "sim.solver_opencourant",
+            "sim.flow_inlet_bc",
+            "sim.flow_outlet_bc",
+            "sim.flow_wall_bc",
+            "sim.dynamic_initial_velocity",
+            "sim.dynamic_rigid_wall",
+            "sim.dynamic_crash_event",
+            "sim.dynamic_explosion_load",
+            "sim.cfd_examples",
+            "sim.opencourant_examples",
+        ] {
+            let spec = tanit_engine::find_command(cmd).unwrap_or_else(|| panic!("missing command {cmd}"));
+            let resolved = crate::icon_svg::resolve(spec.icon);
+            assert!(!resolved.placeholder, "command {cmd} icon '{}' resolved to placeholder", spec.icon);
+            assert!(crate::sim::handle_command(&mut h.app, cmd), "unhandled command {cmd}");
+        }
+
+        // Round-trip study with CFD and OpenCourant settings
+        let study = crate::sim::overlay::active_study(&h.app).expect("active study");
+        let json = serde_json::to_string(study).expect("serialize study");
+        let back: tanit_engine::doc::sim_study::SimulationStudy = serde_json::from_str(&json).expect("deserialize study");
+        assert_eq!(&back, study);
+    }
+
+    #[test]
+    fn stale_geometry_toast_and_design_overlay_alpha_lifecycle() {
+        use tanit_engine::doc::sim_study::{ConstraintKind, LoadKind, SimWorkspace as DocSimWorkspace, StudyStatus};
+
+        let mut h = crate::scenario::Harness::new();
+        let _ = h.app.run("solid.box", serde_json::json!({"length": 20.0, "width": 20.0, "height": 20.0})).expect("box");
+        let _ = crate::sim::create_new_analysis(&mut h.app, DocSimWorkspace::StructuralFEM, None);
+        assert!(crate::sim::assign_solid_material(&mut h.app, "Steel"));
+        assert!(crate::sim::add_constraint(&mut h.app, ConstraintKind::Fixed, "Fixed"));
+        assert!(crate::sim::add_load(&mut h.app, LoadKind::Force, "Force", 1000.0, "N"));
+        crate::sim::generate_mesh(&mut h.app, crate::sim::mesher::MeshBackend::Mock).expect("mesh");
+        crate::sim::run_solver(&mut h.app, crate::sim::SolverBackend::Mock).expect("solve");
+
+        // In SIM: full opacity, no stale toast.
+        assert!((crate::sim::overlay::effective_contour_alpha(true, false, 0.0) - 1.0).abs() < 1e-6);
+        assert!(!crate::sim::should_show_stale_toast(&h.app));
+
+        // Switch back to Design: result overlay fades to 20% opacity; toast does not appear in Design.
+        enter(&mut h.app, "design").expect("enter design");
+        assert!(!sim_active(&h.app));
+        assert!((crate::sim::overlay::effective_contour_alpha(false, false, 0.0) - 0.20).abs() < 1e-6);
+        assert!(!crate::sim::should_show_stale_toast(&h.app));
+
+        // Modify CAD in Design -> study becomes Out of Date (DirtyGeometry), stale overlay hidden in Design.
+        let _ = h.app.run("solid.box", serde_json::json!({"length": 30.0, "width": 20.0, "height": 40.0})).expect("edit box");
+        assert_eq!(crate::sim::overlay::active_study(&h.app).unwrap().status, StudyStatus::DirtyGeometry);
+        assert!((crate::sim::overlay::effective_contour_alpha(false, true, 0.0) - 0.0).abs() < 1e-6);
+        assert!(!crate::sim::should_show_stale_toast(&h.app));
+
+        // Switch back to SIM: suggestion toast becomes active.
+        enter(&mut h.app, "sim:structural").expect("enter sim");
+        assert!(sim_active(&h.app));
+        assert!(crate::sim::should_show_stale_toast(&h.app));
+
+        // Switching away from SIM auto-dismisses/hides the toast.
+        enter(&mut h.app, "design").expect("leave sim");
+        assert!(!crate::sim::should_show_stale_toast(&h.app));
+
+        // Re-editing CAD and returning to SIM shows it again; manually meshing auto-dismisses it.
+        crate::sim::invalidate_cad_dependent_studies(&mut h.app, &[]);
+        enter(&mut h.app, "sim:structural").expect("re-enter sim");
+        assert!(crate::sim::should_show_stale_toast(&h.app));
+        crate::sim::generate_mesh(&mut h.app, crate::sim::mesher::MeshBackend::Mock).expect("manual remesh");
+        assert!(!crate::sim::should_show_stale_toast(&h.app));
+    }
+
+    #[test]
+    fn update_sim_and_new_sim_remap_refs_remesh_and_resolve() {
+        use tanit_engine::doc::project_model::EnvironmentDocumentData;
+        use tanit_engine::doc::sim_study::{ConstraintKind, LoadKind, SimGeomKind, SimGeomRef, SimWorkspace as DocSimWorkspace, StudyStatus};
+
+        let mut h = crate::scenario::Harness::new();
+        let _ = h.app.run("solid.box", serde_json::json!({"length": 20.0, "width": 20.0, "height": 20.0})).expect("box");
+        let sim1_id = crate::sim::create_new_analysis(&mut h.app, DocSimWorkspace::StructuralFEM, None);
+        assert!(crate::sim::assign_solid_material(&mut h.app, "Steel"));
+
+        {
+            let study = crate::sim::active_study_mut(&mut h.app).unwrap();
+            let bname = study.cad_links.first().map(|l| l.body_name.clone()).unwrap_or_else(|| "Body1".into());
+            study.constraints.push(tanit_engine::doc::sim_study::BoundaryCondition {
+                id: "bc_1".into(),
+                name: "Fixed".into(),
+                kind: ConstraintKind::Fixed,
+                target_ref: Some(format!("{bname}:Face1")),
+                refs: vec![SimGeomRef {
+                    kind: SimGeomKind::Face,
+                    body_name: bname.clone(),
+                    index: 0,
+                    label: format!("{bname}:Face1"),
+                    point: [10.0, 10.0, 0.0],
+                    normal: [0.0, 0.0, -1.0],
+                    samples: vec![[10.0, 10.0, 0.0]],
+                    support_tris: Vec::new(),
+                    support_polyline: Vec::new(),
+                }],
+                glyph_pos: Some([10.0, 10.0, 0.0]),
+                glyph_normal: Some([0.0, 0.0, -1.0]),
+                ..Default::default()
+            });
+            study.loads.push(tanit_engine::doc::sim_study::LoadCondition {
+                id: "load_1".into(),
+                name: "Force".into(),
+                kind: LoadKind::Force,
+                magnitude: 1500.0,
+                unit: "N".into(),
+                target_ref: Some(format!("{bname}:Face2")),
+                refs: vec![SimGeomRef {
+                    kind: SimGeomKind::Face,
+                    body_name: bname.clone(),
+                    index: 1,
+                    label: format!("{bname}:Face2"),
+                    point: [10.0, 10.0, 20.0],
+                    normal: [0.0, 0.0, 1.0],
+                    samples: vec![[10.0, 10.0, 20.0]],
+                    support_tris: Vec::new(),
+                    support_polyline: Vec::new(),
+                }],
+                direction: [0.0, 0.0, -1.0],
+                reversed: false,
+                glyph_pos: Some([10.0, 10.0, 20.0]),
+                ..Default::default()
+            });
+        }
+        crate::sim::generate_mesh(&mut h.app, crate::sim::mesher::MeshBackend::Mock).expect("mesh");
+        crate::sim::run_solver(&mut h.app, crate::sim::SolverBackend::Mock).expect("solve");
+
+        // Switch to Design, add/resize geometry, switch back to SIM.
+        enter(&mut h.app, "design").expect("design");
+        let _ = h.app.run("solid.box", serde_json::json!({"length": 40.0, "width": 20.0, "height": 30.0})).expect("box2");
+        enter(&mut h.app, "sim:structural").expect("sim");
+        assert!(crate::sim::should_show_stale_toast(&h.app));
+
+        // 1) New SIM: clones SIM1 -> SIM2, keeps SIM1 intact, remaps refs, remeshes & resolves SIM2.
+        let sim2_id = crate::sim::clone_and_update_study_from_cad(&mut h.app).expect("new sim");
+        assert_ne!(sim1_id, sim2_id);
+        assert!(!crate::sim::should_show_stale_toast(&h.app));
+
+        let doc_id = h.app.sim.active_doc_id.clone().unwrap();
+        let (s1_status, s2_status, s2_name, s2_tris) = match &h.app.project.document(&doc_id).unwrap().data {
+            EnvironmentDocumentData::Sim(sim_doc) => {
+                assert_eq!(sim_doc.studies.len(), 2);
+                let s1 = &sim_doc.studies[0];
+                let s2 = &sim_doc.studies[1];
+                assert!(!s1.is_active);
+                assert!(s2.is_active);
+                (s1.status, s2.status, s2.name.clone(), s2.constraints[0].refs[0].support_tris.len())
+            }
+            _ => panic!("expected Sim doc"),
+        };
+        assert_eq!(s1_status, StudyStatus::DirtyGeometry);
+        assert_eq!(s2_status, StudyStatus::Solved);
+        assert_eq!(s2_name, "SIM2");
+        assert!(s2_tris > 0, "remapped face ref should populate fresh support_tris");
+
+        // 2) Update SIM: marks SIM2 dirty and updates SIM2 in-place, clearing Out of Date.
+        crate::sim::invalidate_cad_dependent_studies(&mut h.app, &[]);
+        assert!(crate::sim::should_show_stale_toast(&h.app));
+        crate::sim::update_active_study_from_cad(&mut h.app).expect("update sim");
+        assert!(!crate::sim::should_show_stale_toast(&h.app));
+
+        let active = crate::sim::overlay::active_study(&h.app).unwrap();
+        assert_eq!(active.id, sim2_id);
+        assert_eq!(active.status, StudyStatus::Solved);
+        assert!(active.results.as_ref().is_some_and(|r| !r.is_dirty));
+        assert!(active.mesh_data.as_ref().is_some_and(|m| !m.is_dirty));
+    }
+
+    #[test]
+    fn false_cad_invalidation_ignored_for_non_geometry_and_excluded_parts() {
+        use tanit_engine::doc::sim_study::{ConstraintKind, LoadKind, SimWorkspace as DocSimWorkspace, StudyStatus};
+
+        let mut h = crate::scenario::Harness::new();
+        let _ = h.app.run("solid.box", serde_json::json!({"length": 20.0, "width": 20.0, "height": 20.0})).expect("box1");
+        let _ = crate::sim::create_new_analysis(&mut h.app, DocSimWorkspace::StructuralFEM, None);
+        assert!(crate::sim::assign_solid_material(&mut h.app, "Steel"));
+        crate::sim::generate_mesh(&mut h.app, crate::sim::mesher::MeshBackend::Mock).expect("mesh");
+        assert!(crate::sim::add_constraint(&mut h.app, ConstraintKind::Fixed, "Fixed"));
+        assert!(crate::sim::add_load(&mut h.app, LoadKind::Force, "Force", 500.0, "N"));
+        crate::sim::run_solver(&mut h.app, crate::sim::SolverBackend::Mock).expect("solve");
+
+        let body_name = crate::sim::overlay::active_study(&h.app).unwrap().cad_links[0].body_name.clone();
+        // Visibility toggle and view commands do NOT trigger Out of Date
+        let _ = h.app.run("browser.visibility", serde_json::json!({"body": body_name, "visible": false}));
+        let _ = h.app.run("browser.visibility", serde_json::json!({"body": body_name, "visible": true}));
+        assert_eq!(crate::sim::overlay::active_study(&h.app).unwrap().status, StudyStatus::Solved);
+
+        // No-op CAD hash check does NOT trigger Out of Date
+        crate::sim::check_and_invalidate_cad_changes(&mut h.app, "solid.fillet");
+        assert_eq!(crate::sim::overlay::active_study(&h.app).unwrap().status, StudyStatus::Solved);
+
+        // Modifying an excluded link by id does NOT trigger Out of Date
+        {
+            let study = crate::sim::active_study_mut(&mut h.app).unwrap();
+            study.cad_links[0].included = false;
+            study.invalidate_for_cad_change(&[body_name.clone()]);
+        }
+        assert_eq!(crate::sim::overlay::active_study(&h.app).unwrap().status, StudyStatus::Solved);
+
+        // Re-including the body and modifying its geometry marks it DirtyGeometry
+        {
+            let study = crate::sim::active_study_mut(&mut h.app).unwrap();
+            study.cad_links[0].included = true;
+            study.invalidate_for_cad_change(&[body_name]);
+        }
+        assert_eq!(crate::sim::overlay::active_study(&h.app).unwrap().status, StudyStatus::DirtyGeometry);
+    }
+
+    #[test]
+    fn single_part_meshing_isolates_selected_part_without_meshing_assembly() {
+        use tanit_engine::doc::sim_study::{ConstraintKind, LoadKind, SimWorkspace as DocSimWorkspace};
+
+        let mut h = crate::scenario::Harness::new();
+        let _ = h.app.run("solid.box", serde_json::json!({"length": 15.0, "width": 15.0, "height": 15.0})).expect("part_a");
+        let _ = h.app.run(
+            "solid.box",
+            serde_json::json!({"length": 20.0, "width": 20.0, "height": 20.0, "origin": [200.0, 0.0, 0.0]}),
+        )
+        .expect("part_b");
+        let _ = crate::sim::create_new_analysis(&mut h.app, DocSimWorkspace::StructuralFEM, None);
+
+        let part_a_name = {
+            let s = crate::sim::overlay::active_study(&h.app).unwrap();
+            assert!(s.cad_links.len() >= 2, "expected 2 CAD bodies, got {}", s.cad_links.len());
+            s.cad_links[0].body_name.clone()
+        };
+
+        assert!(crate::sim::include_only_part(&mut h.app, &part_a_name));
+        assert!(crate::sim::assign_solid_material(&mut h.app, "Steel"));
+        crate::sim::generate_mesh(&mut h.app, crate::sim::mesher::MeshBackend::Mock).expect("mesh single part");
+
+        {
+            let s = crate::sim::overlay::active_study(&h.app).unwrap();
+            let mesh = s.mesh_data.as_ref().expect("mesh present");
+            assert!(s.cad_links[0].included);
+            assert!(!s.cad_links[1].included);
+            let max_x = mesh.nodes.iter().map(|n| n[0]).fold(f64::NEG_INFINITY, f64::max);
+            assert!(max_x < 100.0, "mesh leaked vertices from excluded second part (max_x = {max_x})");
+        }
+
+        assert!(crate::sim::add_constraint(&mut h.app, ConstraintKind::Fixed, "Fixed Part A"));
+        assert!(crate::sim::add_load(&mut h.app, LoadKind::Force, "Load Part A", 1000.0, "N"));
+        crate::sim::run_solver(&mut h.app, crate::sim::SolverBackend::Mock).expect("solve single part");
+    }
+
+    #[test]
+    fn structural_fem_ribbon_excludes_cfd_flow_setup_while_cfd_includes_it() {
+        use crate::workspace::{enter, sim_command_hidden_for_workspace};
+
+        let mut h = crate::scenario::Harness::new();
+        enter(&mut h.app, "sim:structural").expect("enter structural fem");
+        assert!(sim_command_hidden_for_workspace(&h.app, "sim.cfd_setup"));
+        assert!(sim_command_hidden_for_workspace(&h.app, "sim.fluid_material"));
+        assert!(sim_command_hidden_for_workspace(&h.app, "sim.fluid_section_1d"));
+        assert!(sim_command_hidden_for_workspace(&h.app, "sim.solver_cfd"));
+
+        let specs = tanit_engine::command_specs();
+        let (_, _, cmds_analysis) = crate::toolbar_custom::shared_panel_lists("SIM MODEL", false)
+            .iter()
+            .find(|(p, ..)| *p == "ANALYSIS")
+            .cloned()
+            .expect("SIM MODEL ANALYSIS");
+        let btns = crate::toolbar_custom::buttons(&h.app, "SIM MODEL", "ANALYSIS", &cmds_analysis, 4);
+        assert!(!btns.iter().any(|c| c.id == "sim.cfd_setup"), "Structural FEM must not show CFD Flow Setup");
+        assert!(btns.iter().any(|c| c.id == "sim.new_analysis"));
+        let _ = specs;
+
+        enter(&mut h.app, "sim:cfd").expect("enter cfd");
+        assert!(!sim_command_hidden_for_workspace(&h.app, "sim.cfd_setup"));
+        let btns_cfd = crate::toolbar_custom::buttons(&h.app, "SIM MODEL", "ANALYSIS", &cmds_analysis, 4);
+        assert!(btns_cfd.iter().any(|c| c.id == "sim.cfd_setup"), "CFD workbench must show CFD Flow Setup");
+    }
+
+    #[test]
+    fn openfoam_polymesh_and_opencourant_starter_engine_and_error_diagnostics() {
+        use tanit_engine::doc::sim_study::{ConstraintKind, SimWorkspace as DocSimWorkspace};
+
+        let mut h = crate::scenario::Harness::new();
+        let _ = h.app.run("solid.box", serde_json::json!({"length": 50.0, "width": 30.0, "height": 30.0})).expect("box");
+        let _ = crate::sim::create_new_analysis(&mut h.app, DocSimWorkspace::CFD, None);
+        assert!(crate::sim::add_constraint(&mut h.app, ConstraintKind::FlowInlet, "Inlet"));
+        crate::sim::generate_mesh(&mut h.app, crate::sim::mesher::MeshBackend::Mock).expect("mesh");
+
+        let study = crate::sim::overlay::active_study(&h.app).unwrap().clone();
+        let case = crate::sim::cfd_solver::write_openfoam_case(&study);
+        assert!(case.polymesh_faces.contains("faceList"));
+        assert!(case.polymesh_owner.contains("nCells:"));
+        assert!(case.polymesh_neighbour.contains("labelList"));
+        assert!(case.polymesh_boundary.contains("inlet") && case.polymesh_boundary.contains("outlet") && case.polymesh_boundary.contains("walls"));
+        assert!(case.k_field.contains("object      k;"));
+        assert!(case.epsilon_field.contains("object      epsilon;"));
+        assert!(case.omega_field.contains("object      omega;"));
+        assert!(case.nut_field.contains("object      nut;"));
+
+        let parsed_uni = crate::sim::cfd_solver::parse_openfoam_outputs(
+            "internalField uniform (2.5 0.0 0.0);",
+            Some("internalField uniform 0.1;"),
+            1000.0,
+            "Step 1: Flow",
+        )
+        .expect("parse uniform openfoam");
+        assert!(parsed_uni.fields.iter().any(|f| f.name == "Velocity Magnitude"));
+
+        let starter = crate::sim::opencourant_solver::write_openradioss_starter_deck(&study);
+        let engine = crate::sim::opencourant_solver::write_opencourant_engine_deck(&study);
+        assert!(starter.contains("/PROP/SOLID/1") && starter.contains("/PART/1") && !starter.contains("/RUN/"));
+        assert!(engine.contains("/RUN/opencourant/1/") && engine.contains("/DT/NODA/CST/0"));
+
+        #[cfg(unix)]
+        {
+            use crate::sim::solver::{CliPhysicsSolver, PhysicsSolver, SolverBackend};
+            let dir = std::env::temp_dir().join("tanit_test_oc_err_diag");
+            let _ = std::fs::create_dir_all(&dir);
+            let script = dir.join("fake_oc.sh");
+            std::fs::write(&script, "#!/bin/sh\necho 'missing nodal velocity card' >&2\nexit 2\n").expect("write script");
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+
+            let cli = CliPhysicsSolver {
+                backend: SolverBackend::OpenCourant,
+                pid_slot: std::sync::Arc::new(std::sync::Mutex::new(None)),
+                custom_dir: String::new(),
+                custom_exe: script.to_string_lossy().into_owned(),
+            };
+            let mut oc_study = study.clone();
+            oc_study.assign_material(tanit_engine::doc::sim_study::MaterialAssignment {
+                id: "m_steel".into(),
+                name: "Steel".into(),
+                target_body_ids: vec!["Box1".into()],
+                ..Default::default()
+            });
+            let err = cli.solve(&oc_study, Box::new(|_, _| {})).expect_err("must report exit code + stderr");
+            let _ = std::fs::remove_dir_all(&dir);
+            assert!(err.contains("exit code 2") && err.contains("missing nodal velocity card"), "got: {err}");
+        }
     }
 }

@@ -2402,13 +2402,8 @@ impl SolveApp {
             }
             reply
         });
-        if self.session.revision != revision
-            && r.is_ok()
-            && !id.starts_with("sim.")
-            && !id.starts_with("view.")
-            && !id.starts_with("select.")
-        {
-            sim::invalidate_cad_dependent_studies(self, &[]);
+        if self.session.revision != revision && r.is_ok() {
+            sim::check_and_invalidate_cad_changes(self, id);
         }
         self.after_command(id, &params, revision, selected_before, r)
     }
