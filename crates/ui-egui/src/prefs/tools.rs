@@ -384,8 +384,8 @@ fn simulation_engines_section(app: &mut SolveApp, ui: &mut egui::Ui) {
                 ui,
                 "CFD / OpenFOAM",
                 &mut app.preferences.sim_cfd_path,
-                "Auto (simpleFoam / built-in)",
-                "Built-in 3D FVM solver needs no external install. For external OpenFOAM CLI:\n• Linux: simpleFoam or pimpleFoam (/opt/openfoam*/platforms/*/bin/simpleFoam or /usr/lib/openfoam/...)\n• Windows: simpleFoam.exe (ESI OpenFOAM Windows / MSYS2 bin)\n• macOS: simpleFoam (/opt/homebrew/bin or OpenFOAM wrapper script)",
+                "Auto (simpleFoam)",
+                "External OpenFOAM CFD executable:\n• Linux: simpleFoam or pimpleFoam (/opt/openfoam*/platforms/*/bin/simpleFoam or /usr/lib/openfoam/...)\n• Windows: simpleFoam.exe (ESI OpenFOAM Windows / MSYS2 bin)\n• macOS: simpleFoam (/opt/homebrew/bin or OpenFOAM wrapper script)",
             );
             sim_engine_path_row(
                 ui,
@@ -405,8 +405,8 @@ fn simulation_engines_section(app: &mut SolveApp, ui: &mut egui::Ui) {
                 ui,
                 "OpenCourant Explicit",
                 &mut app.preferences.sim_opencourant_path,
-                "Auto (opencourant / built-in)",
-                "Built-in OpenCourant explicit dynamic & blast solver works out of the box. For external CLI:\n• Linux: opencourant or OpenRadioss starter_linux64_gf (keep engine_linux64_gf in the same folder)\n• Windows: opencourant.exe or starter_win64.exe (with engine_win64.exe alongside it)\n• macOS: opencourant or starter_macos (with engine_macos alongside it)",
+                "Auto (opencourant)",
+                "External OpenCourant / OpenRadioss explicit dynamic & blast solver CLI:\n• Linux: opencourant or OpenRadioss starter_linux64_gf (keep engine_linux64_gf in the same folder)\n• Windows: opencourant.exe or starter_win64.exe (with engine_win64.exe alongside it)\n• macOS: opencourant or starter_macos (with engine_macos alongside it)",
             );
             sim_engine_path_row(
                 ui,

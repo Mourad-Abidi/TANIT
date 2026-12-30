@@ -962,7 +962,7 @@ surfaceelements
 
     #[test]
     fn cfd_solver_dedicated_panel_openfoam_case_and_builtin_solve_work() {
-        use tanit_engine::doc::sim_study::{CfdFlowRegime, CfdTurbulenceModel, ConstraintKind, SimWorkspace as DocSimWorkspace};
+        use tanit_engine::doc::sim_study::{ConstraintKind, SimWorkspace as DocSimWorkspace};
         use crate::sim::panels::SimTaskPanel;
         use crate::sim::solver::SolverBackend;
 
@@ -1001,18 +1001,34 @@ surfaceelements
         assert!(parsed.fields.iter().any(|f| f.name == "Velocity Magnitude"));
         assert!(parsed.fields.iter().any(|f| f.name == "Static Pressure"));
 
-        // Run Built-in 3D FVM CFD Solver
-        crate::sim::run_solver(&mut h.app, SolverBackend::Cfd).expect("cfd solve");
-        let study = crate::sim::overlay::active_study(&h.app).unwrap();
-        assert_eq!(study.cfd_settings.flow_regime, CfdFlowRegime::SteadyIncompressible);
-        assert_eq!(study.cfd_settings.turbulence_model, CfdTurbulenceModel::KEpsilon);
-        let res = study.results.as_ref().expect("cfd results");
-        assert_eq!(res.solver_name, "CFD");
-        assert!(res.fields.iter().any(|f| f.name == "Velocity Magnitude"));
-        assert!(res.fields.iter().any(|f| f.name == "Static Pressure"));
-        assert!(res.fields.iter().any(|f| f.name == "Wall Shear Stress"));
-        assert!(res.fields.iter().any(|f| f.name == "Courant Number (CFL)"));
-        assert!(!res.time_history.is_empty());
+        #[cfg(unix)]
+        {
+            use crate::sim::solver::{CliPhysicsSolver, PhysicsSolver};
+            let dir = std::env::temp_dir().join("tanit_test_openfoam_cli");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).expect("mkdir");
+            let script = dir.join("fake_simpleFoam.sh");
+            std::fs::write(
+                &script,
+                "#!/bin/sh\nmkdir -p 50\ncat << 'EOF' > 50/U\ninternalField nonuniform List<vector> 2\n(\n(4.0 0.0 0.0)\n(2.0 1.0 0.0)\n)\nEOF\ncat << 'EOF' > 50/p\ninternalField nonuniform List<scalar> 2\n(\n0.4\n0.2\n)\nEOF\n",
+            )
+            .expect("write script");
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+
+            let cli = CliPhysicsSolver {
+                backend: SolverBackend::Cfd,
+                pid_slot: std::sync::Arc::new(std::sync::Mutex::new(None)),
+                custom_dir: String::new(),
+                custom_exe: script.to_string_lossy().into_owned(),
+            };
+            let study = crate::sim::overlay::active_study(&h.app).unwrap().clone();
+            let res = cli.solve(&study, Box::new(|_, _| {})).expect("external OpenFOAM solve");
+            let _ = std::fs::remove_dir_all(&dir);
+            assert_eq!(res.solver_name, "OpenFOAM");
+            assert!(res.fields.iter().any(|f| f.name == "Velocity Magnitude"));
+            assert!(res.fields.iter().any(|f| f.name == "Static Pressure"));
+        }
     }
 
     #[test]
@@ -1045,19 +1061,39 @@ surfaceelements
             assert!(rad.contains("/RWALL/PLANE/1"));
         }
 
-        // Crash / Impact solve
+        // Crash / Impact external CLI deck + blast deck verification
         assert!(crate::sim::add_constraint(&mut h.app, ConstraintKind::InitialVelocity, "Impact Velocity"));
-        crate::sim::run_solver(&mut h.app, SolverBackend::OpenCourant).expect("opencourant crash solve");
+        #[cfg(unix)]
         {
-            let study = crate::sim::overlay::active_study(&h.app).unwrap();
-            let res = study.results.as_ref().expect("crash results");
+            use crate::sim::solver::{CliPhysicsSolver, PhysicsSolver};
+            let dir = std::env::temp_dir().join("tanit_test_opencourant_cli");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).expect("mkdir");
+            let script = dir.join("fake_opencourant.sh");
+            std::fs::write(
+                &script,
+                "#!/bin/sh\ncat << 'EOF' > opencourant_results.out\nNODE_RESULTS\n1 0.1 0.2 0.3 280.0 0.02 12.0 450.0 320.0 0.04\nEND\nTIME_HISTORY\n1.0 280.0 0.37 12.0 40.0 18.0 0.42\nEND\nEOF\n",
+            )
+            .expect("write script");
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+
+            let cli = CliPhysicsSolver {
+                backend: SolverBackend::OpenCourant,
+                pid_slot: std::sync::Arc::new(std::sync::Mutex::new(None)),
+                custom_dir: String::new(),
+                custom_exe: script.to_string_lossy().into_owned(),
+            };
+            let study = crate::sim::overlay::active_study(&h.app).unwrap().clone();
+            let res = cli.solve(&study, Box::new(|_, _| {})).expect("external OpenCourant solve");
+            let _ = std::fs::remove_dir_all(&dir);
             assert_eq!(res.solver_name, "OpenCourant");
             assert!(res.fields.iter().any(|f| f.name == "Equivalent Plastic Strain"));
             assert!(res.fields.iter().any(|f| f.name == "Element Damage / Erosion"));
             assert!(!res.time_history.is_empty());
         }
 
-        // Explosion / Blast wave solve
+        // Explosion / Blast wave deck verification
         {
             let study = crate::sim::active_study_mut(&mut h.app).unwrap();
             study.explicit_settings.event_kind = DynamicEventKind::ExplosionBlast;
@@ -1065,11 +1101,11 @@ surfaceelements
             study.explicit_settings.blast_tnt_kg = 5.0;
         }
         assert!(crate::sim::add_load(&mut h.app, LoadKind::BlastWave, "TNT Blast", 5.0, "kg TNT"));
-        crate::sim::run_solver(&mut h.app, SolverBackend::OpenCourant).expect("opencourant blast solve");
-        let study = crate::sim::overlay::active_study(&h.app).unwrap();
-        let blast_res = study.results.as_ref().expect("blast results");
-        assert!(blast_res.fields.iter().any(|f| f.name == "Blast Overpressure"));
-        assert!(blast_res.inp_text.contains("/BLAST/CONWEP/1"));
+        {
+            let study = crate::sim::overlay::active_study(&h.app).unwrap();
+            let rad = crate::sim::opencourant_solver::write_opencourant_deck(study);
+            assert!(rad.contains("/BLAST/CONWEP/1"));
+        }
 
         // Output parser roundtrip
         let oc_out = "NODE_RESULTS\n1 0.1 0.2 0.3 280.0 0.02 12.0 450.0 320.0 0.04\nEND\nTIME_HISTORY\n1.0 280.0 0.37 12.0 40.0 18.0 0.42\nEND\n";
@@ -1344,7 +1380,7 @@ surfaceelements
         assert!(sim_command_hidden_for_workspace(&h.app, "sim.solver_cfd"));
 
         let specs = tanit_engine::command_specs();
-        let (_, _, cmds_analysis) = crate::toolbar_custom::shared_panel_lists("SIM MODEL", false)
+        let (_, cmds_analysis, _) = crate::toolbar_custom::shared_panel_lists("SIM MODEL", false)
             .iter()
             .find(|(p, ..)| *p == "ANALYSIS")
             .cloned()

@@ -816,7 +816,7 @@ pub fn view_accent_tab(kind: &str) -> &'static str {
 
 /// Returns `true` when `cmd_id` is CFD-only and should stay hidden in non-CFD SIM workspaces
 /// (such as Structural FEM).
-pub fn sim_command_hidden_for_workspace(app: &SolveApp, cmd_id: &str) -> bool {
+pub fn sim_command_hidden_for_workspace(app: &crate::SolveApp, cmd_id: &str) -> bool {
     if !sim_active(app) || app.sim_workspace == SimWorkspace::Cfd {
         return false;
     }

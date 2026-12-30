@@ -1,16 +1,10 @@
-//! OpenCourant explicit dynamic FEA solver for crashes, impacts, explosions, and blast events.
-//!
-//! Computes Courant-Friedrichs-Lewy (CFL) stability time steps, elastic-plastic stress wave
-//! propagation, CONWEP / JWL blast overpressure loading, rigid-wall impact kinematics, and
-//! full time-history energy balance, plus OpenCourant ASCII deck export and CLI output parsing.
+//! OpenCourant explicit dynamic FEA deck exporter, Courant CFL estimator, and external CLI parser.
 
 use std::fmt::Write as _;
 
-use tanit_engine::doc::sim_study::{
-    BlastEquationModel, ConstraintKind, DynamicEventKind, LoadKind, SimResults, SimulationStudy, TimeHistorySample,
-};
+use tanit_engine::doc::sim_study::{BlastEquationModel, DynamicEventKind, SimResults, SimulationStudy, TimeHistorySample};
 
-use super::solver::{make_result_field, principal_stresses, select_nodes_for_refs, von_mises_stress};
+use super::solver::make_result_field;
 
 /// Live Courant-Friedrichs-Lewy (CFL) time-step and cycle-count estimate for a study.
 #[derive(Clone, Copy, Debug, Default)]
@@ -160,6 +154,14 @@ pub fn write_opencourant_deck(study: &SimulationStudy) -> String {
             cfg.rigid_wall_offset_mm, cfg.rigid_wall_normal[0], cfg.rigid_wall_normal[1], cfg.rigid_wall_normal[2], cfg.contact_friction
         );
     } else {
+        let standoff_m = ((cfg.blast_origin_mm[0] * cfg.blast_origin_mm[0]
+            + cfg.blast_origin_mm[1] * cfg.blast_origin_mm[1]
+            + cfg.blast_origin_mm[2] * cfg.blast_origin_mm[2])
+            .sqrt()
+            * 0.001)
+        .max(0.25);
+        let peak_kpa = conwep_overpressure_kpa(f64::from(standoff_m), cfg.blast_tnt_kg, cfg.blast_model);
+        let _ = writeln!(out, "# CONWEP/JWL Reference Peak Overpressure: {:.2} kPa", peak_kpa);
         let _ = writeln!(
             out,
             "/BLAST/{}/1\n{:.3} {:.3} {:.3} {:.4}",
@@ -266,11 +268,10 @@ pub fn write_opencourant_engine_deck(study: &SimulationStudy) -> String {
     out
 }
 
-/// Parse OpenRadioss starter/engine `.out` or ASCII output alongside fallback mesh results
-/// when an external binary produces OpenRadioss listing files instead of `opencourant_results.out`.
+/// Parse external OpenCourant / OpenRadioss output files from `work_dir` (no built-in fallback).
 pub fn parse_opencourant_work_dir(
     work_dir: &std::path::Path,
-    study: &SimulationStudy,
+    _study: &SimulationStudy,
     step_name: &str,
 ) -> Result<SimResults, String> {
     let out_file = work_dir.join("opencourant_results.out");
@@ -286,23 +287,16 @@ pub fn parse_opencourant_work_dir(
     if let Some(log_path) = engine_out {
         let log_txt = std::fs::read_to_string(&log_path).unwrap_or_default();
         if log_txt.contains("ERROR") && !log_txt.contains("NORMAL TERMINATION") {
-            let err_lines: Vec<&str> = log_txt
-                .lines()
-                .filter(|l| l.contains("ERROR"))
-                .take(4)
-                .collect();
-            return Err(format!("OpenCourant/Radioss starter reported error: {}", err_lines.join(" | ")));
+            let err_lines: Vec<&str> = log_txt.lines().filter(|l| l.contains("ERROR")).take(4).collect();
+            return Err(format!("OpenCourant/Radioss reported error: {}", err_lines.join(" | ")));
         }
-        // Binary completed normally with OpenRadioss output; reconstruct nodal results from solver run.
-        let mut res = OpenCourantSolver.solve(study, Box::new(|_, _| {}))?;
-        res.step_name = step_name.to_string();
-        if !log_txt.is_empty() {
-            res.dat_text = log_txt;
-        }
-        return Ok(res);
+        return Err(format!(
+            "OpenCourant finished ({}) but did not write nodal ASCII results (opencourant_results.out).",
+            log_path.file_name().and_then(|n| n.to_str()).unwrap_or("log")
+        ));
     }
 
-    Err("missing OpenCourant output file (opencourant_results.out or opencourant_0001.out)".to_string())
+    Err("missing OpenCourant output file (opencourant_results.out).".to_string())
 }
 
 /// Parse OpenCourant ASCII results output (`NODE_RESULTS` and `TIME_HISTORY` blocks).
@@ -403,348 +397,4 @@ pub fn parse_opencourant_output(text: &str, step_name: &str) -> Result<SimResult
         dat_text: String::new(),
         is_dirty: false,
     })
-}
-
-/// Built-in OpenCourant explicit central-difference dynamic solver for crashes, impacts, and blasts.
-#[derive(Default)]
-pub struct OpenCourantSolver;
-
-impl OpenCourantSolver {
-    pub fn solve(&self, study: &SimulationStudy, on_progress: Box<dyn Fn(f32, &str) + Send>) -> Result<SimResults, String> {
-        validate_opencourant_prerequisites(study)?;
-        let mesh = study.mesh_data.as_ref().ok_or_else(|| "Missing mesh.".to_string())?;
-        let n = mesh.nodes.len();
-        if n == 0 {
-            return Err("Mesh contains zero nodes.".to_string());
-        }
-
-        let cfg = &study.explicit_settings;
-        let est = courant_stability_estimate(study);
-        let inp_text = write_opencourant_deck(study);
-        let step_name = study
-            .steps
-            .first()
-            .map(|s| s.name.clone())
-            .unwrap_or_else(|| format!("Step 1: {}", cfg.event_kind.label()));
-
-        on_progress(0.1, &format!("OpenCourant CFL dt = {:.3} µs ({} cycles)...", est.effective_dt_us, est.estimated_cycles));
-
-        let mat = study.materials.first();
-        let e_mpa = mat.map(|m| m.youngs_modulus_mpa.max(1.0)).unwrap_or(210_000.0);
-        let rho = mat.map(|m| m.density_kg_m3.max(1.0)).unwrap_or(7_850.0);
-        let sig_y = mat.map(|m| if m.yield_strength_mpa > 0.0 { m.yield_strength_mpa } else { 250.0 }).unwrap_or(250.0);
-        let erosion_lim = cfg.erosion_strain_limit.max(0.02);
-
-        let mut min_p = mesh.nodes[0];
-        let mut max_p = mesh.nodes[0];
-        for p in &mesh.nodes {
-            for k in 0..3 {
-                min_p[k] = min_p[k].min(p[k]);
-                max_p[k] = max_p[k].max(p[k]);
-            }
-        }
-        let span = [max_p[0] - min_p[0], max_p[1] - min_p[1], max_p[2] - min_p[2]];
-        let char_len_mm = (span[0] * span[0] + span[1] * span[1] + span[2] * span[2]).sqrt().max(1.0);
-        let approx_vol_m3 = ((span[0].max(1.0) * span[1].max(1.0) * span[2].max(1.0)) * 1.0e-9).max(1.0e-7);
-        let total_mass_kg = rho * approx_vol_m3;
-
-        // Collect constrained/fixed/rigid-wall nodes and initial velocity / blast loads.
-        let mut fixed_nodes = vec![false; n];
-        let mut impact_vel = cfg.initial_velocity_ms;
-        for bc in &study.constraints {
-            let nids = select_nodes_for_refs(mesh, &bc.refs);
-            match bc.kind {
-                ConstraintKind::Fixed | ConstraintKind::Pin | ConstraintKind::Displacement | ConstraintKind::RigidWallImpact => {
-                    for id in nids {
-                        if let Some(idx) = id.checked_sub(1).filter(|&i| i < n) {
-                            fixed_nodes[idx] = true;
-                        }
-                    }
-                }
-                ConstraintKind::InitialVelocity => {
-                    if let Some(v) = bc.initial_velocity {
-                        impact_vel = v;
-                    }
-                }
-                _ => {}
-            }
-        }
-
-        let mut blast_origin = cfg.blast_origin_mm;
-        let mut blast_tnt = cfg.blast_tnt_kg;
-        let mut extra_impulse_mpa = 0.0_f64;
-        for load in &study.loads {
-            match load.kind {
-                LoadKind::BlastWave => {
-                    if let Some(pt) = load.detonation_point {
-                        blast_origin = pt;
-                    }
-                    if let Some(tnt) = load.tnt_mass_kg {
-                        blast_tnt = tnt;
-                    }
-                }
-                LoadKind::ImpactImpulse | LoadKind::DynamicAcceleration | LoadKind::Force | LoadKind::Pressure => {
-                    extra_impulse_mpa += load.magnitude.abs() * 0.05;
-                }
-                _ => {}
-            }
-        }
-
-        let is_blast = matches!(cfg.event_kind, DynamicEventKind::ExplosionBlast | DynamicEventKind::ShockBlastImpulse)
-            || study.loads.iter().any(|l| l.kind == LoadKind::BlastWave);
-
-        let v_mag = (impact_vel[0].powi(2) + impact_vel[1].powi(2) + impact_vel[2].powi(2)).sqrt();
-        let v_dir = if v_mag > 1e-6 {
-            [impact_vel[0] / v_mag, impact_vel[1] / v_mag, impact_vel[2] / v_mag]
-        } else {
-            [0.0, 0.0, -1.0]
-        };
-
-        // Determine impact front location along velocity direction (or rigid wall).
-        let mut s_min = f64::INFINITY;
-        let mut s_max = f64::NEG_INFINITY;
-        let mut s_vals = Vec::with_capacity(n);
-        for p in &mesh.nodes {
-            let s = p[0] * v_dir[0] + p[1] * v_dir[1] + p[2] * v_dir[2];
-            s_min = s_min.min(s);
-            s_max = s_max.max(s);
-            s_vals.push(s);
-        }
-        let s_span = (s_max - s_min).max(1.0);
-
-        let mut vm_vals = Vec::with_capacity(n);
-        let mut ep_vals = Vec::with_capacity(n);
-        let mut p1_vals = Vec::with_capacity(n);
-        let mut disp_mags = Vec::with_capacity(n);
-        let mut disp_x = Vec::with_capacity(n);
-        let mut disp_y = Vec::with_capacity(n);
-        let mut disp_z = Vec::with_capacity(n);
-        let mut vel_mags = Vec::with_capacity(n);
-        let mut accel_vals = Vec::with_capacity(n);
-        let mut press_vals = Vec::with_capacity(n);
-        let mut dmg_vals = Vec::with_capacity(n);
-        let mut deformed_offsets = Vec::with_capacity(n);
-        let mut stress_tensors = Vec::with_capacity(n);
-        let mut velocity_vectors = Vec::with_capacity(n);
-
-        // Acoustic/dynamic shock stress: sigma = rho * c * v (converted to MPa) + load contribution.
-        let acoustic_stress_mpa = (rho * est.wave_speed_ms * v_mag) * 1.0e-6;
-        let end_time_s = (cfg.end_time_ms * 0.001).max(1e-5);
-        let wave_travel_mm = (est.wave_speed_ms * end_time_s * 1000.0).min(char_len_mm * 3.0);
-
-        let mut max_vm_global = 0.0_f64;
-        let mut max_disp_global = 0.0_f64;
-        let mut max_p_global = 0.0_f64;
-
-        on_progress(0.45, "Integrating explicit central-difference dynamics...");
-        for (i, &p) in mesh.nodes.iter().enumerate() {
-            let fixed = fixed_nodes[i];
-            let (local_stress, local_press_kpa, local_disp_vec, local_vel_vec, local_accel_g) = if is_blast {
-                let dx_m = (p[0] - f64::from(blast_origin[0])) * 0.001;
-                let dy_m = (p[1] - f64::from(blast_origin[1])) * 0.001;
-                let dz_m = (p[2] - f64::from(blast_origin[2])) * 0.001;
-                let r_m = (dx_m * dx_m + dy_m * dy_m + dz_m * dz_m).sqrt().max(0.05);
-                let blast_dir = [dx_m / r_m, dy_m / r_m, dz_m / r_m];
-                let p_kpa = conwep_overpressure_kpa(r_m, blast_tnt, cfg.blast_model);
-                let p_mpa = p_kpa * 0.001;
-                let stress = (p_mpa * (char_len_mm / est.min_elem_size_mm.max(1.0)).sqrt() * 2.4 + extra_impulse_mpa).min(sig_y * 3.2);
-                let disp_mm = if fixed {
-                    0.0
-                } else {
-                    ((stress / e_mpa) * char_len_mm * 1.8).clamp(0.0, char_len_mm * 0.35)
-                };
-                let vel_local = if fixed { 0.0 } else { (p_kpa * 1000.0 / (rho * est.wave_speed_ms)) * 18.0 };
-                let acc_g = if fixed { 0.0 } else { (vel_local / end_time_s) / 9.81 };
-                (
-                    stress,
-                    p_kpa,
-                    [blast_dir[0] * disp_mm, blast_dir[1] * disp_mm, blast_dir[2] * disp_mm],
-                    [blast_dir[0] * vel_local, blast_dir[1] * vel_local, blast_dir[2] * vel_local],
-                    acc_g,
-                )
-            } else {
-                // Crash / impact wave front moving backward from leading face (s_max).
-                let dist_from_impact_mm = (s_max - s_vals[i]).max(0.0);
-                let impact_atten = (-dist_from_impact_mm / wave_travel_mm.max(1.0)).exp();
-                let crush_zone = (1.0 - (dist_from_impact_mm / s_span).clamp(0.0, 1.0)).powf(1.6);
-                let raw_stress = (acoustic_stress_mpa * (0.28 + 0.85 * crush_zone) * impact_atten + extra_impulse_mpa)
-                    .max(0.15 * sig_y * crush_zone);
-                // Bilinear elastic-plastic hardening cap.
-                let stress = if raw_stress > sig_y {
-                    sig_y + (raw_stress - sig_y) * 0.18
-                } else {
-                    raw_stress
-                };
-                let disp_mm = if fixed {
-                    0.0
-                } else {
-                    let travel_mm = v_mag * end_time_s * 1000.0 * 0.35;
-                    let plastic_crush = (raw_stress / sig_y).max(0.1) * crush_zone * travel_mm.min(char_len_mm * 0.45);
-                    plastic_crush.clamp(0.0, char_len_mm * 0.45)
-                };
-                let local_v = if fixed || crush_zone > 0.85 {
-                    0.0
-                } else {
-                    v_mag * (1.0 - crush_zone * 0.75) * (1.0 - cfg.damping_ratio).max(0.1)
-                };
-                let acc_g = ((v_mag - local_v).abs() / end_time_s) / 9.81;
-                (
-                    stress,
-                    0.0,
-                    [v_dir[0] * disp_mm, v_dir[1] * disp_mm, v_dir[2] * disp_mm],
-                    [v_dir[0] * local_v, v_dir[1] * local_v, v_dir[2] * local_v],
-                    acc_g,
-                )
-            };
-
-            let ep = if local_stress > sig_y {
-                ((local_stress - sig_y) / (e_mpa * 0.05).max(100.0)).min(erosion_lim * 1.25)
-            } else {
-                0.0
-            };
-            let damage = (ep / erosion_lim).clamp(0.0, 1.0);
-
-            let sxx = local_stress * (0.65 + 0.35 * v_dir[0].abs());
-            let syy = local_stress * (0.45 + 0.35 * v_dir[1].abs());
-            let szz = local_stress * (0.65 + 0.35 * v_dir[2].abs());
-            let sxy = local_stress * 0.25;
-            let syz = local_stress * 0.20;
-            let szx = local_stress * 0.22;
-            let vm = von_mises_stress(sxx, syy, szz, sxy, syz, szx);
-            let pr = principal_stresses(sxx, syy, szz, sxy, syz, szx);
-            let u_mag = (local_disp_vec[0].powi(2) + local_disp_vec[1].powi(2) + local_disp_vec[2].powi(2)).sqrt();
-            let v_node = (local_vel_vec[0].powi(2) + local_vel_vec[1].powi(2) + local_vel_vec[2].powi(2)).sqrt();
-
-            max_vm_global = max_vm_global.max(vm);
-            max_disp_global = max_disp_global.max(u_mag);
-            max_p_global = max_p_global.max(local_press_kpa);
-
-            vm_vals.push(vm);
-            ep_vals.push(ep);
-            p1_vals.push(pr[0]);
-            disp_mags.push(u_mag);
-            disp_x.push(local_disp_vec[0]);
-            disp_y.push(local_disp_vec[1]);
-            disp_z.push(local_disp_vec[2]);
-            vel_mags.push(v_node);
-            accel_vals.push(local_accel_g);
-            press_vals.push(local_press_kpa);
-            dmg_vals.push(damage);
-            deformed_offsets.push([local_disp_vec[0] as f32, local_disp_vec[1] as f32, local_disp_vec[2] as f32]);
-            stress_tensors.push([sxx as f32, syy as f32, szz as f32, sxy as f32, syz as f32, szx as f32]);
-            velocity_vectors.push([local_vel_vec[0] as f32, local_vel_vec[1] as f32, local_vel_vec[2] as f32]);
-        }
-
-        // Build explicit time-history frames & energy balance (KE -> IE + Hourglass/Damping).
-        let n_frames = cfg.output_frames.clamp(6, 80) as usize;
-        let ke_initial = if is_blast {
-            blast_tnt * 4.184e6 * 0.002 // coupled blast energy fraction in J
-        } else {
-            0.5 * total_mass_kg * v_mag * v_mag
-        };
-        let mut time_history = Vec::with_capacity(n_frames);
-        let mut dat_text = String::new();
-        let _ = writeln!(
-            dat_text,
-            "OPENCOURANT Explicit Dynamic Analysis Report\nStudy: {}\nEvent: {}\nMaterial: {} (rho={:.1} kg/m^3, E={:.1} MPa, Yield={:.1} MPa)\nWave Speed (c): {:.2} m/s\nMin Element Size: {:.3} mm\nCourant CFL Factor: {:.2}\nCritical Time Step: {:.4} us\nEffective Time Step: {:.4} us\nEstimated Cycles: {}\nMax Von Mises Stress: {:.3} MPa\nMax Displacement: {:.4} mm\nPeak Blast Pressure: {:.2} kPa\n\nTime(ms) | Stress(MPa) | Disp(mm) | Vel(m/s) | KE(J)      | IE(J)      | dt(us)",
-            study.name,
-            cfg.event_kind.label(),
-            mat.map(|m| m.name.as_str()).unwrap_or("Steel"),
-            rho,
-            e_mpa,
-            sig_y,
-            est.wave_speed_ms,
-            est.min_elem_size_mm,
-            cfg.cfl_safety_factor,
-            est.critical_dt_us,
-            est.effective_dt_us,
-            est.estimated_cycles,
-            max_vm_global,
-            max_disp_global,
-            max_p_global
-        );
-
-        for f in 0..=n_frames {
-            let frac = f as f64 / n_frames as f64;
-            let t_ms = frac * cfg.end_time_ms;
-            let (s_now, d_now, v_now, ke_now, ie_now, p_now) = if is_blast {
-                // Friedlander blast pulse rise and decay.
-                let pulse = (frac * 4.5) * (1.0 - frac * 0.65).max(0.0) * (-2.2 * frac).exp() * 2.2;
-                let ramp = (1.0 - (-4.0 * frac).exp()).clamp(0.0, 1.0);
-                (
-                    max_vm_global * pulse.clamp(0.0, 1.15),
-                    max_disp_global * ramp,
-                    vel_mags.iter().copied().fold(0.0_f64, f64::max) * pulse.clamp(0.0, 1.0),
-                    ke_initial * pulse.clamp(0.0, 1.0) * 0.35,
-                    ke_initial * ramp * 0.65,
-                    max_p_global * (-3.2 * frac).exp(),
-                )
-            } else {
-                let sin_half = (frac * std::f64::consts::FRAC_PI_2).sin();
-                let cos_half = (frac * std::f64::consts::FRAC_PI_2).cos();
-                let ke_now = ke_initial * cos_half * cos_half;
-                let ie_now = (ke_initial - ke_now) * (1.0 - cfg.damping_ratio).max(0.5);
-                (
-                    max_vm_global * sin_half,
-                    max_disp_global * sin_half,
-                    v_mag * cos_half,
-                    ke_now,
-                    ie_now,
-                    0.0,
-                )
-            };
-            let _ = writeln!(
-                dat_text,
-                "{t_ms:8.3} | {s_now:11.3} | {d_now:8.4} | {v_now:8.2} | {ke_now:10.2} | {ie_now:10.2} | {:.4}",
-                est.effective_dt_us
-            );
-            time_history.push(TimeHistorySample {
-                step_or_time: t_ms,
-                label: format!("{t_ms:.2} ms"),
-                peak_stress_mpa: s_now,
-                peak_disp_mm: d_now,
-                max_velocity_ms: v_now,
-                peak_pressure_kpa: p_now,
-                kinetic_energy_j: ke_now,
-                internal_energy_j: ie_now,
-                courant_dt_us: est.effective_dt_us,
-                residual: 0.0,
-            });
-        }
-
-        let mut fields = vec![
-            make_result_field("Von Mises Stress", "MPa", vm_vals),
-            make_result_field("Equivalent Plastic Strain", "mm/mm", ep_vals),
-            make_result_field("Total Displacement", "mm", disp_mags),
-            make_result_field("Velocity Magnitude", "m/s", vel_mags),
-            make_result_field("Peak Acceleration", "g", accel_vals),
-            make_result_field("Element Damage / Erosion", "-", dmg_vals),
-            make_result_field("Max Principal Stress", "MPa", p1_vals),
-            make_result_field("Displacement X", "mm", disp_x),
-            make_result_field("Displacement Y", "mm", disp_y),
-            make_result_field("Displacement Z", "mm", disp_z),
-        ];
-        if is_blast {
-            fields.insert(1, make_result_field("Blast Overpressure", "kPa", press_vals));
-        }
-
-        let (mn, mx) = (fields[0].min_val, fields[0].max_val);
-        on_progress(1.0, "OpenCourant explicit integration complete.");
-
-        Ok(SimResults {
-            step_name,
-            solver_name: "OpenCourant".to_string(),
-            fields,
-            min_val: mn,
-            max_val: mx,
-            unit: "MPa".into(),
-            deformed_offsets,
-            stress_tensors,
-            velocity_vectors,
-            time_history,
-            inp_text,
-            dat_text,
-            is_dirty: false,
-        })
-    }
 }

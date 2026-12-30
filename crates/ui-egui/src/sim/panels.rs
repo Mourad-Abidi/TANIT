@@ -554,10 +554,10 @@ fn draw_mesher_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
     if part_list.len() > 1 {
         ui.add_space(t.space_4);
         ui.horizontal(|ui| {
-            if ui_kit::button(ui, "All Parts", ui_kit::ButtonKind::Secondary).clicked() {
+            if ui_kit::button(ui, "All Parts", ui_kit::Button::Small).clicked() {
                 crate::sim::include_all_parts(app);
             }
-            if ui_kit::button(ui, "Selected Part Only", ui_kit::ButtonKind::Secondary).clicked() {
+            if ui_kit::button(ui, "Selected Part Only", ui_kit::Button::Small).clicked() {
                 crate::sim::include_parts_from_viewport_selection(app);
             }
         });
@@ -569,7 +569,7 @@ fn draw_mesher_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
                 if ui.checkbox(&mut on, name).changed() {
                     toggled_idx = Some(idx);
                 }
-                if ui_kit::button(ui, "Only", ui_kit::ButtonKind::Secondary).clicked() {
+                if ui_kit::button(ui, "Only", ui_kit::Button::Small).clicked() {
                     isolate_name = Some(name.clone());
                 }
             });
@@ -646,10 +646,7 @@ fn draw_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         );
         let label = match found {
             Some(p) => format!("Ready ({})", p.file_name().and_then(|n| n.to_str()).unwrap_or("binary")),
-            None => match app.sim.solver_backend {
-                SolverBackend::Cfd | SolverBackend::OpenCourant => "Built-in Solver Ready".to_string(),
-                _ => "Not found (Settings → Tools)".to_string(),
-            },
+            None => "Not found (Settings → Tools)".to_string(),
         };
         ui_kit::value_row(ui, "Engine", &label);
     }
@@ -689,12 +686,8 @@ fn draw_cfd_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         crate::sim::create_new_analysis(app, tanit_engine::doc::sim_study::SimWorkspace::CFD, None);
     }
 
-    let mut mode_idx = usize::from(app.sim.cfd_use_external_cli);
-    ui_kit::choice_row(ui, "Solver Engine", "sim_cfd_engine", &mut mode_idx, &["Built-in 3D FVM", "OpenFOAM CLI"]);
-    app.sim.cfd_use_external_cli = mode_idx == 1;
-
     #[cfg(not(target_arch = "wasm32"))]
-    if app.sim.cfd_use_external_cli {
+    {
         let found = crate::sim::solver::CliPhysicsSolver::find_binary_configured(
             SolverBackend::Cfd,
             &app.preferences.sim_solvers_dir,
@@ -704,7 +697,7 @@ fn draw_cfd_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
             Some(p) => format!("Ready ({})", p.file_name().and_then(|n| n.to_str()).unwrap_or("openfoam")),
             None => "Not found (Settings → Tools)".to_string(),
         };
-        ui_kit::value_row(ui, "OpenFOAM", &label);
+        ui_kit::value_row(ui, "OpenFOAM CLI", &label);
     }
 
     let fluids = materials::fluid_catalog();
@@ -833,9 +826,19 @@ fn draw_opencourant_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         );
     }
 
-    let mut mode_idx = usize::from(app.sim.opencourant_use_external_cli);
-    ui_kit::choice_row(ui, "Execution", "sim_oc_engine", &mut mode_idx, &["Built-in OpenCourant", "OpenCourant CLI"]);
-    app.sim.opencourant_use_external_cli = mode_idx == 1;
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let found = crate::sim::solver::CliPhysicsSolver::find_binary_configured(
+            SolverBackend::OpenCourant,
+            &app.preferences.sim_solvers_dir,
+            &app.preferences.sim_opencourant_path,
+        );
+        let label = match found {
+            Some(p) => format!("Ready ({})", p.file_name().and_then(|n| n.to_str()).unwrap_or("opencourant")),
+            None => "Not found (Settings → Tools)".to_string(),
+        };
+        ui_kit::value_row(ui, "OpenCourant CLI", &label);
+    }
 
     let mut export_deck_clicked = false;
     if let Some(study) = crate::sim::active_study_mut(app) {

@@ -313,11 +313,7 @@ pub struct SimState {
     pub solver_data_sort_col: Option<usize>,
     pub solver_data_sort_desc: bool,
     pub solver_data_search: String,
-    /// Dedicated CFD solver panel & execution mode (`false` = built-in 3D FVM solver, `true` = OpenFOAM CLI).
-    pub cfd_use_external_cli: bool,
     pub cfd_fluid_idx: usize,
-    /// Dedicated OpenCourant explicit dynamic panel & execution mode (`false` = built-in OpenCourant, `true` = external CLI).
-    pub opencourant_use_external_cli: bool,
     /// Dismissed flag for the bottom-right "Geometry Updated / Out of Date" floating toast in SIM.
     pub stale_notice_dismissed: bool,
 }
@@ -374,9 +370,7 @@ impl Default for SimState {
             solver_data_sort_col: None,
             solver_data_sort_desc: false,
             solver_data_search: String::new(),
-            cfd_use_external_cli: false,
             cfd_fluid_idx: 0,
-            opencourant_use_external_cli: false,
             stale_notice_dismissed: false,
         }
     }
@@ -1490,7 +1484,8 @@ pub fn include_only_part(app: &mut SolveApp, target_body: &str) -> bool {
         study.mesh_data = None;
         study.results = None;
         study.refresh_status();
-        app.set_status(format!("{}: isolating part '{target_body}' for meshing.", study.name), false);
+        let msg = format!("{}: isolating part '{target_body}' for meshing.", study.name);
+        app.set_status(msg, false);
     }
     matched
 }
@@ -1667,37 +1662,25 @@ pub fn run_solver(app: &mut SolveApp, backend: SolverBackend) -> Result<(), Stri
     app.sim.job.running = true;
     let result = match backend {
         SolverBackend::Mock => MockPhysicsSolver.solve(&study_snapshot, on_progress),
+        #[cfg(not(target_arch = "wasm32"))]
         SolverBackend::Cfd => {
-            #[cfg(not(target_arch = "wasm32"))]
-            if app.sim.cfd_use_external_cli {
-                let cli = solver::CliPhysicsSolver {
-                    backend,
-                    pid_slot: Arc::clone(&app.sim.job.active_pid),
-                    custom_dir: app.preferences.sim_solvers_dir.clone(),
-                    custom_exe: app.preferences.sim_cfd_path.clone(),
-                };
-                cli.solve(&study_snapshot, on_progress)
-            } else {
-                cfd_solver::BuiltinCfdSolver.solve(&study_snapshot, on_progress)
-            }
-            #[cfg(target_arch = "wasm32")]
-            cfd_solver::BuiltinCfdSolver.solve(&study_snapshot, on_progress)
+            let cli = solver::CliPhysicsSolver {
+                backend,
+                pid_slot: Arc::clone(&app.sim.job.active_pid),
+                custom_dir: app.preferences.sim_solvers_dir.clone(),
+                custom_exe: app.preferences.sim_cfd_path.clone(),
+            };
+            cli.solve(&study_snapshot, on_progress)
         }
+        #[cfg(not(target_arch = "wasm32"))]
         SolverBackend::OpenCourant => {
-            #[cfg(not(target_arch = "wasm32"))]
-            if app.sim.opencourant_use_external_cli {
-                let cli = solver::CliPhysicsSolver {
-                    backend,
-                    pid_slot: Arc::clone(&app.sim.job.active_pid),
-                    custom_dir: app.preferences.sim_solvers_dir.clone(),
-                    custom_exe: app.preferences.sim_opencourant_path.clone(),
-                };
-                cli.solve(&study_snapshot, on_progress)
-            } else {
-                opencourant_solver::OpenCourantSolver.solve(&study_snapshot, on_progress)
-            }
-            #[cfg(target_arch = "wasm32")]
-            opencourant_solver::OpenCourantSolver.solve(&study_snapshot, on_progress)
+            let cli = solver::CliPhysicsSolver {
+                backend,
+                pid_slot: Arc::clone(&app.sim.job.active_pid),
+                custom_dir: app.preferences.sim_solvers_dir.clone(),
+                custom_exe: app.preferences.sim_opencourant_path.clone(),
+            };
+            cli.solve(&study_snapshot, on_progress)
         }
         #[cfg(not(target_arch = "wasm32"))]
         SolverBackend::Calculix | SolverBackend::Mystran | SolverBackend::Z88 | SolverBackend::Elmer => {
@@ -1713,7 +1696,7 @@ pub fn run_solver(app: &mut SolveApp, backend: SolverBackend) -> Result<(), Stri
             cli.solve(&study_snapshot, on_progress)
         }
         #[cfg(target_arch = "wasm32")]
-        _ => MockPhysicsSolver.solve(&study_snapshot, on_progress),
+        _ => Err("External solvers require the desktop build of TANIT.".to_string()),
     };
     app.sim.job.running = false;
 
