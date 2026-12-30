@@ -75,6 +75,12 @@ pub struct DocSlot {
     pub(crate) project: tanit_engine::doc::project_model::Project,
     /// Independent DATA workspace UI state for this tab.
     data_workspace_state: Option<crate::data_workspace::DataWorkspaceState>,
+    /// Independent Simulation (SIM) UI and overlay state for this tab.
+    sim: crate::sim::SimState,
+    /// Independent active SIM physics workspace for this tab.
+    sim_workspace: crate::workspace::SimWorkspace,
+    /// Independent CAD model sub-workspace (Design / Assembly / Animation) for this tab.
+    model_workspace: crate::workspace::ModelWorkspace,
 }
 
 /// What a design was doing when its tab was left, with the "Keep dialogs and tools open when
@@ -248,6 +254,9 @@ impl DocSlot {
             restore_views: false,
             project,
             data_workspace_state: None,
+            sim: Default::default(),
+            sim_workspace: Default::default(),
+            model_workspace: Default::default(),
         }
     }
 }
@@ -802,6 +811,9 @@ fn swap_in(app: &mut SolveApp, mut slot: DocSlot, presenting: bool) -> DocSlot {
         restore_views: std::mem::replace(&mut app.docs.restore_views, slot.restore_views),
         project: std::mem::replace(&mut app.project, slot.project),
         data_workspace_state: std::mem::replace(&mut app.data_workspace_state, slot.data_workspace_state),
+        sim: std::mem::replace(&mut app.sim, slot.sim),
+        sim_workspace: std::mem::replace(&mut app.sim_workspace, slot.sim_workspace),
+        model_workspace: std::mem::replace(&mut app.model_workspace, slot.model_workspace),
     };
     for req in shared_follow_held.into_iter().rev() {
         app.chat_jobs.held.push_front(req);
@@ -3075,6 +3087,9 @@ pub fn new_design(app: &mut SolveApp) {
         app.session.save_extension = None;
         app.project = tanit_engine::doc::project_model::Project::default();
         app.data_workspace_state = None;
+        app.sim = Default::default();
+        app.sim_workspace = Default::default();
+        app.model_workspace = Default::default();
         return;
     }
     if let Err(e) = open_tab(app, Session::default()) {
@@ -4146,14 +4161,53 @@ const TAB_HANDLES: crate::app_bar::TabHandles<'static> = crate::app_bar::TabHand
 const TEAR_OFF_BELOW: f32 = 40.0;
 
 /// The footer of a design's view switcher (option B), under the list of its views.
-fn switcher_menu_definition() -> Vec<crate::ui_kit::Item> {
+fn switcher_menu_definition(app: &SolveApp) -> Vec<crate::ui_kit::Item> {
     use crate::design_view_ui::{self, tab_menu_item};
-    vec![
-        tab_menu_item(design_view_ui::SWITCHER_OPEN, "Open another view", "Ctrl+T", ""),
-        design_view_ui::move_to_window_menu(),
-        tab_menu_item(design_view_ui::SWITCHER_REOPEN, "Reopen closed view", "Ctrl+Shift+T", "reopen"),
-        tab_menu_item(design_view_ui::SWITCHER_AS_TABS, "Show views as tabs", "", ""),
-    ]
+    use tanit_engine::doc::project_model::EnvironmentKind;
+
+    let active_env = app.project.active_document().map(|d| d.environment).unwrap_or(EnvironmentKind::Cad);
+    let active_kind = app.docs.views.active().kind;
+    let rendering = crate::render_workspace::active(app);
+    let drawing = crate::drawing_workspace::active(app) || crate::workspace::sheet_scope(app);
+    let is_assembly = crate::workspace::assembly_active(app);
+    let is_animation = crate::workspace::animation_active(app);
+    let is_data = active_kind == ViewKind::Data || active_env == EnvironmentKind::Data;
+    let is_sim = active_env == EnvironmentKind::Sim && !rendering && !drawing && !is_data;
+
+    let ws_item = |id: &str, label: &str, icon: &str, checked: bool| {
+        let mut item = tab_menu_item(id, label, "", icon);
+        item.checked = Some(checked);
+        item
+    };
+
+    let mut items = vec![
+        crate::ui_kit::Item::heading("Active Workspaces"),
+        ws_item(
+            "switcher.ws:design",
+            "Model (CAD)",
+            "model",
+            active_env == EnvironmentKind::Cad && active_kind == ViewKind::Model && !is_assembly && !is_animation && !rendering && !drawing,
+        ),
+        ws_item("switcher.ws:assembly", "Assembly (CAD)", "assembly", active_env == EnvironmentKind::Cad && is_assembly),
+        ws_item("switcher.ws:drawing", "Drawing (CAD)", "drawing", active_env == EnvironmentKind::Cad && (drawing || active_kind == ViewKind::Sheet)),
+        ws_item("switcher.ws:render", "Render (CAD)", "render", active_env == EnvironmentKind::Cad && (rendering || active_kind == ViewKind::Render)),
+        ws_item("switcher.ws:animation", "Animation (CAD)", "animation", active_env == EnvironmentKind::Cad && is_animation),
+    ];
+
+    for ws in crate::workspace::SimWorkspace::ALL {
+        let id = format!("switcher.ws:sim:{}", ws.key());
+        items.push(ws_item(&id, ws.title(), ws.icon_slug(), is_sim && app.sim_workspace == ws));
+    }
+
+    items.push(ws_item("switcher.env:pcb", "PCB", "pcb", active_env == EnvironmentKind::Pcb && !is_data && !rendering && !drawing));
+    items.push(ws_item("switcher.env:cam", "CAM", "cam", active_env == EnvironmentKind::Cam && !is_data && !rendering && !drawing));
+    items.push(ws_item("switcher.env:data", "DATA (Spreadsheet)", "data", is_data));
+    items.push(crate::ui_kit::Item::sep());
+    items.push(tab_menu_item(design_view_ui::SWITCHER_OPEN, "Open another view", "Ctrl+T", ""));
+    items.push(design_view_ui::move_to_window_menu());
+    items.push(tab_menu_item(design_view_ui::SWITCHER_REOPEN, "Reopen closed view", "Ctrl+Shift+T", "reopen"));
+    items.push(tab_menu_item(design_view_ui::SWITCHER_AS_TABS, "Show views as tabs", "", ""));
+    items
 }
 
 /// A view's name for [`crate::workspace::view_icon_colour`] and [`crate::workspace::view_accent_tab`].
@@ -4430,7 +4484,7 @@ pub fn tabs(app: &mut SolveApp, ui: &mut egui::Ui, r: Rect, x0: f32, x1: f32) {
     let window_entries = crate::design_view_ui::window_menu_entries(app);
     let window_rows = crate::design_view_ui::window_menu_rows(app, &window_entries);
     let view_menu = crate::design_view_ui::view_menu_rows(app, &window_rows);
-    let switcher_menu: Vec<_> = switcher_menu_definition()
+    let switcher_menu: Vec<_> = switcher_menu_definition(app)
         .into_iter()
         .filter(|row| row.id != crate::design_view_ui::VIEW_MOVE_TO_WINDOW || crate::view_windows::supports_pop_out(app))
         .map(|mut row| {

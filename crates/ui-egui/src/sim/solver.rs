@@ -515,6 +515,11 @@ pub fn write_calculix_inp(study: &SimulationStudy) -> String {
 
     let _ = writeln!(out, "*STEP");
     let _ = writeln!(out, "*STATIC");
+    let fixed_all: BTreeSet<usize> = bc_groups
+        .iter()
+        .filter(|(_, kind, _, _)| !matches!(kind, ConstraintKind::Roller | ConstraintKind::Spring))
+        .flat_map(|(nids, _, _, _)| nids.iter().copied())
+        .collect();
     let load_groups = mesh.map(|m| resolve_load_nodes(study, m)).unwrap_or_default();
     let has_cload = load_groups.iter().any(|(nids, kind, mag, _)| !nids.is_empty() && mag.abs() > 0.0 && *kind != LoadKind::Gravity);
     if has_cload {
@@ -523,15 +528,18 @@ pub fn write_calculix_inp(study: &SimulationStudy) -> String {
             if nids.is_empty() || mag.abs() <= 0.0 || *kind == LoadKind::Gravity {
                 continue;
             }
+            // Prefer free (unconstrained) loaded nodes so shared boundary edges don't swallow force.
+            let free_nids: Vec<usize> = nids.iter().copied().filter(|id| !fixed_all.contains(id)).collect();
+            let active_nids = if free_nids.is_empty() { nids.as_slice() } else { free_nids.as_slice() };
             // Convert MPa pressure into equivalent nodal force over estimated loaded area if Pressure.
             let total_force = if *kind == LoadKind::Pressure {
-                let area = (nids.len() as f64) * mesh.map(|m| m.element_size * m.element_size * 0.5).unwrap_or(25.0);
+                let area = (active_nids.len() as f64) * mesh.map(|m| m.element_size * m.element_size * 0.5).unwrap_or(25.0);
                 mag * area
             } else {
                 *mag
             };
-            let per_node = total_force / (nids.len() as f64);
-            for &nid in nids {
+            let per_node = total_force / (active_nids.len() as f64);
+            for &nid in active_nids {
                 for dof in 0..3 {
                     let comp = per_node * dir[dof];
                     if comp.abs() > 1e-12 {
@@ -551,6 +559,10 @@ pub fn write_calculix_inp(study: &SimulationStudy) -> String {
     let _ = writeln!(out, "U");
     let _ = writeln!(out, "*EL FILE");
     let _ = writeln!(out, "S, E");
+    let _ = writeln!(out, "*NODE PRINT, NSET=Nall");
+    let _ = writeln!(out, "U");
+    let _ = writeln!(out, "*EL PRINT, ELSET=Eall");
+    let _ = writeln!(out, "S");
     let _ = writeln!(out, "*END STEP");
     out
 }
@@ -811,6 +823,18 @@ pub fn parse_calculix_frd(text: &str, step_name: &str) -> Result<SimResults, Str
 
     if disp_map.is_empty() && stress_map.is_empty() {
         return Err("CalculiX .frd file contained no DISP or STRESS nodal blocks.".to_string());
+    }
+
+    // Align node order strictly with sorted 1-based node IDs (`BTreeMap` keys) so nodal
+    // displacement and stress indices always match `mesh.nodes[nid - 1]`.
+    let sorted_ids: BTreeSet<usize> = disp_map
+        .keys()
+        .copied()
+        .chain(stress_map.keys().copied())
+        .chain(strain_map.keys().copied())
+        .collect();
+    if !sorted_ids.is_empty() {
+        node_order = sorted_ids.into_iter().collect();
     }
 
     let mut disp_mags = Vec::with_capacity(node_order.len());
@@ -1365,7 +1389,13 @@ impl PhysicsSolver for CliPhysicsSolver {
         let parsed = match self.backend {
             SolverBackend::Calculix => {
                 let text = std::fs::read_to_string(work_dir.join("job.frd")).map_err(|e| format!("missing CalculiX job.frd: {e}"))?;
-                let dat_text = std::fs::read_to_string(work_dir.join("job.dat")).unwrap_or(stdout_log);
+                let dat_raw = std::fs::read_to_string(work_dir.join("job.dat")).unwrap_or_default();
+                let dat_text = match (dat_raw.trim().is_empty(), stdout_log.trim().is_empty()) {
+                    (true, true) => String::new(),
+                    (true, false) => stdout_log,
+                    (false, true) => dat_raw,
+                    (false, false) => format!("{dat_raw}\n--- Solver Console ---\n{stdout_log}"),
+                };
                 parse_calculix_frd(&text, step_name).map(|mut r| {
                     r.inp_text = inp_text;
                     r.dat_text = dat_text;

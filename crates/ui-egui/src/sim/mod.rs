@@ -117,7 +117,7 @@ pub struct ConstraintDraft {
     pub displacement: [f64; 3],
     pub stiffness: f64,
     pub auto_pick: bool,
-    pub last_selection_len: usize,
+    pub last_selection: Vec<tanit_engine::Sel>,
 }
 
 impl Default for ConstraintDraft {
@@ -130,7 +130,7 @@ impl Default for ConstraintDraft {
             displacement: [0.0, 0.0, 0.0],
             stiffness: 1000.0,
             auto_pick: true,
-            last_selection_len: 0,
+            last_selection: Vec::new(),
         }
     }
 }
@@ -148,7 +148,7 @@ pub struct LoadDraft {
     pub custom_dir: [f32; 3],
     pub reversed: bool,
     pub auto_pick: bool,
-    pub last_selection_len: usize,
+    pub last_selection: Vec<tanit_engine::Sel>,
 }
 
 impl Default for LoadDraft {
@@ -164,7 +164,7 @@ impl Default for LoadDraft {
             custom_dir: [0.0, 0.0, -1.0],
             reversed: false,
             auto_pick: true,
-            last_selection_len: 0,
+            last_selection: Vec::new(),
         }
     }
 }
@@ -290,6 +290,11 @@ pub struct SimState {
     pub user_equation: String,
     pub show_equation_hints: bool,
     pub solver_data_tab: usize,
+    pub show_solver_data_window: bool,
+    pub solver_data_win_tab: usize,
+    pub solver_data_sort_col: Option<usize>,
+    pub solver_data_sort_desc: bool,
+    pub solver_data_search: String,
 }
 
 impl Default for SimState {
@@ -339,6 +344,11 @@ impl Default for SimState {
             user_equation: "P1 - P3".to_string(),
             show_equation_hints: false,
             solver_data_tab: 0,
+            show_solver_data_window: false,
+            solver_data_win_tab: 0,
+            solver_data_sort_col: None,
+            solver_data_sort_desc: false,
+            solver_data_search: String::new(),
         }
     }
 }
@@ -350,6 +360,7 @@ impl SimState {
         self.show_results_contour = false;
         self.active_result_field = None;
         self.show_histogram = false;
+        self.show_solver_data_window = false;
         self.anim_playing = false;
     }
 
@@ -721,15 +732,7 @@ fn sample_sel_ref(app: &SolveApp, sel: &tanit_engine::Sel) -> Option<SimGeomRef>
                         })
                         .collect();
                     support_polyline = world_pts.clone();
-                    let target_n = 5usize.min(world_pts.len());
-                    if target_n == 1 {
-                        samples.push(world_pts[0]);
-                    } else {
-                        for k in 0..target_n {
-                            let idx = (k * (world_pts.len() - 1)) / (target_n - 1);
-                            samples.push(world_pts[idx]);
-                        }
-                    }
+                    samples = resample_polyline_3d(&world_pts, 17);
                 }
                 // Estimate outward normal from adjacent face(s), or away from body center.
                 if let Some(adj_faces) = mesh.edge_faces.get(*index)
@@ -825,7 +828,7 @@ fn sample_sel_ref(app: &SolveApp, sel: &tanit_engine::Sel) -> Option<SimGeomRef>
                 fallback_p
             };
 
-            let samples = distribute_points_on_face(&tri_pts, center, normal, 9);
+            let samples = distribute_points_on_face(&tri_pts, center, normal, 49);
             Some(SimGeomRef {
                 kind: SimGeomKind::Face,
                 body_name: body.clone(),
@@ -841,7 +844,23 @@ fn sample_sel_ref(app: &SolveApp, sel: &tanit_engine::Sel) -> Option<SimGeomRef>
         tanit_engine::Sel::Body { name } => {
             let mut center = [0.0_f32; 3];
             let mut samples = Vec::new();
+            let mut support_tris: Vec<[[f32; 3]; 3]> = Vec::new();
             if let Some(mb) = world.bodies.iter().find(|b| b.name == *name) {
+                let (mesh, placement) = mb.mesh_in_place();
+                for t in &mesh.triangles {
+                    if let Some([a, b, c]) = mesh.tri(t) {
+                        let wa = tanit_engine::doc::apply_point(&placement, a);
+                        let wb = tanit_engine::doc::apply_point(&placement, b);
+                        let wc = tanit_engine::doc::apply_point(&placement, c);
+                        if support_tris.len() < 4096 {
+                            support_tris.push([
+                                [wa.x as f32, wa.y as f32, wa.z as f32],
+                                [wb.x as f32, wb.y as f32, wb.z as f32],
+                                [wc.x as f32, wc.y as f32, wc.z as f32],
+                            ]);
+                        }
+                    }
+                }
                 let b = mb.mesh_bounds();
                 if b.min.x.is_finite() && b.max.x.is_finite() {
                     let cx = ((b.min.x + b.max.x) * 0.5) as f32;
@@ -868,7 +887,7 @@ fn sample_sel_ref(app: &SolveApp, sel: &tanit_engine::Sel) -> Option<SimGeomRef>
                 point: center,
                 normal: [0.0, 0.0, 1.0],
                 samples,
-                support_tris: Vec::new(),
+                support_tris,
                 support_polyline: Vec::new(),
             })
         }
@@ -916,17 +935,21 @@ fn distribute_points_on_face(pts: &[[f64; 3]], center: [f32; 3], normal: [f32; 3
     let span_u = (max_u - min_u).max(1e-3);
     let span_v = (max_v - min_v).max(1e-3);
 
-    // Choose a 3x3 grid for wide faces, or 3x1 along skinny faces.
+    // Subdivide up to `max_count` well-spaced points across wide or skinny faces.
     let (nu, nv) = if span_u > span_v * 2.5 {
-        (5, 1)
+        let n = (max_count / 3).clamp(5, 17);
+        (n, 3.min(max_count.max(1)))
     } else if span_v > span_u * 2.5 {
-        (1, 5)
+        let n = (max_count / 3).clamp(5, 17);
+        (3.min(max_count.max(1)), n)
     } else {
-        (3, 3)
+        let side = (max_count as f32).sqrt().ceil() as usize;
+        let side = side.clamp(3, 9);
+        (side, side)
     };
 
     let mut out = Vec::with_capacity(max_count);
-    let min_sep = (span_u.min(span_v) * 0.16).max(0.5);
+    let min_sep = (span_u.min(span_v) * 0.06).max(0.08);
     let min_sep_sq = min_sep * min_sep;
 
     for iu in 0..nu {
@@ -957,6 +980,40 @@ fn distribute_points_on_face(pts: &[[f64; 3]], center: [f32; 3], normal: [f32; 3
     }
     if out.is_empty() {
         out.push(center);
+    }
+    out
+}
+
+/// Resample a 3D polyline uniformly by arc length to produce up to `target_n` points.
+fn resample_polyline_3d(pts: &[[f32; 3]], target_n: usize) -> Vec<[f32; 3]> {
+    if pts.is_empty() || target_n == 0 {
+        return Vec::new();
+    }
+    if pts.len() == 1 || target_n == 1 {
+        return vec![pts[pts.len() / 2]];
+    }
+    let mut cum = Vec::with_capacity(pts.len());
+    cum.push(0.0_f32);
+    for w in pts.windows(2) {
+        let dx = w[1][0] - w[0][0];
+        let dy = w[1][1] - w[0][1];
+        let dz = w[1][2] - w[0][2];
+        cum.push(cum.last().copied().unwrap_or(0.0) + (dx * dx + dy * dy + dz * dz).sqrt());
+    }
+    let total = cum.last().copied().unwrap_or(0.0);
+    if total <= 1e-6 {
+        return vec![pts[0]];
+    }
+    let mut out = Vec::with_capacity(target_n);
+    for k in 0..target_n {
+        let s = total * (k as f32 / (target_n - 1) as f32);
+        let seg = cum.partition_point(|&d| d < s).saturating_sub(1).min(pts.len() - 2);
+        let d0 = cum[seg];
+        let d1 = cum[seg + 1];
+        let t = if (d1 - d0).abs() > 1e-6 { ((s - d0) / (d1 - d0)).clamp(0.0, 1.0) } else { 0.0 };
+        let a = pts[seg];
+        let b = pts[seg + 1];
+        out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
     }
     out
 }
@@ -993,7 +1050,7 @@ pub fn open_constraint_panel(app: &mut SolveApp, kind: ConstraintKind) {
         displacement: [0.0, 0.0, 0.0],
         stiffness: 1000.0,
         auto_pick: true,
-        last_selection_len: app.session.selection.len(),
+        last_selection: app.session.selection.clone(),
     };
     app.sim.show_constraints = true;
     app.sim.show_bc_glyphs = true;
@@ -1014,7 +1071,7 @@ pub fn edit_constraint(app: &mut SolveApp, bc_id: &str) {
         displacement: bc.displacement.unwrap_or([0.0, 0.0, 0.0]),
         stiffness: bc.stiffness.unwrap_or(1000.0),
         auto_pick: true,
-        last_selection_len: app.session.selection.len(),
+        last_selection: app.session.selection.clone(),
     };
     app.sim.open_panel = Some(panels::SimTaskPanel::Constraint);
 }
@@ -1077,6 +1134,8 @@ pub fn commit_constraint_draft(app: &mut SolveApp) -> bool {
     app.sim.constraint_draft.editing_id = None;
     app.sim.constraint_draft.name = next_name;
     app.sim.constraint_draft.refs.clear();
+    let _ = app.run("select.clear", serde_json::json!({}));
+    app.sim.constraint_draft.last_selection.clear();
     app.set_status(format!("{study_name}: saved constraint '{saved_name}'"), false);
     true
 }
@@ -1118,7 +1177,7 @@ pub fn open_load_panel(app: &mut SolveApp, kind: LoadKind, default_magnitude: f6
         custom_dir: [0.0, 0.0, -1.0],
         reversed: false,
         auto_pick: true,
-        last_selection_len: app.session.selection.len(),
+        last_selection: app.session.selection.clone(),
     };
     app.sim.show_loads = true;
     app.sim.show_bc_glyphs = true;
@@ -1142,7 +1201,7 @@ pub fn edit_load(app: &mut SolveApp, load_id: &str) {
         custom_dir: load.direction,
         reversed: load.reversed,
         auto_pick: true,
-        last_selection_len: app.session.selection.len(),
+        last_selection: app.session.selection.clone(),
     };
     app.sim.open_panel = Some(panels::SimTaskPanel::Load);
 }
@@ -1206,6 +1265,8 @@ pub fn commit_load_draft(app: &mut SolveApp) -> bool {
     app.sim.load_draft.editing_id = None;
     app.sim.load_draft.name = next_name;
     app.sim.load_draft.refs.clear();
+    let _ = app.run("select.clear", serde_json::json!({}));
+    app.sim.load_draft.last_selection.clear();
     app.set_status(format!("{study_name}: saved load '{saved_name}' ({mag:.1} {unit})"), false);
     true
 }
@@ -2206,4 +2267,202 @@ fn eval_math_expr(src: &str, lookup: impl Fn(&str) -> Option<f64> + Copy) -> Res
         return Err("Trailing characters in equation.".to_string());
     }
     Ok(val)
+}
+
+/// Build a full CSV export of the active study's nodal coordinates and solved result fields.
+pub fn build_results_csv(study: &SimulationStudy) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::new();
+    let Some(res) = &study.results else {
+        return out;
+    };
+    let nodes = study.mesh_data.as_ref().map(|m| m.nodes.as_slice()).unwrap_or(&[]);
+    let n_rows = nodes
+        .len()
+        .max(res.fields.iter().map(|f| f.values.len().max(f.normalized_values.len())).max().unwrap_or(0));
+
+    let _ = write!(out, "Node,X (mm),Y (mm),Z (mm)");
+    for field in &res.fields {
+        let name = field.name.replace(',', " ");
+        let unit = field.unit.replace(',', " ");
+        let _ = write!(out, ",{name} ({unit})");
+    }
+    let _ = writeln!(out);
+
+    for i in 0..n_rows {
+        let p = nodes.get(i).copied().unwrap_or([0.0, 0.0, 0.0]);
+        let _ = write!(out, "{},{:.6},{:.6},{:.6}", i + 1, p[0], p[1], p[2]);
+        for field in &res.fields {
+            let val = field
+                .values
+                .get(i)
+                .copied()
+                .or_else(|| {
+                    field
+                        .normalized_values
+                        .get(i)
+                        .map(|&n| field.min_val + f64::from(n) * (field.max_val - field.min_val))
+                })
+                .unwrap_or(0.0);
+            let _ = write!(out, ",{val:.6}");
+        }
+        let _ = writeln!(out);
+    }
+    out
+}
+
+/// Build an ASCII legacy VTK file (`UNSTRUCTURED_GRID` or `POLYDATA`) with all nodal result fields
+/// for external post-processors (e.g. ParaView).
+pub fn build_results_vtk(study: &SimulationStudy) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::new();
+    let (Some(mesh), Some(res)) = (&study.mesh_data, &study.results) else {
+        return out;
+    };
+    let _ = writeln!(out, "# vtk DataFile Version 3.0");
+    let _ = writeln!(out, "TANIT {} ({})", study.name, res.solver_name);
+    let _ = writeln!(out, "ASCII");
+    let _ = writeln!(out, "DATASET UNSTRUCTURED_GRID");
+    let _ = writeln!(out, "POINTS {} float", mesh.nodes.len());
+    for n in &mesh.nodes {
+        let _ = writeln!(out, "{:.6} {:.6} {:.6}", n[0], n[1], n[2]);
+    }
+    if !mesh.tetrahedra.is_empty() {
+        let k = mesh.tetrahedra.len();
+        let _ = writeln!(out, "CELLS {} {}", k, k * 5);
+        for t in &mesh.tetrahedra {
+            let _ = writeln!(out, "4 {} {} {} {}", t[0], t[1], t[2], t[3]);
+        }
+        let _ = writeln!(out, "CELL_TYPES {k}");
+        for _ in 0..k {
+            let _ = writeln!(out, "10");
+        }
+    } else if !mesh.surface_tris.is_empty() {
+        let k = mesh.surface_tris.len();
+        let _ = writeln!(out, "CELLS {} {}", k, k * 4);
+        for t in &mesh.surface_tris {
+            let _ = writeln!(out, "3 {} {} {}", t[0], t[1], t[2]);
+        }
+        let _ = writeln!(out, "CELL_TYPES {k}");
+        for _ in 0..k {
+            let _ = writeln!(out, "5");
+        }
+    }
+    let _ = writeln!(out, "POINT_DATA {}", mesh.nodes.len());
+    if res.deformed_offsets.len() == mesh.nodes.len() {
+        let _ = writeln!(out, "VECTORS Displacement_mm float");
+        for d in &res.deformed_offsets {
+            let _ = writeln!(out, "{:.6e} {:.6e} {:.6e}", d[0], d[1], d[2]);
+        }
+    }
+    for field in &res.fields {
+        let clean = field.name.replace(' ', "_");
+        let _ = writeln!(out, "SCALARS {clean} float 1");
+        let _ = writeln!(out, "LOOKUP_TABLE default");
+        for i in 0..mesh.nodes.len() {
+            let v = field
+                .values
+                .get(i)
+                .copied()
+                .or_else(|| {
+                    field
+                        .normalized_values
+                        .get(i)
+                        .map(|&n| field.min_val + f64::from(n) * (field.max_val - field.min_val))
+                })
+                .unwrap_or(0.0);
+            let _ = writeln!(out, "{v:.6e}");
+        }
+    }
+    out
+}
+
+/// Copy the active study's summary and nodal results into a new DATA spreadsheet document and switch to it.
+pub fn copy_results_to_data_spreadsheet(app: &mut SolveApp) -> Result<String, String> {
+    use gridcraft_core::{CellRef, Value};
+    use gridcraft_model::Sheet;
+    use tanit_engine::doc::project_model::EnvironmentKind;
+
+    let study = overlay::active_study(app)
+        .cloned()
+        .ok_or_else(|| "No active simulation study.".to_string())?;
+    let res = study
+        .results
+        .as_ref()
+        .ok_or_else(|| "Run a solver first before copying results to DATA.".to_string())?;
+
+    let doc_title = format!("{} Results", study.name);
+    let doc_id = crate::project_tree::create_document(app, EnvironmentKind::Data, Some(doc_title.clone()));
+
+    let nodes = study.mesh_data.as_ref().map(|m| m.nodes.as_slice()).unwrap_or(&[]);
+    let n_rows = nodes
+        .len()
+        .max(res.fields.iter().map(|f| f.values.len().max(f.normalized_values.len())).max().unwrap_or(0));
+
+    let mut summary_sheet = Sheet::new("Summary");
+    summary_sheet.set_value(CellRef::new(0, 0), Value::Text("Study".into()));
+    summary_sheet.set_value(CellRef::new(0, 1), Value::Text(study.name.clone().into()));
+    summary_sheet.set_value(CellRef::new(1, 0), Value::Text("Solver".into()));
+    summary_sheet.set_value(CellRef::new(1, 1), Value::Text(res.solver_name.clone().into()));
+    summary_sheet.set_value(CellRef::new(2, 0), Value::Text("Step".into()));
+    summary_sheet.set_value(CellRef::new(2, 1), Value::Text(res.step_name.clone().into()));
+    summary_sheet.set_value(CellRef::new(3, 0), Value::Text("Nodes".into()));
+    summary_sheet.set_value(CellRef::new(3, 1), Value::Number(nodes.len() as f64));
+    summary_sheet.set_value(CellRef::new(5, 0), Value::Text("Field".into()));
+    summary_sheet.set_value(CellRef::new(5, 1), Value::Text("Unit".into()));
+    summary_sheet.set_value(CellRef::new(5, 2), Value::Text("Minimum".into()));
+    summary_sheet.set_value(CellRef::new(5, 3), Value::Text("Maximum".into()));
+    for (idx, field) in res.fields.iter().enumerate() {
+        let r = (6 + idx) as u32;
+        summary_sheet.set_value(CellRef::new(r, 0), Value::Text(field.name.clone().into()));
+        summary_sheet.set_value(CellRef::new(r, 1), Value::Text(field.unit.clone().into()));
+        summary_sheet.set_value(CellRef::new(r, 2), Value::Number(field.min_val));
+        summary_sheet.set_value(CellRef::new(r, 3), Value::Number(field.max_val));
+    }
+
+    let mut nodal_sheet = Sheet::new("Nodal Data");
+    nodal_sheet.set_value(CellRef::new(0, 0), Value::Text("Node".into()));
+    nodal_sheet.set_value(CellRef::new(0, 1), Value::Text("X (mm)".into()));
+    nodal_sheet.set_value(CellRef::new(0, 2), Value::Text("Y (mm)".into()));
+    nodal_sheet.set_value(CellRef::new(0, 3), Value::Text("Z (mm)".into()));
+    for (fi, field) in res.fields.iter().enumerate() {
+        nodal_sheet.set_value(CellRef::new(0, (4 + fi) as u32), Value::Text(format!("{} ({})", field.name, field.unit).into()));
+    }
+    for i in 0..n_rows {
+        let r = (i + 1) as u32;
+        let p = nodes.get(i).copied().unwrap_or([0.0, 0.0, 0.0]);
+        nodal_sheet.set_value(CellRef::new(r, 0), Value::Number((i + 1) as f64));
+        nodal_sheet.set_value(CellRef::new(r, 1), Value::Number(p[0]));
+        nodal_sheet.set_value(CellRef::new(r, 2), Value::Number(p[1]));
+        nodal_sheet.set_value(CellRef::new(r, 3), Value::Number(p[2]));
+        for (fi, field) in res.fields.iter().enumerate() {
+            let val = field
+                .values
+                .get(i)
+                .copied()
+                .or_else(|| {
+                    field
+                        .normalized_values
+                        .get(i)
+                        .map(|&n| field.min_val + f64::from(n) * (field.max_val - field.min_val))
+                })
+                .unwrap_or(0.0);
+            nodal_sheet.set_value(CellRef::new(r, (4 + fi) as u32), Value::Number(val));
+        }
+    }
+
+    if let Some(doc) = app.project.document_mut(&doc_id)
+        && let Some(wb) = doc.workbook_mut()
+    {
+        wb.sheets = vec![Arc::new(nodal_sheet), Arc::new(summary_sheet)];
+        wb.active_sheet.set(0);
+    }
+    if let Some(state) = &mut app.data_workspace_state {
+        state.params_synced = true;
+    } else {
+        app.data_workspace_state = Some(crate::data_workspace::DataWorkspaceState { params_synced: true, ..Default::default() });
+    }
+    app.sim.open_panel = None;
+    app.set_status(format!("Copied {n_rows} nodal rows into DATA spreadsheet '{doc_title}'."), false);
+    Ok(doc_id)
 }

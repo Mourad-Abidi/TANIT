@@ -238,10 +238,29 @@ pub fn tab_label(tab: &str) -> &str {
 /// Workspace switching has one lifecycle for menus and automation.
 pub fn enter(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String> {
     if workspace.starts_with("plugin:") {
+        if crate::render_workspace::active(app) {
+            let _ = crate::render_workspace::enter(app, false);
+        }
+        if crate::drawing_workspace::active(app) {
+            let _ = crate::drawing_workspace::enter(app, false);
+        }
+        app.sim.open_panel = None;
         return crate::plugin_workspaces::enter(app, workspace);
     }
     if workspace == "sim" || workspace.starts_with("sim:") {
         return enter_sim(app, workspace);
+    }
+    if workspace == "data" {
+        if crate::render_workspace::active(app) {
+            let _ = crate::render_workspace::enter(app, false);
+        }
+        if crate::drawing_workspace::active(app) {
+            let _ = crate::drawing_workspace::enter(app, false);
+        }
+        app.sim.open_panel = None;
+        app.model_workspace = ModelWorkspace::Design;
+        crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Data);
+        return Ok(());
     }
     if !matches!(workspace, "design" | "assembly" | "render" | "drawing" | "animation") {
         return Err(tr!(app, "ui.plugin_workspace.unknown").to_owned());
@@ -250,6 +269,11 @@ pub fn enter(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String> {
     // the user away from the built-in workspaces.
     if let Some(reason) = crate::plugin_workspaces::leave_best_effort(app) {
         app.messages.push(&reason, true, crate::now_ms());
+    }
+    // Entering any CAD workspace ensures we leave SIM/DATA/PCB/CAM cleanly so we never get stuck.
+    app.sim.open_panel = None;
+    if !matches!(app.project.active_document().map(|d| d.environment), Some(tanit_engine::doc::project_model::EnvironmentKind::Cad) | None) {
+        crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Cad);
     }
     if app.preferences.workspace_follows_view {
         return focus_workspace(app, workspace);
@@ -263,6 +287,7 @@ fn enter_legacy(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String
             if crate::render_workspace::active(app) {
                 crate::render_workspace::enter(app, false)?;
             }
+            app.model_workspace = ModelWorkspace::Design;
             crate::drawing_workspace::enter(app, true)
         }
         "design" | "assembly" | "animation" => {
@@ -296,7 +321,10 @@ fn enter_legacy(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String
             Ok(())
         }
         "render" => {
-            crate::drawing_workspace::enter(app, false)?;
+            if crate::drawing_workspace::active(app) {
+                crate::drawing_workspace::enter(app, false)?;
+            }
+            app.model_workspace = ModelWorkspace::Design;
             crate::render_workspace::enter(app, true)
         }
         _ => Err("workspace must be design, assembly, drawing, render or animation".into()),
@@ -304,6 +332,16 @@ fn enter_legacy(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String
 }
 
 pub fn enter_sim(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String> {
+    if let Some(reason) = crate::plugin_workspaces::leave_best_effort(app) {
+        app.messages.push(&reason, true, crate::now_ms());
+    }
+    if crate::render_workspace::active(app) {
+        let _ = crate::render_workspace::enter(app, false);
+    }
+    if crate::drawing_workspace::active(app) {
+        let _ = crate::drawing_workspace::enter(app, false);
+    }
+    app.model_workspace = ModelWorkspace::Design;
     let ws = if workspace == "sim" {
         SimWorkspace::Structural
     } else if let Some(key) = workspace.strip_prefix("sim:") {
@@ -355,14 +393,63 @@ pub(crate) fn remember_view(app: &mut crate::SolveApp, view: u64) {
 /// Project committed local focus. This is presentation and receiver state, never an edit.
 /// It deliberately leaves the current sketch/tool and every view camera untouched.
 pub(crate) fn apply_focused_view(app: &mut crate::SolveApp, view: &tanit_views::DesignView) -> Result<(), String> {
+    use tanit_engine::doc::project_model::EnvironmentKind;
     use tanit_views::ViewKind;
     if !app.preferences.workspace_follows_view {
         return Ok(());
     }
-    if view.kind == ViewKind::Sheet {
-        crate::sheet_views::focus(app, view)?;
-    } else if view.kind == ViewKind::Render {
-        crate::render_workspace::focus_view_framing(app, view.id);
+    match view.kind {
+        ViewKind::Data => {
+            if crate::render_workspace::active(app) {
+                let _ = crate::render_workspace::enter(app, false);
+            }
+            if crate::drawing_workspace::active(app) {
+                let _ = crate::drawing_workspace::enter(app, false);
+            }
+            app.sim.open_panel = None;
+            if app.project.active_document().is_none_or(|d| d.environment != EnvironmentKind::Data) {
+                if let Some(doc_id) = app.project.environment(EnvironmentKind::Data).and_then(|e| e.documents.first()).map(|d| d.id.clone()) {
+                    app.project.activate_document(&doc_id);
+                } else {
+                    let doc_id = app.project.create_document(EnvironmentKind::Data, None, None).id.clone();
+                    app.project.activate_document(&doc_id);
+                }
+            }
+        }
+        ViewKind::Sheet => {
+            if crate::render_workspace::active(app) {
+                let _ = crate::render_workspace::enter(app, false);
+            }
+            app.sim.open_panel = None;
+            if app.project.active_document().is_some_and(|d| d.environment != EnvironmentKind::Cad) {
+                crate::project_tree::switch_or_create_environment(app, EnvironmentKind::Cad);
+            }
+            crate::sheet_views::focus(app, view)?;
+        }
+        ViewKind::Render => {
+            if crate::drawing_workspace::active(app) {
+                let _ = crate::drawing_workspace::enter(app, false);
+            }
+            app.sim.open_panel = None;
+            if app.project.active_document().is_some_and(|d| d.environment != EnvironmentKind::Cad) {
+                crate::project_tree::switch_or_create_environment(app, EnvironmentKind::Cad);
+            }
+            if !crate::render_workspace::active(app) {
+                let _ = crate::render_workspace::enter(app, true);
+            }
+            crate::render_workspace::focus_view_framing(app, view.id);
+        }
+        ViewKind::Model | ViewKind::Animation => {
+            if crate::render_workspace::active(app) {
+                let _ = crate::render_workspace::enter(app, false);
+            }
+            if crate::drawing_workspace::active(app) {
+                let _ = crate::drawing_workspace::enter(app, false);
+            }
+            if app.project.active_document().is_some_and(|d| d.environment == EnvironmentKind::Data) {
+                crate::project_tree::switch_or_create_environment(app, EnvironmentKind::Cad);
+            }
+        }
     }
     let home = crate::documents::view_workspace(view.kind);
     let current_workspace = if drawing_tab(&app.ui.tab) {
@@ -567,6 +654,14 @@ fn focus_workspace(app: &mut crate::SolveApp, workspace: &str) -> Result<(), Str
             "animation" => ModelWorkspace::Animation,
             _ => ModelWorkspace::Design,
         };
+    } else {
+        app.model_workspace = ModelWorkspace::Design;
+        if kind == ViewKind::Sheet && crate::render_workspace::active(app) {
+            let _ = crate::render_workspace::enter(app, false);
+        }
+        if kind == ViewKind::Render && crate::drawing_workspace::active(app) {
+            let _ = crate::drawing_workspace::enter(app, false);
+        }
     }
     crate::sketch_view::sync(app)?;
     let origin = app.view_windows.current_window();
@@ -1953,11 +2048,11 @@ pub fn visible_tabs(app: &crate::SolveApp) -> Vec<&'static str> {
     if assembly_active(app) {
         return ASSEMBLY_TABS.to_vec();
     }
-    if animation_active(app) {
-        return Vec::new();
-    }
     if sim_active(app) {
         return app.sim_workspace.tabs().to_vec();
+    }
+    if animation_active(app) {
+        return Vec::new();
     }
     let active_env = app.project.active_document().map(|d| d.environment).unwrap_or(tanit_engine::doc::project_model::EnvironmentKind::Cad);
     if app.docs.views.active().kind != tanit_views::ViewKind::Model {

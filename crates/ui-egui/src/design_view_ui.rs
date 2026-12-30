@@ -125,54 +125,90 @@ pub(crate) fn view_menu_rows(app: &SolveApp, window_rows: &[Item]) -> Vec<Item> 
         .collect()
 }
 
-/// The plus menu retains the original view glyphs and their theme-derived colours.
+/// The plus menu shows the active module's workspaces first, followed by module switches and view layout actions.
 pub fn plus_menu(app: Option<&SolveApp>, _dark: bool) -> Vec<Item> {
     use tanit_engine::doc::project_model::EnvironmentKind;
     let active_kind = app.map_or(ViewKind::Model, |a| a.docs.views.active().kind);
     let active_env = app.and_then(|a| a.project.active_document()).map(|d| d.environment).unwrap_or(EnvironmentKind::Cad);
+    let is_render = app.is_some_and(crate::render_workspace::active) || active_kind == ViewKind::Render;
+    let is_drawing = app.is_some_and(crate::drawing_workspace::active) || active_kind == ViewKind::Sheet;
     let is_assembly = app.is_some_and(crate::workspace::assembly_active);
     let is_animation = app.is_some_and(crate::workspace::animation_active);
-    let kind = |id, label: &'static str, icon: &'static str, active: bool| {
+    let is_data = !is_render && !is_drawing && (active_kind == ViewKind::Data || active_env == EnvironmentKind::Data);
+    let sim_ws = app.map(|a| a.sim_workspace).unwrap_or_default();
+
+    let effective_module = if is_data {
+        EnvironmentKind::Data
+    } else if is_render || is_drawing {
+        EnvironmentKind::Cad
+    } else {
+        active_env
+    };
+
+    let kind = |id: &str, label: &str, icon: &str, active: bool| {
         let mut item = tab_menu_item(id, label, "", icon);
         item.checked = Some(active);
         item.trailing_icons = vec!["home".to_string(), if active { "greencheck".to_string() } else { "eyeoff".to_string() }];
         item
     };
-    let env_item = |id, label: &'static str, icon: &'static str, env_kind: EnvironmentKind| {
+    let env_item = |id: &str, label: &str, icon: &str, env_kind: EnvironmentKind| {
         let mut item = tab_menu_item(id, label, "", icon);
-        let active = active_env == env_kind;
+        let active = effective_module == env_kind;
         item.checked = Some(active);
         item.trailing_icons = vec!["home".to_string(), if active { "greencheck".to_string() } else { "eyeoff".to_string() }];
         item
     };
-    vec![
-        Item::heading("Open as a view"),
-        kind("plus.model", "Model", "model", active_kind == ViewKind::Model && !is_assembly && !is_animation),
-        kind("plus.assembly", "Assembly", "assembly", is_assembly),
-        kind("plus.sheet", "Drawing", "drawing", active_kind == ViewKind::Sheet),
-        kind("plus.render", "Render", "render", active_kind == ViewKind::Render),
-        kind("plus.animation", "Animation", "animation", active_kind == ViewKind::Animation || is_animation),
-        Item::sep(),
-        env_item("plus.cad", "CAD", "cad", EnvironmentKind::Cad),
-        env_item("plus.sim", "SIM", "sim", EnvironmentKind::Sim),
-        env_item("plus.pcb", "PCB", "pcb", EnvironmentKind::Pcb),
-        Item::sep(),
-        env_item("plus.cam", "CAM", "cam", EnvironmentKind::Cam),
-        {
-            let mut data = env_item("plus.data", "DATA", "data", EnvironmentKind::Data);
-            data.enabled = true;
-            data
-        },
-        {
-            let mut vc = kind("plus.vc", "VC", "vc", false);
-            vc.enabled = false;
-            vc
-        },
-        Item::sep(),
-        tab_menu_item(PLUS_BESIDE, "Another angle of this view", "", "tiles"),
-        tab_menu_item(PLUS_DUPLICATE, "Duplicate this view", "", "duplicate"),
-        tab_menu_item(PLUS_REOPEN, "Reopen closed view", "Ctrl+Shift+T", "reopen"),
-    ]
+
+    let mut items = Vec::new();
+    match effective_module {
+        EnvironmentKind::Sim => {
+            items.push(Item::heading("SIM Workspaces"));
+            for ws in crate::workspace::SimWorkspace::ALL {
+                items.push(kind(&format!("plus.sim:{}", ws.key()), ws.title(), ws.icon_slug(), sim_ws == ws));
+            }
+        }
+        EnvironmentKind::Data => {
+            items.push(Item::heading("DATA Workspaces"));
+            items.push(kind("plus.data_grid", "Spreadsheet Grid", "data", true));
+            items.push(tab_menu_item("plus.data_new", "New Spreadsheet", "", "plus"));
+        }
+        EnvironmentKind::Pcb => {
+            items.push(Item::heading("PCB Workspaces"));
+            items.push(kind("plus.pcb_layout", "PCB Layout", "pcb", true));
+            items.push(kind("plus.pcb_schematic", "Schematic", "pcb", false));
+            items.push(kind("plus.pcb_3d", "3D Board", "pcb", false));
+        }
+        EnvironmentKind::Cam => {
+            items.push(Item::heading("CAM Workspaces"));
+            items.push(kind("plus.cam_setup", "Setup & Stock", "cam", true));
+            items.push(kind("plus.cam_toolpaths", "Toolpaths", "cam", false));
+            items.push(kind("plus.cam_sim", "Simulation & Post", "cam", false));
+        }
+        EnvironmentKind::Cad => {
+            items.push(Item::heading("Open as a view"));
+            items.push(kind("plus.model", "Model", "model", active_kind == ViewKind::Model && !is_assembly && !is_animation));
+            items.push(kind("plus.assembly", "Assembly", "assembly", is_assembly));
+            items.push(kind("plus.sheet", "Drawing", "drawing", is_drawing));
+            items.push(kind("plus.render", "Render", "render", is_render));
+            items.push(kind("plus.animation", "Animation", "animation", active_kind == ViewKind::Animation || is_animation));
+        }
+    }
+
+    items.push(Item::sep());
+    items.push(env_item("plus.cad", "CAD", "cad", EnvironmentKind::Cad));
+    items.push(env_item("plus.sim", "SIM", "sim", EnvironmentKind::Sim));
+    items.push(env_item("plus.pcb", "PCB", "pcb", EnvironmentKind::Pcb));
+    items.push(Item::sep());
+    items.push(env_item("plus.cam", "CAM", "cam", EnvironmentKind::Cam));
+    items.push(env_item("plus.data", "DATA", "data", EnvironmentKind::Data));
+    let mut vc = kind("plus.vc", "VC", "vc", false);
+    vc.enabled = false;
+    items.push(vc);
+    items.push(Item::sep());
+    items.push(tab_menu_item(PLUS_BESIDE, "Another angle of this view", "", "tiles"));
+    items.push(tab_menu_item(PLUS_DUPLICATE, "Duplicate this view", "", "duplicate"));
+    items.push(tab_menu_item(PLUS_REOPEN, "Reopen closed view", "Ctrl+Shift+T", "reopen"));
+    items
 }
 
 pub fn layout_menu() -> Vec<Item> {
@@ -425,6 +461,12 @@ fn plus_row(app: &mut SolveApp, id: &str) -> bool {
         }
         return true;
     }
+    if let Some(sim_key) = id.strip_prefix("plus.sim:") {
+        if let Err(error) = crate::workspace::enter(app, &format!("sim:{sim_key}")) {
+            app.set_status(error, true);
+        }
+        return true;
+    }
     match id {
         "plus.model" => {
             if let Err(error) = crate::workspace::enter(app, "design") {
@@ -448,19 +490,23 @@ fn plus_row(app: &mut SolveApp, id: &str) -> bool {
             crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Cad);
             return true;
         }
-        "plus.data" => {
+        "plus.data" | "plus.data_grid" => {
             crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Data);
+            return true;
+        }
+        "plus.data_new" => {
+            crate::project_tree::create_document(app, tanit_engine::doc::project_model::EnvironmentKind::Data, None);
             return true;
         }
         "plus.sim" => {
             crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Sim);
             return true;
         }
-        "plus.pcb" => {
+        "plus.pcb" | "plus.pcb_layout" | "plus.pcb_schematic" | "plus.pcb_3d" => {
             crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Pcb);
             return true;
         }
-        "plus.cam" => {
+        "plus.cam" | "plus.cam_setup" | "plus.cam_toolpaths" | "plus.cam_sim" => {
             crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Cam);
             return true;
         }
@@ -504,6 +550,27 @@ fn plus_row(app: &mut SolveApp, id: &str) -> bool {
 }
 
 fn switcher_menu(app: &mut SolveApp, id: &str) -> bool {
+    if let Some(ws) = id.strip_prefix("switcher.ws:") {
+        if let Err(error) = crate::workspace::enter(app, ws) {
+            app.set_status(error, true);
+        }
+        return true;
+    }
+    if let Some(env_key) = id.strip_prefix("switcher.env:") {
+        use tanit_engine::doc::project_model::EnvironmentKind;
+        let env = match env_key {
+            "cad" => Some(EnvironmentKind::Cad),
+            "sim" => Some(EnvironmentKind::Sim),
+            "pcb" => Some(EnvironmentKind::Pcb),
+            "cam" => Some(EnvironmentKind::Cam),
+            "data" => Some(EnvironmentKind::Data),
+            _ => None,
+        };
+        if let Some(env) = env {
+            crate::project_tree::switch_or_create_environment(app, env);
+            return true;
+        }
+    }
     match id {
         SWITCHER_OPEN => {
             documents::view_open(app, ViewKind::Model, None, false);

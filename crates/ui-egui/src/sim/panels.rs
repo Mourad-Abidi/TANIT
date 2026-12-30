@@ -6,6 +6,7 @@
 
 use tanit_engine::doc::sim_study::{ConstraintKind, LoadKind};
 use tanit_theme::Tokens;
+use tanit_ui_kit::BackingTooltipExt as _;
 
 use crate::SolveApp;
 use crate::sim::materials;
@@ -54,10 +55,13 @@ impl SolverAnalysisType {
 }
 
 /// Draw the active simulation option window docked on the right side under the View Cube,
-/// plus the floating Histogram chart window when enabled.
+/// plus the floating Histogram and Solver Data table windows when enabled.
 pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
     if app.sim.show_histogram && app.dialog.is_none() {
         draw_histogram_window(app, ctx);
+    }
+    if app.sim.show_solver_data_window && app.dialog.is_none() {
+        draw_solver_data_window(app, ctx);
     }
     let Some(panel) = app.sim.open_panel else {
         return;
@@ -269,51 +273,66 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
         return;
     }
 
-    if matches!(action, ui_kit::Action::Apply | ui_kit::Action::Ok) {
-        let mut ok_succeeded = true;
-        match panel {
-            SimTaskPanel::Material => {
-                if let Some(entry) = resolve_selected_material(app) {
-                    crate::sim::assign_material_entry(app, entry);
-                }
+    if action != ui_kit::Action::None {
+        let _ = apply_task_panel_action(app, panel, action);
+    }
+}
+
+/// Apply an `Apply` or `OK` action for `panel`.
+///
+/// For Constraint and Load panels, `Apply` commits/adds the item while `OK` closes without adding.
+pub(crate) fn apply_task_panel_action(app: &mut SolveApp, panel: SimTaskPanel, action: ui_kit::Action) -> bool {
+    if !matches!(action, ui_kit::Action::Apply | ui_kit::Action::Ok) {
+        return false;
+    }
+    let mut ok_succeeded = true;
+    match panel {
+        SimTaskPanel::Material => {
+            if let Some(entry) = resolve_selected_material(app) {
+                crate::sim::assign_material_entry(app, entry);
             }
-            SimTaskPanel::Constraint => {
+        }
+        SimTaskPanel::Constraint => {
+            if action == ui_kit::Action::Apply {
                 ok_succeeded = crate::sim::commit_constraint_draft(app);
             }
-            SimTaskPanel::Load => {
+        }
+        SimTaskPanel::Load => {
+            if action == ui_kit::Action::Apply {
                 ok_succeeded = crate::sim::commit_load_draft(app);
             }
-            SimTaskPanel::Mesher => {
-                let backend = match app.sim.mesher_backend {
-                    MeshBackend::Mock => MeshBackend::Gmsh,
-                    other => other,
-                };
-                app.sim.mesher_backend = backend;
-                if let Err(err) = crate::sim::generate_mesh(app, backend) {
-                    app.set_status(err, true);
-                    ok_succeeded = false;
-                }
-            }
-            SimTaskPanel::Solver => {
-                let backend = match app.sim.solver_backend {
-                    SolverBackend::Mock => SolverBackend::Calculix,
-                    other => other,
-                };
-                app.sim.solver_backend = backend;
-                if let Err(err) = crate::sim::run_solver(app, backend) {
-                    app.set_status(err, true);
-                    ok_succeeded = false;
-                }
-            }
-            SimTaskPanel::ShowResult | SimTaskPanel::ResultPipeline | SimTaskPanel::SolverData => {
-                app.sim.show_results_contour = true;
+        }
+        SimTaskPanel::Mesher => {
+            let backend = match app.sim.mesher_backend {
+                MeshBackend::Mock => MeshBackend::Gmsh,
+                other => other,
+            };
+            app.sim.mesher_backend = backend;
+            if let Err(err) = crate::sim::generate_mesh(app, backend) {
+                app.set_status(err, true);
+                ok_succeeded = false;
             }
         }
-        if action == ui_kit::Action::Ok && ok_succeeded {
-            app.sim.open_panel = None;
-            app.viewport.dialog_rect = None;
+        SimTaskPanel::Solver => {
+            let backend = match app.sim.solver_backend {
+                SolverBackend::Mock => SolverBackend::Calculix,
+                other => other,
+            };
+            app.sim.solver_backend = backend;
+            if let Err(err) = crate::sim::run_solver(app, backend) {
+                app.set_status(err, true);
+                ok_succeeded = false;
+            }
+        }
+        SimTaskPanel::ShowResult | SimTaskPanel::ResultPipeline | SimTaskPanel::SolverData => {
+            app.sim.show_results_contour = true;
         }
     }
+    if action == ui_kit::Action::Ok && ok_succeeded {
+        app.sim.open_panel = None;
+        app.viewport.dialog_rect = None;
+    }
+    ok_succeeded
 }
 
 fn resolve_selected_material(app: &SolveApp) -> Option<&'static materials::SimMaterialEntry> {
@@ -589,13 +608,13 @@ fn draw_geom_refs_section(
     ui_kit::text(ui, "Geometry References", ui_kit::Text::Heading("sim_refs_heading"));
     ui_kit::text(ui, "Pick vertices, edges, faces, or bodies in 3D", ui_kit::Text::Hint("sim_refs_hint"));
 
-    let sel_len = app.session.selection.len();
-    let (auto_pick, last_len) = if is_load {
-        (app.sim.load_draft.auto_pick, app.sim.load_draft.last_selection_len)
+    let selection_changed = if is_load {
+        app.session.selection != app.sim.load_draft.last_selection
     } else {
-        (app.sim.constraint_draft.auto_pick, app.sim.constraint_draft.last_selection_len)
+        app.session.selection != app.sim.constraint_draft.last_selection
     };
-    if auto_pick && sel_len > 0 && sel_len != last_len {
+    let auto_pick = if is_load { app.sim.load_draft.auto_pick } else { app.sim.constraint_draft.auto_pick };
+    if auto_pick && selection_changed && !app.session.selection.is_empty() {
         let mut refs_clone = if is_load { app.sim.load_draft.refs.clone() } else { app.sim.constraint_draft.refs.clone() };
         let _ = crate::sim::capture_selection_into_refs(app, &mut refs_clone);
         if is_load {
@@ -604,10 +623,13 @@ fn draw_geom_refs_section(
             app.sim.constraint_draft.refs = refs_clone;
         }
     }
-    if is_load {
-        app.sim.load_draft.last_selection_len = sel_len;
-    } else {
-        app.sim.constraint_draft.last_selection_len = sel_len;
+    if selection_changed {
+        let snap = app.session.selection.clone();
+        if is_load {
+            app.sim.load_draft.last_selection = snap;
+        } else {
+            app.sim.constraint_draft.last_selection = snap;
+        }
     }
 
     let mut auto_flag = if is_load { app.sim.load_draft.auto_pick } else { app.sim.constraint_draft.auto_pick };
@@ -1019,25 +1041,131 @@ fn draw_solver_data_body(app: &mut SolveApp, ui: &mut egui::Ui) {
         return;
     };
 
-    ui_kit::choice_row(ui, "File", "sim_dat_tab", &mut app.sim.solver_data_tab, &["Solver Output (.dat)", "Input Deck (.inp)"]);
-    let content = if app.sim.solver_data_tab == 0 {
-        if results.dat_text.trim().is_empty() {
+    ui_kit::choice_row(
+        ui,
+        "View",
+        "sim_dat_tab",
+        &mut app.sim.solver_data_tab,
+        &["Solver Output (.dat)", "Nodal Results Table", "Input Deck (.inp)"],
+    );
+
+    // Rich export actions: Open in DATA Spreadsheet (Primary green), Export CSV, Export VTK, Copy, Expand Table Window.
+    let mut export_csv_clicked = false;
+    let mut copy_csv_clicked = false;
+    let mut open_data_clicked = false;
+    let mut export_vtk_clicked = false;
+    let mut save_raw_clicked = false;
+    ui.add_space(t.space_4);
+    ui.horizontal_wrapped(|ui| {
+        if ui_kit::button(ui, "Open in DATA", ui_kit::Button::Primary).clicked() {
+            open_data_clicked = true;
+        }
+        if ui_kit::button(ui, "Export CSV…", ui_kit::Button::Normal).clicked() {
+            export_csv_clicked = true;
+        }
+        if ui_kit::button(ui, "Export VTK…", ui_kit::Button::Small).clicked() {
+            export_vtk_clicked = true;
+        }
+        if ui_kit::button(ui, "Copy CSV", ui_kit::Button::Small).clicked() {
+            copy_csv_clicked = true;
+        }
+        if draw_fit_expand_icon_button(ui, app.sim.show_solver_data_window, "Expand Solver Data Table in Window") {
+            app.sim.show_solver_data_window = !app.sim.show_solver_data_window;
+        }
+    });
+
+    if export_csv_clicked {
+        let csv_text = crate::sim::build_results_csv(&study);
+        let default_name = format!("{}_results.csv", study.name.to_ascii_lowercase());
+        app.pick_save(&default_name, &["csv"], move |app, path| {
+            let Some(path) = path else { return };
+            match std::fs::write(&path, csv_text) {
+                Ok(()) => app.set_status(format!("Exported CSV to {path}"), false),
+                Err(e) => app.set_status(format!("Failed to write CSV: {e}"), true),
+            }
+        });
+    }
+    if copy_csv_clicked {
+        let csv_text = crate::sim::build_results_csv(&study);
+        ui.ctx().copy_text(csv_text);
+        app.set_status("Copied nodal results CSV to clipboard.", false);
+    }
+    if export_vtk_clicked {
+        let vtk_text = crate::sim::build_results_vtk(&study);
+        let default_name = format!("{}_results.vtk", study.name.to_ascii_lowercase());
+        app.pick_save(&default_name, &["vtk"], move |app, path| {
+            let Some(path) = path else { return };
+            match std::fs::write(&path, vtk_text) {
+                Ok(()) => app.set_status(format!("Exported VTK to {path}"), false),
+                Err(e) => app.set_status(format!("Failed to write VTK: {e}"), true),
+            }
+        });
+    }
+    if open_data_clicked {
+        if let Err(err) = crate::sim::copy_results_to_data_spreadsheet(app) {
+            app.set_status(err, true);
+        }
+        return;
+    }
+
+    ui.add_space(t.space_4);
+    if app.sim.solver_data_tab == 1 {
+        ui_kit::text(ui, "Field Summary", ui_kit::Text::Heading("sim_dat_summary"));
+        for field in &results.fields {
+            ui_kit::value_row(ui, &field.name, &format!("{:.3} .. {:.3} {}", field.min_val, field.max_val, field.unit));
+        }
+        ui.add_space(t.space_4);
+        let total_nodes = study.mesh_data.as_ref().map(|m| m.nodes.len()).unwrap_or(0);
+        let preview_cap = total_nodes.min(200);
+        ui.horizontal(|ui| {
+            ui_kit::text(ui, &format!("Nodal Table ({preview_cap} of {total_nodes})"), ui_kit::Text::Heading("sim_dat_preview"));
+            if ui_kit::button(ui, "Full Table Window", ui_kit::Button::Small).clicked() {
+                app.sim.show_solver_data_window = true;
+                app.sim.solver_data_win_tab = 0;
+            }
+        });
+        draw_solver_data_table_grid(app, ui, &study, results, "sc_sim_dat_inline_grid", 240.0, Some(200));
+        return;
+    }
+
+    let (content, ext, raw_label) = if app.sim.solver_data_tab == 0 {
+        let txt = if results.dat_text.trim().is_empty() {
             "Solver produced no .dat text output."
         } else {
             results.dat_text.as_str()
-        }
-    } else if results.inp_text.trim().is_empty() {
-        "No input deck recorded."
+        };
+        (txt, "dat", "Save .dat…")
     } else {
-        results.inp_text.as_str()
+        let txt = if results.inp_text.trim().is_empty() {
+            "No input deck recorded."
+        } else {
+            results.inp_text.as_str()
+        };
+        (txt, "inp", "Save .inp…")
     };
 
-    if ui_kit::button(ui, "Copy to Clipboard", ui_kit::Button::Small).clicked() {
-        ui.ctx().copy_text(content.to_string());
-        app.set_status("Copied solver file text to clipboard.", false);
+    ui.horizontal(|ui| {
+        if ui_kit::button(ui, "Copy Text", ui_kit::Button::Small).clicked() {
+            ui.ctx().copy_text(content.to_string());
+            app.set_status("Copied solver file text to clipboard.", false);
+        }
+        if ui_kit::button(ui, raw_label, ui_kit::Button::Small).clicked() {
+            save_raw_clicked = true;
+        }
+    });
+    if save_raw_clicked {
+        let owned = content.to_string();
+        let default_name = format!("{}.{ext}", study.name.to_ascii_lowercase());
+        app.pick_save(&default_name, &[ext], move |app, path| {
+            let Some(path) = path else { return };
+            match std::fs::write(&path, owned) {
+                Ok(()) => app.set_status(format!("Saved {path}"), false),
+                Err(e) => app.set_status(format!("Failed to save file: {e}"), true),
+            }
+        });
     }
     ui.add_space(t.space_4);
-    egui::ScrollArea::both().max_height(360.0).show(ui, |ui| {
+    egui::ScrollArea::both().max_height(320.0).show(ui, |ui| {
         ui.add(egui::Label::new(egui::RichText::new(content).monospace().size(11.0).color(t.text)).wrap_mode(egui::TextWrapMode::Extend));
     });
 }
@@ -1169,5 +1297,370 @@ fn draw_histogram_window(app: &mut SolveApp, ctx: &egui::Context) {
 
     if closed || action != ui_kit::Action::None {
         app.sim.show_histogram = false;
+    }
+}
+
+fn draw_fit_expand_icon_button(ui: &mut egui::Ui, active: bool, tooltip: &str) -> bool {
+    let t = Tokens::get();
+    let size = egui::vec2(26.0, 26.0);
+    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
+    let hovered = resp.hovered();
+    let bg = if active {
+        t.accent_soft
+    } else if hovered {
+        t.hover
+    } else {
+        t.control_fill
+    };
+    let border = if active {
+        t.accent
+    } else if hovered {
+        t.text_dim
+    } else {
+        t.control_border
+    };
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, t.radius_sm, bg);
+    painter.rect_stroke(rect, t.radius_sm, egui::Stroke::new(1.0, border), egui::StrokeKind::Inside);
+    let icon_rect = egui::Rect::from_center_size(rect.center(), egui::Vec2::splat(15.0));
+    let mode = if hovered || active { "fit_all_on" } else { "fit_all_off" };
+    crate::icons::paint_icon(&painter, icon_rect, mode, 1.0);
+    resp.backing_on_hover_text(tooltip).clicked()
+}
+
+fn field_node_value(field: &tanit_engine::doc::sim_study::ResultField, idx: usize) -> f64 {
+    field
+        .values
+        .get(idx)
+        .copied()
+        .or_else(|| {
+            field
+                .normalized_values
+                .get(idx)
+                .map(|&n| field.min_val + f64::from(n) * (field.max_val - field.min_val))
+        })
+        .unwrap_or(0.0)
+}
+
+fn draw_solver_data_table_grid(
+    app: &mut SolveApp,
+    ui: &mut egui::Ui,
+    study: &tanit_engine::doc::sim_study::SimulationStudy,
+    results: &tanit_engine::doc::sim_study::SimResults,
+    grid_id: &str,
+    max_height: f32,
+    row_cap: Option<usize>,
+) {
+    let t = Tokens::get();
+    let nodes = study.mesh_data.as_ref().map(|m| m.nodes.as_slice()).unwrap_or(&[]);
+    if nodes.is_empty() {
+        ui_kit::value_row(ui, "Status", "No mesh nodes available");
+        return;
+    }
+
+    let filter = app.sim.solver_data_search.trim().to_ascii_lowercase();
+    let mut row_indices: Vec<usize> = (0..nodes.len())
+        .filter(|&i| {
+            if filter.is_empty() {
+                return true;
+            }
+            let p = nodes[i];
+            let node_str = (i + 1).to_string();
+            node_str.contains(&filter)
+                || format!("{:.2} {:.2} {:.2}", p[0], p[1], p[2]).contains(&filter)
+        })
+        .collect();
+
+    if let Some(sort_col) = app.sim.solver_data_sort_col {
+        let desc = app.sim.solver_data_sort_desc;
+        row_indices.sort_by(|&a, &b| {
+            let va = match sort_col {
+                0 => (a + 1) as f64,
+                1 => nodes[a][0],
+                2 => nodes[a][1],
+                3 => nodes[a][2],
+                c => results
+                    .fields
+                    .get(c - 4)
+                    .map(|f| field_node_value(f, a))
+                    .unwrap_or(0.0),
+            };
+            let vb = match sort_col {
+                0 => (b + 1) as f64,
+                1 => nodes[b][0],
+                2 => nodes[b][1],
+                3 => nodes[b][2],
+                c => results
+                    .fields
+                    .get(c - 4)
+                    .map(|f| field_node_value(f, b))
+                    .unwrap_or(0.0),
+            };
+            let ord = va.partial_cmp(&vb).unwrap_or(std::cmp::Ordering::Equal);
+            if desc { ord.reverse() } else { ord }
+        });
+    }
+
+    let total_matched = row_indices.len();
+    if let Some(cap) = row_cap {
+        row_indices.truncate(cap);
+    }
+
+    let col_headers: Vec<String> = {
+        let mut h = vec!["Node".into(), "X (mm)".into(), "Y (mm)".into(), "Z (mm)".into()];
+        for f in &results.fields {
+            if f.unit.is_empty() {
+                h.push(f.name.clone());
+            } else {
+                h.push(format!("{} ({})", f.name, f.unit));
+            }
+        }
+        h
+    };
+
+    egui::ScrollArea::both().max_height(max_height).show(ui, |ui| {
+        egui::Grid::new(grid_id)
+            .striped(true)
+            .spacing([12.0, 4.0])
+            .min_col_width(64.0)
+            .show(ui, |ui| {
+                for (ci, header) in col_headers.iter().enumerate() {
+                    let arrow = if app.sim.solver_data_sort_col == Some(ci) {
+                        if app.sim.solver_data_sort_desc { " ▼" } else { " ▲" }
+                    } else {
+                        ""
+                    };
+                    let btn_label = format!("{header}{arrow}");
+                    let resp = ui.add(
+                        egui::Button::new(egui::RichText::new(btn_label).strong().size(11.5).color(t.text))
+                            .frame(false),
+                    );
+                    if resp.clicked() {
+                        if app.sim.solver_data_sort_col == Some(ci) {
+                            app.sim.solver_data_sort_desc = !app.sim.solver_data_sort_desc;
+                        } else {
+                            app.sim.solver_data_sort_col = Some(ci);
+                            app.sim.solver_data_sort_desc = ci >= 4;
+                        }
+                    }
+                }
+                ui.end_row();
+
+                for &idx in &row_indices {
+                    let p = nodes[idx];
+                    ui.label(egui::RichText::new(format!("{}", idx + 1)).monospace().size(11.0).color(t.text));
+                    ui.label(egui::RichText::new(format!("{:.3}", p[0])).monospace().size(11.0).color(t.text_dim));
+                    ui.label(egui::RichText::new(format!("{:.3}", p[1])).monospace().size(11.0).color(t.text_dim));
+                    ui.label(egui::RichText::new(format!("{:.3}", p[2])).monospace().size(11.0).color(t.text_dim));
+                    for f in &results.fields {
+                        let v = field_node_value(f, idx);
+                        ui.label(egui::RichText::new(format!("{v:.4}")).monospace().size(11.0).color(t.text));
+                    }
+                    ui.end_row();
+                }
+            });
+    });
+
+    if row_indices.len() < total_matched {
+        ui.add_space(t.space_2);
+        ui.label(
+            egui::RichText::new(format!("Showing {} of {} matching nodes (open Full Table Window for all rows).", row_indices.len(), total_matched))
+                .small()
+                .color(t.text_dim),
+        );
+    }
+}
+
+fn draw_solver_data_window(app: &mut SolveApp, ctx: &egui::Context) {
+    let Some(study) = crate::sim::overlay::active_study(app).cloned() else {
+        app.sim.show_solver_data_window = false;
+        return;
+    };
+    let Some(results) = &study.results else {
+        app.sim.show_solver_data_window = false;
+        return;
+    };
+
+    let t = Tokens::get();
+    let title = format!("Solver Data Table — {}", study.name);
+    let mut open_data_clicked = false;
+    let mut export_csv_clicked = false;
+    let mut export_vtk_clicked = false;
+    let mut copy_csv_clicked = false;
+    let mut save_raw_clicked: Option<(&'static str, String)> = None;
+
+    let (closed, action) = ui_kit::Window::new(egui::Id::unique("sc_sim_solver_data_win"), "display-mesh-info", &title)
+        .cards(4.2)
+        .actions("", "Close", None)
+        .show(ctx, true, |ui| {
+            ui_kit::choice_row(
+                ui,
+                "View",
+                "sim_dat_win_tab",
+                &mut app.sim.solver_data_win_tab,
+                &["Nodal Results Table", "Field Summary", "Solver Output (.dat)", "Input Deck (.inp)"],
+            );
+            ui.add_space(t.space_4);
+
+            ui.horizontal_wrapped(|ui| {
+                if ui_kit::button(ui, "Open in DATA", ui_kit::Button::Primary).clicked() {
+                    open_data_clicked = true;
+                }
+                if ui_kit::button(ui, "Export CSV…", ui_kit::Button::Normal).clicked() {
+                    export_csv_clicked = true;
+                }
+                if ui_kit::button(ui, "Export VTK…", ui_kit::Button::Small).clicked() {
+                    export_vtk_clicked = true;
+                }
+                if ui_kit::button(ui, "Copy CSV", ui_kit::Button::Small).clicked() {
+                    copy_csv_clicked = true;
+                }
+                if app.sim.solver_data_win_tab == 0 {
+                    ui.separator();
+                    ui.label(egui::RichText::new("Filter:").small().color(t.text_dim));
+                    ui.add(
+                        egui::TextEdit::singleline(&mut app.sim.solver_data_search)
+                            .desired_width(140.0)
+                            .hint_text("Node # or coord"),
+                    );
+                }
+            });
+            ui.add_space(t.space_4);
+
+            match app.sim.solver_data_win_tab {
+                0 => {
+                    let node_count = study.mesh_data.as_ref().map(|m| m.nodes.len()).unwrap_or(0);
+                    let elem_count = study.mesh_data.as_ref().map(|m| m.element_count).unwrap_or(0);
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(format!("Solver: {}", results.solver_name)).small().color(t.text_dim));
+                        ui.separator();
+                        ui.label(egui::RichText::new(format!("Nodes: {node_count}")).small().color(t.text_dim));
+                        ui.separator();
+                        ui.label(egui::RichText::new(format!("Elements: {elem_count}")).small().color(t.text_dim));
+                        ui.separator();
+                        ui.label(egui::RichText::new("Click any column header to sort").small().color(t.accent));
+                    });
+                    ui.add_space(t.space_4);
+                    draw_solver_data_table_grid(app, ui, &study, results, "sc_sim_dat_window_grid", 360.0, None);
+                }
+                1 => {
+                    ui_kit::text(ui, "Result Field Statistics", ui_kit::Text::Heading("sim_dat_win_stats"));
+                    egui::ScrollArea::both().max_height(340.0).show(ui, |ui| {
+                        egui::Grid::new("sc_sim_dat_stats_grid")
+                            .striped(true)
+                            .spacing([16.0, 5.0])
+                            .show(ui, |ui| {
+                                for h in ["Field", "Unit", "Min", "Mean", "Max", "Peak Node"] {
+                                    ui.label(egui::RichText::new(h).strong().size(12.0).color(t.text));
+                                }
+                                ui.end_row();
+                                let n_nodes = study.mesh_data.as_ref().map(|m| m.nodes.len()).unwrap_or(0);
+                                for field in &results.fields {
+                                    let mut sum = 0.0_f64;
+                                    let mut cnt = 0usize;
+                                    let mut peak_node = 1usize;
+                                    let mut peak_val = f64::NEG_INFINITY;
+                                    for i in 0..n_nodes {
+                                        let v = field_node_value(field, i);
+                                        sum += v;
+                                        cnt += 1;
+                                        if v > peak_val {
+                                            peak_val = v;
+                                            peak_node = i + 1;
+                                        }
+                                    }
+                                    let mean = if cnt > 0 { sum / (cnt as f64) } else { 0.0 };
+                                    ui.label(egui::RichText::new(&field.name).size(11.5).color(t.text));
+                                    ui.label(egui::RichText::new(&field.unit).size(11.5).color(t.text_dim));
+                                    ui.label(egui::RichText::new(format!("{:.4}", field.min_val)).monospace().size(11.5).color(t.text));
+                                    ui.label(egui::RichText::new(format!("{mean:.4}")).monospace().size(11.5).color(t.text));
+                                    ui.label(egui::RichText::new(format!("{:.4}", field.max_val)).monospace().size(11.5).color(t.text));
+                                    ui.label(egui::RichText::new(format!("#{peak_node}")).monospace().size(11.5).color(t.accent));
+                                    ui.end_row();
+                                }
+                            });
+                    });
+                }
+                tab => {
+                    let (content, ext, save_label) = if tab == 2 {
+                        let txt = if results.dat_text.trim().is_empty() {
+                            "Solver produced no .dat text output."
+                        } else {
+                            results.dat_text.as_str()
+                        };
+                        (txt, "dat", "Save .dat…")
+                    } else {
+                        let txt = if results.inp_text.trim().is_empty() {
+                            "No input deck recorded."
+                        } else {
+                            results.inp_text.as_str()
+                        };
+                        (txt, "inp", "Save .inp…")
+                    };
+                    ui.horizontal(|ui| {
+                        if ui_kit::button(ui, "Copy Text", ui_kit::Button::Small).clicked() {
+                            ui.ctx().copy_text(content.to_string());
+                            app.set_status("Copied solver text to clipboard.", false);
+                        }
+                        if ui_kit::button(ui, save_label, ui_kit::Button::Small).clicked() {
+                            save_raw_clicked = Some((ext, content.to_string()));
+                        }
+                    });
+                    ui.add_space(t.space_4);
+                    egui::ScrollArea::both().max_height(360.0).show(ui, |ui| {
+                        ui.add(
+                            egui::Label::new(egui::RichText::new(content).monospace().size(11.0).color(t.text))
+                                .wrap_mode(egui::TextWrapMode::Extend),
+                        );
+                    });
+                }
+            }
+        });
+
+    if export_csv_clicked {
+        let csv_text = crate::sim::build_results_csv(&study);
+        let default_name = format!("{}_results.csv", study.name.to_ascii_lowercase());
+        app.pick_save(&default_name, &["csv"], move |app, path| {
+            let Some(path) = path else { return };
+            match std::fs::write(&path, csv_text) {
+                Ok(()) => app.set_status(format!("Exported CSV to {path}"), false),
+                Err(e) => app.set_status(format!("Failed to write CSV: {e}"), true),
+            }
+        });
+    }
+    if copy_csv_clicked {
+        let csv_text = crate::sim::build_results_csv(&study);
+        ctx.copy_text(csv_text);
+        app.set_status("Copied nodal results CSV to clipboard.", false);
+    }
+    if export_vtk_clicked {
+        let vtk_text = crate::sim::build_results_vtk(&study);
+        let default_name = format!("{}_results.vtk", study.name.to_ascii_lowercase());
+        app.pick_save(&default_name, &["vtk"], move |app, path| {
+            let Some(path) = path else { return };
+            match std::fs::write(&path, vtk_text) {
+                Ok(()) => app.set_status(format!("Exported VTK to {path}"), false),
+                Err(e) => app.set_status(format!("Failed to write VTK: {e}"), true),
+            }
+        });
+    }
+    if let Some((ext, owned)) = save_raw_clicked {
+        let default_name = format!("{}.{ext}", study.name.to_ascii_lowercase());
+        app.pick_save(&default_name, &[ext], move |app, path| {
+            let Some(path) = path else { return };
+            match std::fs::write(&path, owned) {
+                Ok(()) => app.set_status(format!("Saved {path}"), false),
+                Err(e) => app.set_status(format!("Failed to save file: {e}"), true),
+            }
+        });
+    }
+    if open_data_clicked
+        && let Err(err) = crate::sim::copy_results_to_data_spreadsheet(app)
+    {
+        app.set_status(err, true);
+    }
+
+    if closed || action != ui_kit::Action::None {
+        app.sim.show_solver_data_window = false;
     }
 }

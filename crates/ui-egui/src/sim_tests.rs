@@ -690,8 +690,11 @@ surfaceelements
             support_polyline: Vec::new(),
         });
         assert!(crate::sim::commit_constraint_draft(&mut h.app));
-        // Second constraint auto-increments name
-        assert!(crate::sim::commit_constraint_draft(&mut h.app));
+        // Second constraint via Apply action adds and keeps panel open; OK closes without adding
+        assert!(crate::sim::panels::apply_task_panel_action(&mut h.app, crate::sim::panels::SimTaskPanel::Constraint, crate::ui_kit::Action::Apply));
+        assert_eq!(h.app.sim.open_panel, Some(crate::sim::panels::SimTaskPanel::Constraint));
+        assert!(crate::sim::panels::apply_task_panel_action(&mut h.app, crate::sim::panels::SimTaskPanel::Constraint, crate::ui_kit::Action::Ok));
+        assert_eq!(h.app.sim.open_panel, None);
         let bc_names: Vec<String> = crate::sim::overlay::active_study(&h.app)
             .unwrap()
             .constraints
@@ -711,14 +714,19 @@ surfaceelements
         assert!((forward[1] + backward[1]).abs() < 1e-5);
         assert!((forward[2] + backward[2]).abs() < 1e-5);
 
-        assert!(crate::sim::commit_load_draft(&mut h.app));
-        assert!(crate::sim::commit_load_draft(&mut h.app));
+        assert!(crate::sim::panels::apply_task_panel_action(&mut h.app, crate::sim::panels::SimTaskPanel::Load, crate::ui_kit::Action::Apply));
+        assert_eq!(h.app.sim.open_panel, Some(crate::sim::panels::SimTaskPanel::Load));
+        assert!(crate::sim::panels::apply_task_panel_action(&mut h.app, crate::sim::panels::SimTaskPanel::Load, crate::ui_kit::Action::Apply));
+        // OK closes the Load panel without adding a 3rd load
+        assert!(crate::sim::panels::apply_task_panel_action(&mut h.app, crate::sim::panels::SimTaskPanel::Load, crate::ui_kit::Action::Ok));
+        assert_eq!(h.app.sim.open_panel, None);
         let loads = &crate::sim::overlay::active_study(&h.app).unwrap().loads;
         assert_eq!(loads.len(), 2);
         assert_eq!(loads[0].name, "Force");
         assert_eq!(loads[1].name, "Force001");
         assert_eq!(loads[0].magnitude, 2500.0);
         assert!(loads[0].reversed);
+        assert_eq!(tanit_theme::Tokens::get().sim_constraint, egui::Color32::from_rgb(0xCF, 0x22, 0x2E));
     }
 
     #[test]
@@ -752,6 +760,12 @@ surfaceelements
         h.app.sim.user_equation = "P1 - P3".to_string();
         crate::sim::evaluate_user_equation(&mut h.app).expect("evaluate equation");
         assert!(h.app.sim.active_result_field.as_deref() == Some("Custom: P1 - P3"));
+
+        assert!(!h.app.sim.show_solver_data_window);
+        h.app.sim.show_solver_data_window = true;
+        assert!(h.app.sim.show_solver_data_window);
+        h.app.sim.clear_overlays();
+        assert!(!h.app.sim.show_solver_data_window);
     }
 
     #[test]
@@ -872,5 +886,71 @@ surfaceelements
         // Dynamic tick label count grows cleanly as the legend stretches vertically.
         assert!(crate::sim::overlay::legend_tick_count(160.0) < crate::sim::overlay::legend_tick_count(420.0));
         assert!(crate::sim::overlay::legend_tick_count(420.0) < crate::sim::overlay::legend_tick_count(800.0));
+    }
+
+    #[test]
+    fn plus_menu_reflects_active_module_and_tabs_stay_isolated() {
+        use tanit_engine::doc::sim_study::SimWorkspace as DocSimWorkspace;
+
+        let mut h = crate::scenario::Harness::new();
+        let cad_plus = crate::design_view_ui::plus_menu(Some(&h.app), true);
+        assert!(cad_plus.iter().any(|i| i.id == "plus.model"));
+        assert!(!cad_plus.iter().any(|i| i.id.starts_with("plus.sim:")));
+
+        // Tab 0 enters SIM and creates SIM1
+        let _ = crate::sim::create_new_analysis(&mut h.app, DocSimWorkspace::StructuralFEM, None);
+        let sim_plus = crate::design_view_ui::plus_menu(Some(&h.app), true);
+        assert!(sim_plus.iter().any(|i| i.id == "plus.sim:structural"));
+        assert!(sim_plus.iter().any(|i| i.id == "plus.sim:cfd"));
+        assert!(!sim_plus.iter().any(|i| i.id == "plus.model"));
+
+        // Open Tab 1 as a fresh CAD design: it must NOT see Tab 0's SIM study
+        crate::documents::open_tab(&mut h.app, tanit_engine::Session::default()).expect("open tab");
+        assert!(crate::sim::overlay::active_study(&h.app).is_none());
+        let tab1_plus = crate::design_view_ui::plus_menu(Some(&h.app), true);
+        assert!(tab1_plus.iter().any(|i| i.id == "plus.model"));
+
+        // Switch back to Tab 0: its SIM study and SIM module context come back intact
+        crate::documents::switch(&mut h.app, 0);
+        assert!(crate::sim::overlay::active_study(&h.app).is_some());
+        assert!(crate::workspace::sim_active(&h.app));
+
+        // Seamless transition out of SIM back to Design/Assembly/DATA and back into SIM
+        crate::workspace::enter(&mut h.app, "design").expect("enter design");
+        assert!(!crate::workspace::sim_active(&h.app));
+        crate::workspace::enter(&mut h.app, "sim:thermal").expect("enter sim thermal");
+        assert!(crate::workspace::sim_active(&h.app));
+        assert_eq!(h.app.sim_workspace, crate::workspace::SimWorkspace::Thermal);
+    }
+
+    #[test]
+    fn solver_data_csv_vtk_and_data_spreadsheet_export_work() {
+        use tanit_engine::doc::sim_study::SimWorkspace as DocSimWorkspace;
+        use crate::sim::solver::SolverBackend;
+
+        let mut h = crate::scenario::Harness::new();
+        let _ = crate::sim::create_new_analysis(&mut h.app, DocSimWorkspace::StructuralFEM, None);
+        assert!(crate::sim::assign_solid_material(&mut h.app, "Steel"));
+        assert!(crate::sim::add_constraint(&mut h.app, tanit_engine::doc::sim_study::ConstraintKind::Fixed, "Fixed"));
+        assert!(crate::sim::add_load(&mut h.app, tanit_engine::doc::sim_study::LoadKind::Force, "Force", 1200.0, "N"));
+        crate::sim::generate_mesh(&mut h.app, crate::sim::mesher::MeshBackend::Mock).expect("mesh");
+        crate::sim::run_solver(&mut h.app, SolverBackend::Mock).expect("solve");
+
+        let study = crate::sim::overlay::active_study(&h.app).unwrap().clone();
+        let inp = crate::sim::solver::write_calculix_inp(&study);
+        assert!(inp.contains("*NODE PRINT"));
+        assert!(inp.contains("*EL PRINT"));
+
+        let csv = crate::sim::build_results_csv(&study);
+        assert!(csv.starts_with("Node,X (mm),Y (mm),Z (mm),Von Mises Stress (MPa)"));
+        assert!(csv.lines().count() > 5);
+
+        let vtk = crate::sim::build_results_vtk(&study);
+        assert!(vtk.contains("DATASET UNSTRUCTURED_GRID"));
+        assert!(vtk.contains("SCALARS Von_Mises_Stress float 1"));
+
+        let data_doc_id = crate::sim::copy_results_to_data_spreadsheet(&mut h.app).expect("copy to DATA");
+        assert!(h.app.project.document(&data_doc_id).is_some());
+        assert_eq!(h.app.docs.views.active().kind, tanit_views::ViewKind::Data);
     }
 }
