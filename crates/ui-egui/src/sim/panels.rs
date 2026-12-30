@@ -11,7 +11,7 @@ use crate::SolveApp;
 use crate::sim::materials;
 use crate::sim::mesher::MeshBackend;
 use crate::sim::solver::SolverBackend;
-use crate::sim::LoadDirMode;
+use crate::sim::{LoadDirMode, ResultComponent, ResultDisplayMode};
 use crate::tool_form::host::{SecondaryAction, ToolActions, ToolHeader, ToolHost};
 use crate::ui_kit;
 
@@ -23,6 +23,9 @@ pub enum SimTaskPanel {
     Load,
     Mesher,
     Solver,
+    ShowResult,
+    ResultPipeline,
+    SolverData,
 }
 
 /// Selected analysis type shown in the Solver Task Panel.
@@ -50,8 +53,12 @@ impl SolverAnalysisType {
     }
 }
 
-/// Draw the active simulation option window docked on the right side under the View Cube.
+/// Draw the active simulation option window docked on the right side under the View Cube,
+/// plus the floating Histogram chart window when enabled.
 pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
+    if app.sim.show_histogram && app.dialog.is_none() {
+        draw_histogram_window(app, ctx);
+    }
     let Some(panel) = app.sim.open_panel else {
         return;
     };
@@ -73,6 +80,9 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
         SimTaskPanel::Load => "sc_sim_load_panel",
         SimTaskPanel::Mesher => "sc_sim_mesher_panel",
         SimTaskPanel::Solver => "sc_sim_solver_panel",
+        SimTaskPanel::ShowResult => "sc_sim_show_result_panel",
+        SimTaskPanel::ResultPipeline => "sc_sim_pipeline_panel",
+        SimTaskPanel::SolverData => "sc_sim_solver_data_panel",
     };
     let drag_key = card_key;
     let moved = crate::frame::dock_offset(ctx, drag_key);
@@ -129,6 +139,9 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
                 SolverBackend::Mock => "Simulation Solver",
             },
         ),
+        SimTaskPanel::ShowResult => ("sim.show_result", "Show Result"),
+        SimTaskPanel::ResultPipeline => ("sim.post_pipeline_from_result", "Pipeline & Warp Options"),
+        SimTaskPanel::SolverData => ("sim.display_mesh_info", "Solver Data (ccx_dat_file)"),
     };
     let spec = tanit_engine::find_command(cmd_id);
     let icon = spec.as_ref().map_or("sim", |s| s.icon);
@@ -166,11 +179,28 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
                 applying: app.sim.job.running,
             }
         }
+        SimTaskPanel::ShowResult | SimTaskPanel::ResultPipeline => ToolActions {
+            accept: Some("OK"),
+            cancel: "Close",
+            secondary: Some(SecondaryAction::ApplyAndContinue("Apply")),
+            valid: true,
+            applying: false,
+        },
+        SimTaskPanel::SolverData => ToolActions {
+            accept: None,
+            cancel: "Close",
+            secondary: None,
+            valid: true,
+            applying: false,
+        },
     };
 
     let desired_w = match panel {
         SimTaskPanel::Material => 316.0,
         SimTaskPanel::Constraint | SimTaskPanel::Load => 306.0,
+        SimTaskPanel::ShowResult => 332.0,
+        SimTaskPanel::ResultPipeline => 318.0,
+        SimTaskPanel::SolverData => 380.0,
         SimTaskPanel::Mesher | SimTaskPanel::Solver => 278.0,
     };
     let width = crate::frame::DIALOG_MIN_W.max(desired_w).min((docked.x - drag_bounds.left()).max(crate::frame::DIALOG_MIN_W));
@@ -197,6 +227,9 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
                 SimTaskPanel::Solver => {
                     stop_clicked = draw_solver_body(app, ui);
                 }
+                SimTaskPanel::ShowResult => draw_show_result_body(app, ui),
+                SimTaskPanel::ResultPipeline => draw_pipeline_body(app, ui),
+                SimTaskPanel::SolverData => draw_solver_data_body(app, ui),
             }
             ui_kit::ComputeStatus {
                 text: app.sim.job.running.then(|| app.sim.job.stage.clone()),
@@ -271,6 +304,9 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
                     app.set_status(err, true);
                     ok_succeeded = false;
                 }
+            }
+            SimTaskPanel::ShowResult | SimTaskPanel::ResultPipeline | SimTaskPanel::SolverData => {
+                app.sim.show_results_contour = true;
             }
         }
         if action == ui_kit::Action::Ok && ok_succeeded {
@@ -778,5 +814,360 @@ fn draw_load_body(app: &mut SolveApp, ui: &mut egui::Ui) {
         } else if let Some(id) = to_edit {
             crate::sim::edit_load(app, &id);
         }
+    }
+}
+
+fn draw_show_result_body(app: &mut SolveApp, ui: &mut egui::Ui) {
+    let t = Tokens::get();
+    let Some(study) = crate::sim::overlay::active_study(app).cloned() else {
+        ui_kit::value_row(ui, "Status", "No active study");
+        return;
+    };
+    let Some(results) = &study.results else {
+        ui_kit::value_row(ui, "Status", "Run a solver first");
+        return;
+    };
+
+    ui_kit::text(ui, "Result Type", ui_kit::Text::Heading("sim_res_type"));
+    let active_name = app
+        .sim
+        .active_result_field
+        .clone()
+        .or_else(|| results.fields.first().map(|f| f.name.clone()));
+
+    let mut none_selected = !app.sim.show_results_contour;
+    if ui.radio(none_selected, "None").clicked() {
+        app.sim.show_results_contour = false;
+        none_selected = true;
+    }
+
+    let mut chosen_field: Option<String> = None;
+    for field in &results.fields {
+        let is_selected = !none_selected && active_name.as_deref() == Some(field.name.as_str());
+        if ui.radio(is_selected, &field.name).clicked() {
+            chosen_field = Some(field.name.clone());
+        }
+    }
+    if let Some(name) = chosen_field {
+        app.sim.active_result_field = Some(name);
+        app.sim.show_results_contour = true;
+    }
+
+    let active_field = app
+        .sim
+        .active_result_field
+        .as_deref()
+        .and_then(|n| results.fields.iter().find(|f| f.name == n))
+        .or_else(|| results.fields.first());
+
+    if let Some(field) = active_field {
+        ui.add_space(t.space_4);
+        let hist_style = if app.sim.show_histogram { ui_kit::Button::Primary } else { ui_kit::Button::Normal };
+        if ui_kit::button(ui, "Histogram", hist_style).clicked() {
+            app.sim.show_histogram = !app.sim.show_histogram;
+        }
+        ui_kit::value_row(ui, "Minimum", &format!("{:.4} {}", field.min_val, field.unit));
+        ui_kit::value_row(ui, "Maximum", &format!("{:.4} {}", field.max_val, field.unit));
+    }
+
+    ui.add_space(t.space_6);
+    ui_kit::text(ui, "Displacement Scaling", ui_kit::Text::Heading("sim_res_warp"));
+    ui_kit::checkbox(ui, "Show", &mut app.sim.warp_enabled);
+    let max_w = app.sim.warp_max.max(1.0);
+    let min_w = app.sim.warp_min.min(max_w - 0.1);
+    ui_kit::row(ui, "Scale", |ui| ui_kit::slider(ui, &mut app.sim.warp_factor, min_w..=max_w, ui_kit::Slider::default()));
+    ui_kit::row(ui, "Factor", |ui| {
+        ui.add(egui::DragValue::new(&mut app.sim.warp_factor).range(0.0..=10_000.0).speed(0.5).fixed_decimals(2))
+    });
+    ui_kit::row(ui, "Slider maximum", |ui| {
+        ui.add(egui::DragValue::new(&mut app.sim.warp_max).range(1.0..=10_000.0).speed(1.0).fixed_decimals(1))
+    });
+
+    ui.add_space(t.space_6);
+    ui_kit::text(ui, "Animation Control", ui_kit::Text::Heading("sim_res_anim"));
+    ui_kit::row(ui, "Steps per cycle", |ui| ui.add(egui::DragValue::new(&mut app.sim.anim_steps).range(4..=120)));
+    ui_kit::row(ui, "Number of cycles", |ui| ui.add(egui::DragValue::new(&mut app.sim.anim_cycles).range(1..=100)));
+    ui_kit::row(ui, "Frame rate", |ui| ui.add(egui::DragValue::new(&mut app.sim.anim_fps).range(1.0..=60.0).suffix(" fps")));
+    ui.horizontal(|ui| {
+        if ui.radio(!app.sim.anim_half_cycle, "Full cycle").clicked() {
+            app.sim.anim_half_cycle = false;
+        }
+        if ui.radio(app.sim.anim_half_cycle, "Half cycle").clicked() {
+            app.sim.anim_half_cycle = true;
+        }
+    });
+    let anim_label = if app.sim.anim_playing { "Stop Animation" } else { "Start Animation" };
+    if ui_kit::action_row(ui, "sim_anim_toggle", anim_label) {
+        app.sim.anim_playing = !app.sim.anim_playing;
+        if app.sim.anim_playing {
+            app.sim.warp_enabled = true;
+            app.sim.show_results_contour = true;
+            app.sim.anim_elapsed = 0.0;
+        }
+    }
+
+    ui.add_space(t.space_6);
+    ui_kit::text(ui, "User-Defined Equation", ui_kit::Text::Heading("sim_res_eq"));
+    ui_kit::text_row(ui, "Formula", &mut app.sim.user_equation, "P1 - P3");
+    if ui_kit::action_row(ui, "sim_eq_calc", "Calculate") {
+        if let Err(err) = crate::sim::evaluate_user_equation(app) {
+            app.set_status(err, true);
+        }
+    }
+    let hints_label = if app.sim.show_equation_hints {
+        "▼ Hints User-Defined Equations"
+    } else {
+        "▶ Hints User-Defined Equations"
+    };
+    if ui_kit::button(ui, hints_label, ui_kit::Button::Ghost).clicked() {
+        app.sim.show_equation_hints = !app.sim.show_equation_hints;
+    }
+    if app.sim.show_equation_hints {
+        ui_kit::value_row(ui, "displacement", "x, y, z, disp");
+        ui_kit::value_row(ui, "stress", "sxx, syy, szz, sxy, syz, szx");
+        ui_kit::value_row(ui, "principal", "P1, P2, P3");
+        ui_kit::value_row(ui, "von Mises / Tresca", "vM, MS");
+        ui_kit::value_row(ui, "strain", "e");
+    }
+}
+
+fn draw_pipeline_body(app: &mut SolveApp, ui: &mut egui::Ui) {
+    let t = Tokens::get();
+    let Some(study) = crate::sim::overlay::active_study(app).cloned() else {
+        ui_kit::value_row(ui, "Status", "No active study");
+        return;
+    };
+    let Some(results) = &study.results else {
+        ui_kit::value_row(ui, "Status", "Run a solver first");
+        return;
+    };
+
+    ui_kit::text(ui, "Warp Options", ui_kit::Text::Heading("sim_pipe_warp"));
+    ui_kit::checkbox(ui, "Enable Warp Vector", &mut app.sim.warp_enabled);
+    ui_kit::value_row(ui, "Vector", "Displacement");
+    let max_w = app.sim.warp_max.max(1.0);
+    let min_w = app.sim.warp_min.clamp(0.0, max_w - 0.1);
+    ui_kit::row(ui, "Warp Scale", |ui| ui_kit::slider(ui, &mut app.sim.warp_factor, min_w..=max_w, ui_kit::Slider::default()));
+    ui_kit::row(ui, "Minimum warp", |ui| ui.add(egui::DragValue::new(&mut app.sim.warp_min).range(0.0..=1000.0).speed(0.5)));
+    ui_kit::row(ui, "Warp factor", |ui| ui.add(egui::DragValue::new(&mut app.sim.warp_factor).range(0.0..=10_000.0).speed(0.5)));
+    ui_kit::row(ui, "Maximum warp", |ui| ui.add(egui::DragValue::new(&mut app.sim.warp_max).range(1.0..=10_000.0).speed(1.0)));
+
+    ui.add_space(t.space_6);
+    ui_kit::text(ui, "Result Display Options", ui_kit::Text::Heading("sim_pipe_disp"));
+    let mut mode_idx = app.sim.result_display_mode.index();
+    ui_kit::choice_row(ui, "Mode", "sim_pipe_mode", &mut mode_idx, &ResultDisplayMode::LABELS);
+    app.sim.result_display_mode = ResultDisplayMode::from_index(mode_idx);
+
+    let field_names: Vec<&str> = results.fields.iter().map(|f| f.name.as_str()).collect();
+    if !field_names.is_empty() {
+        let mut f_idx = app
+            .sim
+            .active_result_field
+            .as_deref()
+            .and_then(|n| field_names.iter().position(|&fnm| fnm == n))
+            .unwrap_or(0);
+        ui_kit::choice_row(ui, "Field", "sim_pipe_field", &mut f_idx, &field_names);
+        if let Some(&chosen) = field_names.get(f_idx) {
+            app.sim.active_result_field = Some(chosen.to_string());
+            app.sim.show_results_contour = true;
+        }
+    }
+
+    let mut comp_idx = app.sim.result_component.index();
+    ui_kit::choice_row(ui, "Component", "sim_pipe_comp", &mut comp_idx, &ResultComponent::LABELS);
+    app.sim.result_component = ResultComponent::from_index(comp_idx);
+    if matches!(app.sim.active_result_field.as_deref(), Some(n) if n.starts_with("Total Displacement") || n.starts_with("Displacement")) {
+        let target = match app.sim.result_component {
+            ResultComponent::Magnitude => "Total Displacement",
+            ResultComponent::X => "Displacement X",
+            ResultComponent::Y => "Displacement Y",
+            ResultComponent::Z => "Displacement Z",
+        };
+        if results.fields.iter().any(|f| f.name == target) {
+            app.sim.active_result_field = Some(target.to_string());
+        }
+    }
+
+    ui_kit::row(ui, "Transparency", |ui| ui_kit::slider(ui, &mut app.sim.result_transparency, 0.0..=0.85, ui_kit::Slider::default()));
+
+    ui.add_space(t.space_6);
+    ui_kit::text(ui, "Data and Extractions", ui_kit::Text::Heading("sim_pipe_data"));
+    ui_kit::value_row(ui, "Result Frame", &results.step_name);
+    ui_kit::value_row(ui, "Solver", &results.solver_name);
+    if let Some(m) = &study.mesh_data {
+        ui_kit::value_row(ui, "Mesh", &format!("{} nodes · {} elems", m.node_count, m.element_count));
+    }
+    ui.add_space(t.space_4);
+    ui.horizontal(|ui| {
+        if ui_kit::button(ui, "Show Result...", ui_kit::Button::Small).clicked() {
+            app.sim.open_panel = Some(SimTaskPanel::ShowResult);
+        }
+        if ui_kit::button(ui, "Histogram", ui_kit::Button::Small).clicked() {
+            app.sim.show_histogram = !app.sim.show_histogram;
+        }
+    });
+}
+
+fn draw_solver_data_body(app: &mut SolveApp, ui: &mut egui::Ui) {
+    let t = Tokens::get();
+    let Some(study) = crate::sim::overlay::active_study(app).cloned() else {
+        ui_kit::value_row(ui, "Status", "No active study");
+        return;
+    };
+    let Some(results) = &study.results else {
+        ui_kit::value_row(ui, "Status", "No solver output yet");
+        return;
+    };
+
+    ui_kit::choice_row(ui, "File", "sim_dat_tab", &mut app.sim.solver_data_tab, &["Solver Output (.dat)", "Input Deck (.inp)"]);
+    let content = if app.sim.solver_data_tab == 0 {
+        if results.dat_text.trim().is_empty() {
+            "Solver produced no .dat text output."
+        } else {
+            results.dat_text.as_str()
+        }
+    } else if results.inp_text.trim().is_empty() {
+        "No input deck recorded."
+    } else {
+        results.inp_text.as_str()
+    };
+
+    if ui_kit::button(ui, "Copy to Clipboard", ui_kit::Button::Small).clicked() {
+        ui.ctx().copy_text(content.to_string());
+        app.set_status("Copied solver file text to clipboard.", false);
+    }
+    ui.add_space(t.space_4);
+    egui::ScrollArea::both().max_height(360.0).show(ui, |ui| {
+        ui.add(egui::Label::new(egui::RichText::new(content).monospace().size(11.0).color(t.text)).wrap_mode(egui::TextWrapMode::Extend));
+    });
+}
+
+fn draw_histogram_window(app: &mut SolveApp, ctx: &egui::Context) {
+    let Some(study) = crate::sim::overlay::active_study(app).cloned() else {
+        app.sim.show_histogram = false;
+        return;
+    };
+    let Some(results) = &study.results else {
+        app.sim.show_histogram = false;
+        return;
+    };
+    let field = app
+        .sim
+        .active_result_field
+        .as_deref()
+        .and_then(|n| results.fields.iter().find(|f| f.name == n))
+        .or_else(|| results.fields.first());
+    let Some(field) = field else {
+        return;
+    };
+
+    let t = Tokens::get();
+    let title = format!("Histogram — {}", field.name);
+    let (closed, action) = ui_kit::Window::new(egui::Id::unique("sc_sim_histogram_win"), "show-result", &title)
+        .cards(2.8)
+        .actions("", "Close", None)
+        .show(ctx, true, |ui| {
+            let vals: Vec<f64> = if !field.values.is_empty() {
+                field.values.clone()
+            } else {
+                field
+                    .normalized_values
+                    .iter()
+                    .map(|&n| field.min_val + f64::from(n) * (field.max_val - field.min_val))
+                    .collect()
+            };
+            if vals.is_empty() {
+                ui_kit::value_row(ui, "Status", "No nodal values");
+                return;
+            }
+            const BINS: usize = 24;
+            let mut counts = [0usize; BINS];
+            let mn = field.min_val;
+            let mx = field.max_val;
+            let span = (mx - mn).max(1e-12);
+            let mut sum = 0.0_f64;
+            for &v in &vals {
+                sum += v;
+                let frac = ((v - mn) / span).clamp(0.0, 0.999999);
+                let bin = (frac * BINS as f64) as usize;
+                counts[bin.min(BINS - 1)] += 1;
+            }
+            let mean = sum / (vals.len() as f64);
+            let max_count = counts.iter().copied().max().unwrap_or(1).max(1);
+
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(format!("Nodes: {}", vals.len())).small().color(t.text_dim));
+                ui.separator();
+                ui.label(egui::RichText::new(format!("Min: {mn:.3} {}", field.unit)).small().color(t.text));
+                ui.separator();
+                ui.label(egui::RichText::new(format!("Mean: {mean:.3} {}", field.unit)).small().color(t.text));
+                ui.separator();
+                ui.label(egui::RichText::new(format!("Max: {mx:.3} {}", field.unit)).small().color(t.text));
+            });
+            ui.add_space(t.space_4);
+
+            let desired = egui::vec2(ui.available_width().max(320.0), 220.0);
+            let (rect, resp) = ui.allocate_exact_size(desired, egui::Sense::hover());
+            let painter = ui.painter_at(rect);
+            painter.rect_filled(rect, t.radius_sm, t.surface_fill);
+            painter.rect_stroke(rect, t.radius_sm, egui::Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
+
+            let plot = rect.shrink2(egui::vec2(44.0, 26.0));
+            let grid_stroke = egui::Stroke::new(0.7, t.border.gamma_multiply(0.55));
+            for g in 0..=4 {
+                let frac = g as f32 / 4.0;
+                let y = plot.bottom() - frac * plot.height();
+                painter.line_segment([egui::pos2(plot.left(), y), egui::pos2(plot.right(), y)], grid_stroke);
+                let tick_val = ((max_count as f32) * frac).round() as usize;
+                painter.text(
+                    egui::pos2(plot.left() - 6.0, y),
+                    egui::Align2::RIGHT_CENTER,
+                    tick_val.to_string(),
+                    egui::FontId::proportional(10.0),
+                    t.text_dim,
+                );
+            }
+
+            let bw = plot.width() / (BINS as f32);
+            let hover_pos = resp.hover_pos();
+            let mut hovered_bin: Option<(usize, usize, f64, f64)> = None;
+            for (i, &c) in counts.iter().enumerate() {
+                let h = (c as f32 / max_count as f32) * plot.height();
+                let x0 = plot.left() + (i as f32) * bw + 1.0;
+                let x1 = plot.left() + ((i + 1) as f32) * bw - 1.0;
+                let bar = egui::Rect::from_min_max(egui::pos2(x0, plot.bottom() - h), egui::pos2(x1.max(x0 + 1.0), plot.bottom()));
+                let t_norm = (i as f32 + 0.5) / (BINS as f32);
+                let col = crate::sim::overlay::jet_color(t_norm);
+                painter.rect_filled(bar, 1.0, col);
+                if let Some(hp) = hover_pos
+                    && hp.x >= x0
+                    && hp.x <= x1
+                    && plot.y_range().contains(hp.y)
+                {
+                    let lo = mn + span * (i as f64 / BINS as f64);
+                    let hi = mn + span * ((i + 1) as f64 / BINS as f64);
+                    hovered_bin = Some((i, c, lo, hi));
+                    painter.rect_stroke(bar, 1.0, egui::Stroke::new(1.5, t.text), egui::StrokeKind::Outside);
+                }
+            }
+
+            // X-axis min/mid/max labels.
+            painter.text(egui::pos2(plot.left(), plot.bottom() + 6.0), egui::Align2::LEFT_TOP, format!("{mn:.2}"), egui::FontId::proportional(10.0), t.text_dim);
+            painter.text(egui::pos2(plot.center().x, plot.bottom() + 6.0), egui::Align2::CENTER_TOP, format!("{:.2} {}", (mn + mx) * 0.5, field.unit), egui::FontId::proportional(10.0), t.text_dim);
+            painter.text(egui::pos2(plot.right(), plot.bottom() + 6.0), egui::Align2::RIGHT_TOP, format!("{mx:.2}"), egui::FontId::proportional(10.0), t.text_dim);
+
+            if let Some((_, c, lo, hi)) = hovered_bin {
+                painter.text(
+                    egui::pos2(plot.right() - 4.0, plot.top() + 4.0),
+                    egui::Align2::RIGHT_TOP,
+                    format!("[{lo:.2}..{hi:.2}] {c} nodes"),
+                    egui::FontId::proportional(10.5),
+                    t.text,
+                );
+            }
+        });
+
+    if closed || action != ui_kit::Action::None {
+        app.sim.show_histogram = false;
     }
 }

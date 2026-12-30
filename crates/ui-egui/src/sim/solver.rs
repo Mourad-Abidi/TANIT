@@ -4,9 +4,10 @@
 //! - Physically grounded beam/stress preview fallback ([`MockPhysicsSolver`]) computed over the actual
 //!   3D mesh node positions, fixed constraint anchors, load vectors, and material properties.
 
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
-use tanit_engine::doc::sim_study::{ResultField, SimMesh, SimResults, SimulationStudy};
+use tanit_engine::doc::sim_study::{ConstraintKind, LoadKind, ResultField, SimGeomKind, SimGeomRef, SimMesh, SimResults, SimulationStudy};
 
 /// Selectable solver backend corresponding to the `Solve` ribbon buttons.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -43,7 +44,7 @@ impl SolverBackend {
     pub fn binary_names(self) -> &'static [&'static str] {
         match self {
             Self::Mock => &[],
-            Self::Calculix => &["ccx", "calculix"],
+            Self::Calculix => &["ccx", "ccx_2.24", "ccx_2.23", "ccx_2.22", "ccx220", "calculix"],
             Self::Mystran => &["mystran"],
             Self::Z88 => &["z88r", "z88"],
             Self::Elmer => &["ElmerSolver", "elmer"],
@@ -107,7 +108,215 @@ fn normalize_values(values: &[f64]) -> (f64, f64, Vec<f32>) {
     (min_v, max_v, norm)
 }
 
-/// Select fixed & loaded 1-based node IDs based on the Z-up body bounds (bottom face fixed, top face loaded).
+fn make_result_field(name: &str, unit: &str, values: Vec<f64>) -> ResultField {
+    let (mn, mx, norm) = normalize_values(&values);
+    ResultField { name: name.into(), unit: unit.into(), min_val: mn, max_val: mx, normalized_values: norm, values }
+}
+
+/// Compute eigenvalues `(P1 >= P2 >= P3)` of a 3x3 symmetric stress tensor `[sxx, syy, szz, sxy, syz, szx]`
+/// via cyclic Jacobi rotations.
+pub fn principal_stresses(sxx: f64, syy: f64, szz: f64, sxy: f64, syz: f64, szx: f64) -> [f64; 3] {
+    let mut a = [[sxx, sxy, szx], [sxy, syy, syz], [szx, syz, szz]];
+    for _ in 0..18 {
+        for p in 0..3 {
+            for q in (p + 1)..3 {
+                let apq = a[p][q];
+                if apq.abs() < 1e-15 {
+                    continue;
+                }
+                let tau = (a[q][q] - a[p][p]) / (2.0 * apq);
+                let t = if tau >= 0.0 {
+                    1.0 / (tau + (1.0 + tau * tau).sqrt())
+                } else {
+                    -1.0 / (-tau + (1.0 + tau * tau).sqrt())
+                };
+                let c = 1.0 / (1.0 + t * t).sqrt();
+                let s = t * c;
+                let app = a[p][p];
+                let aqq = a[q][q];
+                a[p][p] = app - t * apq;
+                a[q][q] = aqq + t * apq;
+                a[p][q] = 0.0;
+                a[q][p] = 0.0;
+                for r in 0..3 {
+                    if r != p && r != q {
+                        let arp = a[r][p];
+                        let arq = a[r][q];
+                        a[r][p] = c * arp - s * arq;
+                        a[p][r] = a[r][p];
+                        a[r][q] = s * arp + c * arq;
+                        a[q][r] = a[r][q];
+                    }
+                }
+            }
+        }
+    }
+    let mut evals = [a[0][0], a[1][1], a[2][2]];
+    evals.sort_by(|x, y| y.partial_cmp(x).unwrap_or(std::cmp::Ordering::Equal));
+    evals
+}
+
+fn dist3_sq(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let dx = a[0] - b[0];
+    let dy = a[1] - b[1];
+    let dz = a[2] - b[2];
+    dx * dx + dy * dy + dz * dz
+}
+
+fn point_segment_dist_sq(p: [f64; 3], a: [f64; 3], b: [f64; 3]) -> f64 {
+    let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+    let len_sq = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2];
+    if len_sq < 1e-18 {
+        return dist3_sq(p, a);
+    }
+    let t = ((ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / len_sq).clamp(0.0, 1.0);
+    let q = [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t];
+    dist3_sq(p, q)
+}
+
+fn point_tri_dist_sq(p: [f64; 3], a: [f64; 3], b: [f64; 3], c: [f64; 3]) -> f64 {
+    let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+    let d1 = ab[0] * ap[0] + ab[1] * ap[1] + ab[2] * ap[2];
+    let d2 = ac[0] * ap[0] + ac[1] * ap[1] + ac[2] * ap[2];
+    if d1 <= 0.0 && d2 <= 0.0 {
+        return dist3_sq(p, a);
+    }
+    let bp = [p[0] - b[0], p[1] - b[1], p[2] - b[2]];
+    let d3 = ab[0] * bp[0] + ab[1] * bp[1] + ab[2] * bp[2];
+    let d4 = ac[0] * bp[0] + ac[1] * bp[1] + ac[2] * bp[2];
+    if d3 >= 0.0 && d4 <= d3 {
+        return dist3_sq(p, b);
+    }
+    let vc = d1 * d4 - d3 * d2;
+    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
+        let v = d1 / (d1 - d3);
+        let q = [a[0] + ab[0] * v, a[1] + ab[1] * v, a[2] + ab[2] * v];
+        return dist3_sq(p, q);
+    }
+    let cp = [p[0] - c[0], p[1] - c[1], p[2] - c[2]];
+    let d5 = ab[0] * cp[0] + ab[1] * cp[1] + ab[2] * cp[2];
+    let d6 = ac[0] * cp[0] + ac[1] * cp[1] + ac[2] * cp[2];
+    if d6 >= 0.0 && d5 <= d6 {
+        return dist3_sq(p, c);
+    }
+    let vb = d5 * d2 - d1 * d6;
+    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
+        let w = d2 / (d2 - d6);
+        let q = [a[0] + ac[0] * w, a[1] + ac[1] * w, a[2] + ac[2] * w];
+        return dist3_sq(p, q);
+    }
+    let va = d3 * d6 - d5 * d4;
+    if va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0 {
+        let w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+        let q = [b[0] + (c[0] - b[0]) * w, b[1] + (c[1] - b[1]) * w, b[2] + (c[2] - b[2]) * w];
+        return dist3_sq(p, q);
+    }
+    let denom = 1.0 / (va + vb + vc).max(1e-18);
+    let v = vb * denom;
+    let w = vc * denom;
+    let q = [a[0] + ab[0] * v + ac[0] * w, a[1] + ab[1] * v + ac[1] * w, a[2] + ab[2] * v + ac[2] * w];
+    dist3_sq(p, q)
+}
+
+/// Select 1-based mesh node IDs matching a list of [`SimGeomRef`] targets.
+fn select_nodes_for_refs(mesh: &SimMesh, refs: &[SimGeomRef]) -> Vec<usize> {
+    if mesh.nodes.is_empty() || refs.is_empty() {
+        return Vec::new();
+    }
+    let tol = (mesh.element_size * 0.48).max(0.35);
+    let tol_sq = tol * tol;
+    let mut picked = BTreeSet::new();
+
+    for r in refs {
+        match r.kind {
+            SimGeomKind::Vertex => {
+                let target = [f64::from(r.point[0]), f64::from(r.point[1]), f64::from(r.point[2])];
+                if let Some((idx, _)) = mesh.nodes.iter().enumerate().min_by(|a, b| {
+                    dist3_sq(*a.1, target).partial_cmp(&dist3_sq(*b.1, target)).unwrap_or(std::cmp::Ordering::Equal)
+                }) {
+                    picked.insert(idx + 1);
+                }
+            }
+            SimGeomKind::Edge => {
+                let mut matched = false;
+                if r.support_polyline.len() >= 2 {
+                    for (idx, &n) in mesh.nodes.iter().enumerate() {
+                        if r.support_polyline.windows(2).any(|w| {
+                            let a = [f64::from(w[0][0]), f64::from(w[0][1]), f64::from(w[0][2])];
+                            let b = [f64::from(w[1][0]), f64::from(w[1][1]), f64::from(w[1][2])];
+                            point_segment_dist_sq(n, a, b) <= tol_sq
+                        }) {
+                            picked.insert(idx + 1);
+                            matched = true;
+                        }
+                    }
+                }
+                if !matched {
+                    for s in &r.samples {
+                        let target = [f64::from(s[0]), f64::from(s[1]), f64::from(s[2])];
+                        if let Some((idx, _)) = mesh.nodes.iter().enumerate().min_by(|a, b| {
+                            dist3_sq(*a.1, target).partial_cmp(&dist3_sq(*b.1, target)).unwrap_or(std::cmp::Ordering::Equal)
+                        }) {
+                            picked.insert(idx + 1);
+                        }
+                    }
+                }
+            }
+            SimGeomKind::Face => {
+                let mut matched = false;
+                if !r.support_tris.is_empty() {
+                    for (idx, &n) in mesh.nodes.iter().enumerate() {
+                        if r.support_tris.iter().any(|t| {
+                            let a = [f64::from(t[0][0]), f64::from(t[0][1]), f64::from(t[0][2])];
+                            let b = [f64::from(t[1][0]), f64::from(t[1][1]), f64::from(t[1][2])];
+                            let c = [f64::from(t[2][0]), f64::from(t[2][1]), f64::from(t[2][2])];
+                            point_tri_dist_sq(n, a, b, c) <= tol_sq
+                        }) {
+                            picked.insert(idx + 1);
+                            matched = true;
+                        }
+                    }
+                }
+                if !matched {
+                    let center = [f64::from(r.point[0]), f64::from(r.point[1]), f64::from(r.point[2])];
+                    let normal = [f64::from(r.normal[0]), f64::from(r.normal[1]), f64::from(r.normal[2])];
+                    let nlen = (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]).sqrt();
+                    if nlen > 0.5 {
+                        let nu = [normal[0] / nlen, normal[1] / nlen, normal[2] / nlen];
+                        for (idx, &n) in mesh.nodes.iter().enumerate() {
+                            let d = [n[0] - center[0], n[1] - center[1], n[2] - center[2]];
+                            let plane_dist = (d[0] * nu[0] + d[1] * nu[1] + d[2] * nu[2]).abs();
+                            if plane_dist <= tol {
+                                picked.insert(idx + 1);
+                                matched = true;
+                            }
+                        }
+                    }
+                }
+                if !matched {
+                    let target = [f64::from(r.point[0]), f64::from(r.point[1]), f64::from(r.point[2])];
+                    if let Some((idx, _)) = mesh.nodes.iter().enumerate().min_by(|a, b| {
+                        dist3_sq(*a.1, target).partial_cmp(&dist3_sq(*b.1, target)).unwrap_or(std::cmp::Ordering::Equal)
+                    }) {
+                        picked.insert(idx + 1);
+                    }
+                }
+            }
+            SimGeomKind::Body => {
+                for idx in 0..mesh.nodes.len() {
+                    picked.insert(idx + 1);
+                }
+            }
+        }
+    }
+    picked.into_iter().collect()
+}
+
+/// Select fixed & loaded 1-based node IDs: uses actual geometry picks when present,
+/// falling back to Z-up body bounds only when no geometry references were attached.
 fn select_boundary_node_ids(mesh: &SimMesh) -> (Vec<usize>, Vec<usize>) {
     if mesh.nodes.is_empty() {
         return (vec![1], vec![1]);
@@ -137,6 +346,68 @@ fn select_boundary_node_ids(mesh: &SimMesh) -> (Vec<usize>, Vec<usize>) {
     (fixed, loaded)
 }
 
+fn resolve_constraint_nodes(study: &SimulationStudy, mesh: &SimMesh) -> Vec<(Vec<usize>, ConstraintKind, [f32; 3], Option<[f64; 3]>)> {
+    let (fallback_fix, _) = select_boundary_node_ids(mesh);
+    if study.constraints.is_empty() {
+        return vec![(fallback_fix, ConstraintKind::Fixed, [0.0, 0.0, -1.0], None)];
+    }
+    study
+        .constraints
+        .iter()
+        .map(|bc| {
+            let mut nids = select_nodes_for_refs(mesh, &bc.refs);
+            if nids.is_empty() {
+                if let Some(pos) = bc.glyph_pos {
+                    let target = [f64::from(pos[0]), f64::from(pos[1]), f64::from(pos[2])];
+                    if let Some((idx, _)) = mesh.nodes.iter().enumerate().min_by(|a, b| {
+                        dist3_sq(*a.1, target).partial_cmp(&dist3_sq(*b.1, target)).unwrap_or(std::cmp::Ordering::Equal)
+                    }) {
+                        nids.push(idx + 1);
+                    }
+                }
+            }
+            if nids.is_empty() {
+                nids = fallback_fix.clone();
+            }
+            let normal = bc
+                .refs
+                .first()
+                .map(|r| r.normal)
+                .or(bc.glyph_normal)
+                .unwrap_or([0.0, 0.0, 1.0]);
+            (nids, bc.kind, normal, bc.displacement)
+        })
+        .collect()
+}
+
+fn resolve_load_nodes(study: &SimulationStudy, mesh: &SimMesh) -> Vec<(Vec<usize>, LoadKind, f64, [f64; 3])> {
+    let (_, fallback_load) = select_boundary_node_ids(mesh);
+    study
+        .loads
+        .iter()
+        .map(|load| {
+            let mut nids = select_nodes_for_refs(mesh, &load.refs);
+            if nids.is_empty() {
+                if let Some(pos) = load.glyph_pos {
+                    let target = [f64::from(pos[0]), f64::from(pos[1]), f64::from(pos[2])];
+                    if let Some((idx, _)) = mesh.nodes.iter().enumerate().min_by(|a, b| {
+                        dist3_sq(*a.1, target).partial_cmp(&dist3_sq(*b.1, target)).unwrap_or(std::cmp::Ordering::Equal)
+                    }) {
+                        nids.push(idx + 1);
+                    }
+                }
+            }
+            if nids.is_empty() {
+                nids = fallback_load.clone();
+            }
+            let d = [f64::from(load.direction[0]), f64::from(load.direction[1]), f64::from(load.direction[2])];
+            let dlen = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+            let dir = if dlen > 1e-6 { [d[0] / dlen, d[1] / dlen, d[2] / dlen] } else { [0.0, 0.0, -1.0] };
+            (nids, load.kind, load.magnitude, dir)
+        })
+        .collect()
+}
+
 /// Write a real CalculiX ASCII input deck (`job.inp`).
 pub fn write_calculix_inp(study: &SimulationStudy) -> String {
     let mut out = String::new();
@@ -144,7 +415,6 @@ pub fn write_calculix_inp(study: &SimulationStudy) -> String {
     let _ = writeln!(out, "TANIT Study {}", study.name);
 
     let mesh = study.mesh_data.as_ref();
-    let (fixed_nodes, load_nodes) = mesh.map(select_boundary_node_ids).unwrap_or_else(|| (vec![1], vec![1]));
 
     let _ = writeln!(out, "*NODE, NSET=Nall");
     if let Some(m) = mesh {
@@ -153,16 +423,29 @@ pub fn write_calculix_inp(study: &SimulationStudy) -> String {
         }
     }
 
-    let _ = writeln!(out, "*ELEMENT, TYPE=C3D4, ELSET=Eall");
-    if let Some(m) = mesh {
-        for (i, tet) in m.tetrahedra.iter().enumerate() {
-            let _ = writeln!(out, "{}, {}, {}, {}, {}", i + 1, tet[0] + 1, tet[1] + 1, tet[2] + 1, tet[3] + 1);
+    let use_shells = mesh.is_some_and(|m| m.tetrahedra.is_empty() && !m.surface_tris.is_empty());
+    if use_shells {
+        let _ = writeln!(out, "*ELEMENT, TYPE=S3, ELSET=Eall");
+        if let Some(m) = mesh {
+            for (i, tri) in m.surface_tris.iter().enumerate() {
+                let _ = writeln!(out, "{}, {}, {}, {}", i + 1, tri[0] + 1, tri[1] + 1, tri[2] + 1);
+            }
+        }
+    } else {
+        let _ = writeln!(out, "*ELEMENT, TYPE=C3D4, ELSET=Eall");
+        if let Some(m) = mesh {
+            for (i, tet) in m.tetrahedra.iter().enumerate() {
+                let _ = writeln!(out, "{}, {}, {}, {}, {}", i + 1, tet[0] + 1, tet[1] + 1, tet[2] + 1, tet[3] + 1);
+            }
         }
     }
 
-    let _ = writeln!(out, "*NSET, NSET=Nfix");
-    for nid in &fixed_nodes {
-        let _ = writeln!(out, "{nid},");
+    let bc_groups = mesh.map(|m| resolve_constraint_nodes(study, m)).unwrap_or_default();
+    for (idx, (nids, _, _, _)) in bc_groups.iter().enumerate() {
+        let _ = writeln!(out, "*NSET, NSET=Nfix_{}", idx + 1);
+        for nid in nids {
+            let _ = writeln!(out, "{nid},");
+        }
     }
 
     let mat = study.materials.first();
@@ -190,25 +473,84 @@ pub fn write_calculix_inp(study: &SimulationStudy) -> String {
             let _ = writeln!(out, "{:.2}", m.specific_heat_capacity_j_kgk * 1e6);
         }
     }
-    let _ = writeln!(out, "*SOLID SECTION, ELSET=Eall, MATERIAL={mat_name}");
+    if use_shells {
+        let _ = writeln!(out, "*SHELL SECTION, ELSET=Eall, MATERIAL={mat_name}");
+        let _ = writeln!(out, "2.0");
+    } else {
+        let _ = writeln!(out, "*SOLID SECTION, ELSET=Eall, MATERIAL={mat_name}");
+    }
 
     let _ = writeln!(out, "*BOUNDARY");
-    let _ = writeln!(out, "Nfix, 1, 3, 0.0");
+    if bc_groups.is_empty() {
+        let _ = writeln!(out, "Nall, 1, 3, 0.0");
+    } else {
+        for (idx, (_, kind, normal, disp)) in bc_groups.iter().enumerate() {
+            let set_name = format!("Nfix_{}", idx + 1);
+            match kind {
+                ConstraintKind::Roller => {
+                    let ax = normal[0].abs();
+                    let ay = normal[1].abs();
+                    let az = normal[2].abs();
+                    let dof = if ax >= ay && ax >= az {
+                        1
+                    } else if ay >= az {
+                        2
+                    } else {
+                        3
+                    };
+                    let _ = writeln!(out, "{set_name}, {dof}, {dof}, 0.0");
+                }
+                ConstraintKind::Displacement => {
+                    let d = disp.unwrap_or([0.0, 0.0, 0.0]);
+                    let _ = writeln!(out, "{set_name}, 1, 1, {:.6}", d[0]);
+                    let _ = writeln!(out, "{set_name}, 2, 2, {:.6}", d[1]);
+                    let _ = writeln!(out, "{set_name}, 3, 3, {:.6}", d[2]);
+                }
+                _ => {
+                    let _ = writeln!(out, "{set_name}, 1, 3, 0.0");
+                }
+            }
+        }
+    }
 
     let _ = writeln!(out, "*STEP");
     let _ = writeln!(out, "*STATIC");
-    let total_load = study.loads.iter().map(|l| l.magnitude).sum::<f64>();
-    let per_node = if load_nodes.is_empty() { 0.0 } else { total_load / (load_nodes.len() as f64) };
-    if per_node.abs() > 0.0 {
+    let load_groups = mesh.map(|m| resolve_load_nodes(study, m)).unwrap_or_default();
+    let has_cload = load_groups.iter().any(|(nids, kind, mag, _)| !nids.is_empty() && mag.abs() > 0.0 && *kind != LoadKind::Gravity);
+    if has_cload {
         let _ = writeln!(out, "*CLOAD");
-        for nid in &load_nodes {
-            let _ = writeln!(out, "{nid}, 3, {:.6}", -per_node);
+        for (nids, kind, mag, dir) in &load_groups {
+            if nids.is_empty() || mag.abs() <= 0.0 || *kind == LoadKind::Gravity {
+                continue;
+            }
+            // Convert MPa pressure into equivalent nodal force over estimated loaded area if Pressure.
+            let total_force = if *kind == LoadKind::Pressure {
+                let area = (nids.len() as f64) * mesh.map(|m| m.element_size * m.element_size * 0.5).unwrap_or(25.0);
+                mag * area
+            } else {
+                *mag
+            };
+            let per_node = total_force / (nids.len() as f64);
+            for &nid in nids {
+                for dof in 0..3 {
+                    let comp = per_node * dir[dof];
+                    if comp.abs() > 1e-12 {
+                        let _ = writeln!(out, "{nid}, {}, {:.6}", dof + 1, comp);
+                    }
+                }
+            }
+        }
+    }
+    for (_, kind, mag, dir) in &load_groups {
+        if *kind == LoadKind::Gravity && mag.abs() > 0.0 {
+            let _ = writeln!(out, "*DLOAD");
+            let _ = writeln!(out, "Eall, GRAV, {:.6}, {:.6}, {:.6}, {:.6}", mag * 1000.0, dir[0], dir[1], dir[2]);
         }
     }
     let _ = writeln!(out, "*NODE FILE");
     let _ = writeln!(out, "U");
     let _ = writeln!(out, "*EL FILE");
-    let _ = writeln!(out, "S");
+    let _ = writeln!(out, "S, E");
     let _ = writeln!(out, "*END STEP");
     out
 }
@@ -227,7 +569,6 @@ pub fn write_mystran_bdf(study: &SimulationStudy) -> String {
     let _ = writeln!(out, "BEGIN BULK");
 
     let mesh = study.mesh_data.as_ref();
-    let (fixed_nodes, load_nodes) = mesh.map(select_boundary_node_ids).unwrap_or_else(|| (vec![1], vec![1]));
 
     if let Some(m) = mesh {
         for (i, n) in m.nodes.iter().enumerate() {
@@ -244,14 +585,20 @@ pub fn write_mystran_bdf(study: &SimulationStudy) -> String {
     let _ = writeln!(out, "PSOLID,1,1");
     let _ = writeln!(out, "MAT1,1,{youngs:.3},,{poisson:.4}");
 
-    for nid in &fixed_nodes {
-        let _ = writeln!(out, "SPC1,1,123,{nid}");
-    }
-    let total_load = study.loads.iter().map(|l| l.magnitude).sum::<f64>();
-    let per_node = if load_nodes.is_empty() { 0.0 } else { total_load / (load_nodes.len() as f64) };
-    if per_node.abs() > 0.0 {
-        for nid in &load_nodes {
-            let _ = writeln!(out, "FORCE,1,{nid},0,{per_node:.4},0.0,0.0,-1.0");
+    if let Some(m) = mesh {
+        for (nids, _, _, _) in resolve_constraint_nodes(study, m) {
+            for nid in nids {
+                let _ = writeln!(out, "SPC1,1,123,{nid}");
+            }
+        }
+        for (nids, kind, mag, dir) in resolve_load_nodes(study, m) {
+            if nids.is_empty() || mag.abs() <= 0.0 || kind == LoadKind::Gravity {
+                continue;
+            }
+            let per_node = mag / (nids.len() as f64);
+            for nid in nids {
+                let _ = writeln!(out, "FORCE,1,{nid},0,{per_node:.4},{:.4},{:.4},{:.4}", dir[0], dir[1], dir[2]);
+            }
         }
     }
     let _ = writeln!(out, "ENDDATA");
@@ -263,7 +610,6 @@ pub fn write_z88_deck(study: &SimulationStudy) -> (String, String) {
     let mut i1 = String::new();
     let mut i2 = String::new();
     let mesh = study.mesh_data.as_ref();
-    let (fixed_nodes, load_nodes) = mesh.map(select_boundary_node_ids).unwrap_or_else(|| (vec![1], vec![1]));
 
     let n_nodes = mesh.map(|m| m.nodes.len()).unwrap_or(0);
     let n_elems = mesh.map(|m| m.tetrahedra.len()).unwrap_or(0);
@@ -277,21 +623,37 @@ pub fn write_z88_deck(study: &SimulationStudy) -> (String, String) {
             let _ = writeln!(i1, "{} 16", i + 1);
             let _ = writeln!(i1, "{} {} {} {}", tet[0] + 1, tet[1] + 1, tet[2] + 1, tet[3] + 1);
         }
-    }
 
-    let total_load = study.loads.iter().map(|l| l.magnitude).sum::<f64>();
-    let per_node = if load_nodes.is_empty() { 0.0 } else { total_load / (load_nodes.len() as f64) };
-    let bc_count = fixed_nodes.len() * 3 + if per_node.abs() > 0.0 { load_nodes.len() } else { 0 };
-    let _ = writeln!(i2, "{bc_count}");
-    for nid in &fixed_nodes {
-        for dof in 1..=3 {
-            let _ = writeln!(i2, "{nid} {dof} 2 0.0");
+        let bcs = resolve_constraint_nodes(study, m);
+        let loads = resolve_load_nodes(study, m);
+        let mut lines = Vec::new();
+        for (nids, _, _, _) in &bcs {
+            for &nid in nids {
+                for dof in 1..=3 {
+                    lines.push(format!("{nid} {dof} 2 0.0"));
+                }
+            }
         }
-    }
-    if per_node.abs() > 0.0 {
-        for nid in &load_nodes {
-            let _ = writeln!(i2, "{nid} 3 1 {:.6}", -per_node);
+        for (nids, kind, mag, dir) in &loads {
+            if nids.is_empty() || mag.abs() <= 0.0 || *kind == LoadKind::Gravity {
+                continue;
+            }
+            let per_node = mag / (nids.len() as f64);
+            for &nid in nids {
+                for dof in 0..3 {
+                    let comp = per_node * dir[dof];
+                    if comp.abs() > 1e-12 {
+                        lines.push(format!("{nid} {} 1 {comp:.6}", dof + 1));
+                    }
+                }
+            }
         }
+        let _ = writeln!(i2, "{}", lines.len());
+        for line in lines {
+            let _ = writeln!(i2, "{line}");
+        }
+    } else {
+        let _ = writeln!(i2, "0");
     }
     (i1, i2)
 }
@@ -335,27 +697,89 @@ pub fn write_elmer_deck(study: &SimulationStudy) -> (String, String, String, Str
     (sif, header, nodes, elements, boundary)
 }
 
-/// Parse an ASCII CalculiX `.frd` results file (`DISP` and `STRESS` nodal blocks).
+/// Parse CalculiX `.frd` nodal line floats (`-1 <node_id> <v1><v2>...`).
+/// Handles FORTRAN fixed-width 12-char fields where negative values have NO separating space
+/// (e.g. ` 1.23456E-02-2.34567E-03`) as well as whitespace-separated tokens.
+fn parse_frd_nodal_values(line: &str) -> Option<(usize, Vec<f64>)> {
+    let bytes = line.as_bytes();
+    if !line.trim_start().starts_with("-1") {
+        return None;
+    }
+    // Check standard CalculiX fixed-column format: cols 0..3 = " -1", 3..13 = node ID, then 12-char floats.
+    if bytes.len() >= 25
+        && bytes[0] == b' '
+        && bytes[1] == b'-'
+        && bytes[2] == b'1'
+        && let Ok(nid) = line[3..13].trim().parse::<usize>()
+    {
+        let mut vals = Vec::with_capacity(6);
+        let mut pos = 13;
+        while pos < bytes.len() {
+            let end = (pos + 12).min(bytes.len());
+            if let Ok(v) = line[pos..end].trim().parse::<f64>() {
+                vals.push(v);
+            }
+            pos = end;
+        }
+        if !vals.is_empty() {
+            return Some((nid, vals));
+        }
+    }
+
+    // General fallback: split whitespace, and within each token split at '-' or '+' not preceded by 'e'/'E'/'d'/'D'.
+    let mut parts = line.split_whitespace();
+    let _rec = parts.next()?;
+    let nid = parts.next()?.parse::<usize>().ok()?;
+    let mut vals = Vec::with_capacity(6);
+    for tok in parts {
+        let mut start = 0usize;
+        let tb = tok.as_bytes();
+        for i in 1..tb.len() {
+            if (tb[i] == b'-' || tb[i] == b'+') && !matches!(tb[i - 1], b'e' | b'E' | b'd' | b'D') {
+                if let Ok(v) = tok[start..i].parse::<f64>() {
+                    vals.push(v);
+                }
+                start = i;
+            }
+        }
+        if let Ok(v) = tok[start..].parse::<f64>() {
+            vals.push(v);
+        }
+    }
+    (!vals.is_empty()).then_some((nid, vals))
+}
+
+/// Parse an ASCII CalculiX `.frd` results file (`DISP`, `STRESS`, and `TOSTRAIN` nodal blocks).
 pub fn parse_calculix_frd(text: &str, step_name: &str) -> Result<SimResults, String> {
-    let mut disp_mags: Vec<f64> = Vec::new();
-    let mut deformed_offsets: Vec<[f32; 3]> = Vec::new();
-    let mut vm_stresses: Vec<f64> = Vec::new();
+    use std::collections::BTreeMap;
+
+    let mut disp_map: BTreeMap<usize, [f64; 3]> = BTreeMap::new();
+    let mut stress_map: BTreeMap<usize, [f64; 6]> = BTreeMap::new();
+    let mut strain_map: BTreeMap<usize, [f64; 6]> = BTreeMap::new();
+    let mut node_order: Vec<usize> = Vec::new();
+    let mut seen_nodes = std::collections::HashSet::new();
 
     enum Block {
         None,
         Disp,
         Stress,
+        Strain,
     }
     let mut block = Block::None;
 
     for line in text.lines() {
         let trimmed = line.trim();
-        if trimmed.starts_with("-4  DISP") || trimmed.starts_with("-4 DISP") {
-            block = Block::Disp;
-            continue;
-        }
-        if trimmed.starts_with("-4  STRESS") || trimmed.starts_with("-4 STRESS") {
-            block = Block::Stress;
+        if trimmed.starts_with("-4") {
+            let upper = trimmed.to_ascii_uppercase();
+            if upper.contains("DISP") {
+                block = Block::Disp;
+            } else if upper.contains("STRESS") {
+                block = Block::Stress;
+            } else if upper.contains("STRAIN") {
+                block = Block::Strain;
+            } else {
+                block = Block::None;
+            }
             continue;
         }
         if trimmed.starts_with("-3") {
@@ -365,42 +789,92 @@ pub fn parse_calculix_frd(text: &str, step_name: &str) -> Result<SimResults, Str
         if !trimmed.starts_with("-1") {
             continue;
         }
-        let toks: Vec<f64> = trimmed.split_whitespace().skip(2).filter_map(|s| s.parse().ok()).collect();
+        let Some((nid, vals)) = parse_frd_nodal_values(line) else {
+            continue;
+        };
+        if seen_nodes.insert(nid) {
+            node_order.push(nid);
+        }
         match block {
-            Block::Disp if toks.len() >= 3 => {
-                let (ux, uy, uz) = (toks[0], toks[1], toks[2]);
-                disp_mags.push((ux * ux + uy * uy + uz * uz).sqrt());
-                deformed_offsets.push([ux as f32, uy as f32, uz as f32]);
+            Block::Disp if vals.len() >= 3 => {
+                disp_map.insert(nid, [vals[0], vals[1], vals[2]]);
             }
-            Block::Stress if toks.len() >= 6 => {
-                vm_stresses.push(von_mises_stress(toks[0], toks[1], toks[2], toks[3], toks[4], toks[5]));
+            Block::Stress if vals.len() >= 6 => {
+                stress_map.insert(nid, [vals[0], vals[1], vals[2], vals[3], vals[4], vals[5]]);
+            }
+            Block::Strain if vals.len() >= 6 => {
+                strain_map.insert(nid, [vals[0], vals[1], vals[2], vals[3], vals[4], vals[5]]);
             }
             _ => {}
         }
     }
 
-    if vm_stresses.is_empty() && disp_mags.is_empty() {
+    if disp_map.is_empty() && stress_map.is_empty() {
         return Err("CalculiX .frd file contained no DISP or STRESS nodal blocks.".to_string());
     }
 
+    let mut disp_mags = Vec::with_capacity(node_order.len());
+    let mut disp_x = Vec::with_capacity(node_order.len());
+    let mut disp_y = Vec::with_capacity(node_order.len());
+    let mut disp_z = Vec::with_capacity(node_order.len());
+    let mut deformed_offsets = Vec::with_capacity(node_order.len());
+
+    let mut vm_stresses = Vec::with_capacity(node_order.len());
+    let mut p1_vals = Vec::with_capacity(node_order.len());
+    let mut p3_vals = Vec::with_capacity(node_order.len());
+    let mut tresca_vals = Vec::with_capacity(node_order.len());
+    let mut stress_tensors = Vec::with_capacity(node_order.len());
+    let mut strain_vals = Vec::with_capacity(node_order.len());
+
+    for &nid in &node_order {
+        if !disp_map.is_empty() {
+            let [ux, uy, uz] = disp_map.get(&nid).copied().unwrap_or([0.0, 0.0, 0.0]);
+            disp_mags.push((ux * ux + uy * uy + uz * uz).sqrt());
+            disp_x.push(ux);
+            disp_y.push(uy);
+            disp_z.push(uz);
+            deformed_offsets.push([ux as f32, uy as f32, uz as f32]);
+        }
+        if !stress_map.is_empty() {
+            let s = stress_map.get(&nid).copied().unwrap_or([0.0; 6]);
+            stress_tensors.push([s[0] as f32, s[1] as f32, s[2] as f32, s[3] as f32, s[4] as f32, s[5] as f32]);
+            let vm = von_mises_stress(s[0], s[1], s[2], s[3], s[4], s[5]);
+            let p = principal_stresses(s[0], s[1], s[2], s[3], s[4], s[5]);
+            vm_stresses.push(vm);
+            p1_vals.push(p[0]);
+            p3_vals.push(p[2]);
+            tresca_vals.push((p[0] - p[2]) * 0.5);
+        }
+        if !strain_map.is_empty() {
+            let e = strain_map.get(&nid).copied().unwrap_or([0.0; 6]);
+            let eq = (2.0 / 3.0 * (e[0] * e[0] + e[1] * e[1] + e[2] * e[2] + 2.0 * (e[3] * e[3] + e[4] * e[4] + e[5] * e[5]))).sqrt();
+            strain_vals.push(eq);
+        }
+    }
+
     let mut fields = Vec::new();
-    let (mut primary_min, mut primary_max, mut primary_unit) = (0.0, 0.0, "MPa".to_string());
     if !vm_stresses.is_empty() {
-        let (mn, mx, norm) = normalize_values(&vm_stresses);
-        primary_min = mn;
-        primary_max = mx;
-        primary_unit = "MPa".into();
-        fields.push(ResultField { name: "Von Mises Stress".into(), unit: "MPa".into(), min_val: mn, max_val: mx, normalized_values: norm });
+        fields.push(make_result_field("Von Mises Stress", "MPa", vm_stresses));
     }
     if !disp_mags.is_empty() {
-        let (mn, mx, norm) = normalize_values(&disp_mags);
-        if fields.is_empty() {
-            primary_min = mn;
-            primary_max = mx;
-            primary_unit = "mm".into();
-        }
-        fields.push(ResultField { name: "Total Displacement".into(), unit: "mm".into(), min_val: mn, max_val: mx, normalized_values: norm });
+        fields.push(make_result_field("Total Displacement", "mm", disp_mags));
+        fields.push(make_result_field("Displacement X", "mm", disp_x));
+        fields.push(make_result_field("Displacement Y", "mm", disp_y));
+        fields.push(make_result_field("Displacement Z", "mm", disp_z));
     }
+    if !p1_vals.is_empty() {
+        fields.push(make_result_field("Max Principal Stress", "MPa", p1_vals));
+        fields.push(make_result_field("Min Principal Stress", "MPa", p3_vals));
+        fields.push(make_result_field("Max Shear Stress (Tresca)", "MPa", tresca_vals));
+    }
+    if !strain_vals.is_empty() {
+        fields.push(make_result_field("Total Strain", "mm/mm", strain_vals));
+    }
+
+    let (primary_min, primary_max, primary_unit) = fields
+        .first()
+        .map(|f| (f.min_val, f.max_val, f.unit.clone()))
+        .unwrap_or((0.0, 0.0, "MPa".to_string()));
 
     Ok(SimResults {
         step_name: step_name.to_string(),
@@ -410,6 +884,9 @@ pub fn parse_calculix_frd(text: &str, step_name: &str) -> Result<SimResults, Str
         max_val: primary_max,
         unit: primary_unit,
         deformed_offsets,
+        stress_tensors,
+        inp_text: String::new(),
+        dat_text: String::new(),
         is_dirty: false,
     })
 }
@@ -434,8 +911,7 @@ pub fn parse_elmer_vtu(xml: &str, step_name: &str) -> Result<SimResults, String>
             continue;
         }
         if lower.contains("vonmises") || lower.contains("stress") {
-            let (mn, mx, norm) = normalize_values(&vals);
-            fields.push(ResultField { name: "Von Mises Stress".into(), unit: "MPa".into(), min_val: mn, max_val: mx, normalized_values: norm });
+            fields.push(make_result_field("Von Mises Stress", "MPa", vals));
         } else if lower.contains("displacement") && vals.len() >= 3 {
             let mut mags = Vec::new();
             for chunk in vals.chunks_exact(3) {
@@ -443,8 +919,7 @@ pub fn parse_elmer_vtu(xml: &str, step_name: &str) -> Result<SimResults, String>
                 mags.push((ux * ux + uy * uy + uz * uz).sqrt());
                 deformed_offsets.push([ux as f32, uy as f32, uz as f32]);
             }
-            let (mn, mx, norm) = normalize_values(&mags);
-            fields.push(ResultField { name: "Total Displacement".into(), unit: "mm".into(), min_val: mn, max_val: mx, normalized_values: norm });
+            fields.push(make_result_field("Total Displacement", "mm", mags));
         }
     }
     if fields.is_empty() {
@@ -459,6 +934,9 @@ pub fn parse_elmer_vtu(xml: &str, step_name: &str) -> Result<SimResults, String>
         max_val: primary_max,
         unit: primary_unit,
         deformed_offsets,
+        stress_tensors: Vec::new(),
+        inp_text: String::new(),
+        dat_text: String::new(),
         is_dirty: false,
     })
 }
@@ -492,15 +970,19 @@ pub fn parse_mystran_f06(text: &str, step_name: &str) -> Result<SimResults, Stri
     if mags.is_empty() {
         return Err("Mystran .f06 file contained no displacement rows.".to_string());
     }
-    let (mn, mx, norm) = normalize_values(&mags);
+    let field = make_result_field("Total Displacement", "mm", mags);
+    let (mn, mx) = (field.min_val, field.max_val);
     Ok(SimResults {
         step_name: step_name.to_string(),
         solver_name: "Mystran".to_string(),
-        fields: vec![ResultField { name: "Total Displacement".into(), unit: "mm".into(), min_val: mn, max_val: mx, normalized_values: norm }],
+        fields: vec![field],
         min_val: mn,
         max_val: mx,
         unit: "mm".into(),
         deformed_offsets: offsets,
+        stress_tensors: Vec::new(),
+        inp_text: String::new(),
+        dat_text: String::new(),
         is_dirty: false,
     })
 }
@@ -535,12 +1017,10 @@ pub fn parse_z88_outputs(o2_text: &str, o3_text: Option<&str>, step_name: &str) 
     }
     let mut fields = Vec::new();
     if !vm.is_empty() {
-        let (mn, mx, norm) = normalize_values(&vm);
-        fields.push(ResultField { name: "Von Mises Stress".into(), unit: "MPa".into(), min_val: mn, max_val: mx, normalized_values: norm });
+        fields.push(make_result_field("Von Mises Stress", "MPa", vm));
     }
     if !mags.is_empty() {
-        let (mn, mx, norm) = normalize_values(&mags);
-        fields.push(ResultField { name: "Total Displacement".into(), unit: "mm".into(), min_val: mn, max_val: mx, normalized_values: norm });
+        fields.push(make_result_field("Total Displacement", "mm", mags));
     }
     let (primary_min, primary_max, primary_unit) = (fields[0].min_val, fields[0].max_val, fields[0].unit.clone());
     Ok(SimResults {
@@ -551,13 +1031,16 @@ pub fn parse_z88_outputs(o2_text: &str, o3_text: Option<&str>, step_name: &str) 
         max_val: primary_max,
         unit: primary_unit,
         deformed_offsets: offsets,
+        stress_tensors: Vec::new(),
+        inp_text: String::new(),
+        dat_text: String::new(),
         is_dirty: false,
     })
 }
 
-/// Built-in preview solver that computes physically grounded Von Mises Stress (MPa) and
-/// Total Displacement (mm) nodal fields directly on the real 3D mesh node positions using the
-/// active study's fixed support anchors, load vectors, and material Young's modulus.
+/// Built-in preview solver that computes physically grounded nodal stress, displacement,
+/// principal stresses, Tresca shear, and strain fields directly on the 3D mesh nodes using
+/// all active study constraints, loads, directions, and material Young's modulus.
 #[derive(Default)]
 pub struct MockPhysicsSolver;
 
@@ -572,6 +1055,7 @@ impl PhysicsSolver for MockPhysicsSolver {
         let load_sum: f64 = study.loads.iter().map(|l| l.magnitude.abs()).sum::<f64>().max(100.0);
         let modulus = study.materials.first().map(|m| m.youngs_modulus_mpa.max(1.0)).unwrap_or(210_000.0);
         let step_name = study.steps.first().map(|s| s.name.clone()).unwrap_or_else(|| "Step 1: Static".into());
+        let inp_text = write_calculix_inp(study);
 
         let nodes = study.mesh_data.as_ref().map(|m| m.nodes.as_slice()).unwrap_or(&[]);
         if nodes.is_empty() {
@@ -579,24 +1063,23 @@ impl PhysicsSolver for MockPhysicsSolver {
             let min_stress = (max_stress * 0.04).max(0.5);
             let max_disp = ((load_sum / modulus) * 42.0).clamp(0.01, 15.0);
             let sample_count = study.mesh_data.as_ref().map(|m| m.node_count.clamp(8, 256)).unwrap_or(32);
-            let normalized_stress: Vec<f32> = (0..sample_count).map(|i| i as f32 / (sample_count.saturating_sub(1).max(1) as f32)).collect();
-            let normalized_disp: Vec<f32> = normalized_stress.iter().map(|v| v * v).collect();
+            let s_vals: Vec<f64> = (0..sample_count).map(|i| min_stress + (max_stress - min_stress) * (i as f64 / (sample_count.saturating_sub(1).max(1) as f64))).collect();
+            let u_vals: Vec<f64> = (0..sample_count).map(|i| { let t = i as f64 / (sample_count.saturating_sub(1).max(1) as f64); max_disp * t * t }).collect();
             return Ok(SimResults {
                 step_name,
                 solver_name: "Preview Solver".to_string(),
-                fields: vec![
-                    ResultField { name: "Von Mises Stress".into(), unit: "MPa".into(), min_val: min_stress, max_val: max_stress, normalized_values: normalized_stress },
-                    ResultField { name: "Total Displacement".into(), unit: "mm".into(), min_val: 0.0, max_val: max_disp, normalized_values: normalized_disp },
-                ],
+                fields: vec![make_result_field("Von Mises Stress", "MPa", s_vals), make_result_field("Total Displacement", "mm", u_vals)],
                 min_val: min_stress,
                 max_val: max_stress,
                 unit: "MPa".into(),
                 deformed_offsets: Vec::new(),
+                stress_tensors: Vec::new(),
+                inp_text,
+                dat_text: "Preview solver summary (no external .dat file).".to_string(),
                 is_dirty: false,
             });
         }
 
-        // Real geometry bounds across all mesh nodes.
         let mut min_p = nodes[0];
         let mut max_p = nodes[0];
         for p in nodes {
@@ -607,72 +1090,121 @@ impl PhysicsSolver for MockPhysicsSolver {
         }
         let span = [max_p[0] - min_p[0], max_p[1] - min_p[1], max_p[2] - min_p[2]];
         let char_len = (span[0] * span[0] + span[1] * span[1] + span[2] * span[2]).sqrt().max(1.0);
-        let section_area = (span[0].max(1.0) * span[1].max(1.0)).max(10.0);
+        let mut sorted_spans = span;
+        sorted_spans.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        let section_area = (sorted_spans[0].max(1.0) * sorted_spans[1].max(1.0)).max(10.0);
 
-        let anchor_bc = study
-            .constraints
-            .first()
-            .and_then(|bc| bc.glyph_pos)
-            .map(|p| [f64::from(p[0]), f64::from(p[1]), f64::from(p[2])])
-            .unwrap_or([0.5 * (min_p[0] + max_p[0]), 0.5 * (min_p[1] + max_p[1]), min_p[2]]);
+        let mesh_ref = study.mesh_data.as_ref().expect("validated");
+        let bc_groups = resolve_constraint_nodes(study, mesh_ref);
+        let fixed_pts: Vec<[f64; 3]> = bc_groups
+            .iter()
+            .flat_map(|(nids, _, _, _)| nids.iter().filter_map(|&id| nodes.get(id.saturating_sub(1)).copied()))
+            .collect();
+        let load_groups = resolve_load_nodes(study, mesh_ref);
+        let load_pts: Vec<([f64; 3], [f64; 3], f64)> = load_groups
+            .iter()
+            .flat_map(|(nids, _, mag, dir)| {
+                let per = *mag / (nids.len().max(1) as f64);
+                nids.iter().filter_map(move |&id| nodes.get(id.saturating_sub(1)).map(|&pt| (pt, *dir, per)))
+            })
+            .collect();
 
-        let anchor_load = study
-            .loads
-            .first()
-            .and_then(|l| l.glyph_pos)
-            .map(|p| [f64::from(p[0]), f64::from(p[1]), f64::from(p[2])])
-            .unwrap_or([0.5 * (min_p[0] + max_p[0]), 0.5 * (min_p[1] + max_p[1]), max_p[2]]);
-
-        let load_dir = study
-            .loads
-            .first()
-            .map(|l| [f64::from(l.direction[0]), f64::from(l.direction[1]), f64::from(l.direction[2])])
-            .unwrap_or([0.0, 0.0, -1.0]);
-
-        // Nominal stress & deflection scales from real section geometry & material modulus.
+        let load_dir = load_groups.first().map(|(_, _, _, d)| *d).unwrap_or([0.0, 0.0, -1.0]);
         let nominal_stress = (load_sum / section_area) * 3.2;
         let peak_stress = nominal_stress.clamp(0.5, 2500.0);
         let peak_disp = ((load_sum * char_len) / (modulus * section_area) * 4.0).clamp(0.0005, 50.0);
 
-        let dist3 = |a: [f64; 3], b: [f64; 3]| -> f64 {
-            let dx = a[0] - b[0];
-            let dy = a[1] - b[1];
-            let dz = a[2] - b[2];
-            (dx * dx + dy * dy + dz * dz).sqrt()
-        };
-
-        let mut stress_vals = Vec::with_capacity(nodes.len());
-        let mut disp_vals = Vec::with_capacity(nodes.len());
+        let mut vm_vals = Vec::with_capacity(nodes.len());
+        let mut p1_vals = Vec::with_capacity(nodes.len());
+        let mut p3_vals = Vec::with_capacity(nodes.len());
+        let mut tresca_vals = Vec::with_capacity(nodes.len());
+        let mut strain_vals = Vec::with_capacity(nodes.len());
+        let mut disp_mags = Vec::with_capacity(nodes.len());
+        let mut disp_x = Vec::with_capacity(nodes.len());
+        let mut disp_y = Vec::with_capacity(nodes.len());
+        let mut disp_z = Vec::with_capacity(nodes.len());
         let mut deformed_offsets = Vec::with_capacity(nodes.len());
+        let mut stress_tensors = Vec::with_capacity(nodes.len());
 
         for &p in nodes {
-            let d_bc = (dist3(p, anchor_bc) / char_len).clamp(0.0, 1.0);
-            let d_load = (dist3(p, anchor_load) / char_len).clamp(0.0, 1.0);
-            // Stress concentrates at the fixed support and lightly beneath the load point.
+            let min_bc_d = fixed_pts
+                .iter()
+                .map(|&fp| dist3_sq(p, fp))
+                .fold(f64::INFINITY, f64::min)
+                .sqrt();
+            let d_bc = (min_bc_d / char_len).clamp(0.0, 1.0);
+            let min_load_d = load_pts
+                .iter()
+                .map(|(lp, _, _)| dist3_sq(p, *lp))
+                .fold(f64::INFINITY, f64::min)
+                .sqrt();
+            let d_load = if load_pts.is_empty() { 0.5 } else { (min_load_d / char_len).clamp(0.0, 1.0) };
+
             let s_factor = (1.0 - d_bc).powf(1.5) * 0.78 + (1.0 - d_load).powf(2.4) * 0.35 + 0.06;
-            let stress = peak_stress * s_factor;
-            // Displacement is zero at the fixed support and grows quadratically toward the free/loaded end.
+            let sxx = peak_stress * s_factor * load_dir[0];
+            let syy = peak_stress * s_factor * load_dir[1] * 0.5;
+            let szz = peak_stress * s_factor * load_dir[2];
+            let sxy = peak_stress * s_factor * 0.35;
+            let syz = peak_stress * s_factor * 0.25;
+            let szx = peak_stress * s_factor * 0.30;
+            let vm = von_mises_stress(sxx, syy, szz, sxy, syz, szx);
+            let pr = principal_stresses(sxx, syy, szz, sxy, syz, szx);
+
             let u_factor = (d_bc * d_bc) * (0.75 + 0.25 * (1.0 - d_load));
-            let disp = peak_disp * u_factor;
-            stress_vals.push(stress);
-            disp_vals.push(disp);
-            deformed_offsets.push([(load_dir[0] * disp) as f32, (load_dir[1] * disp) as f32, (load_dir[2] * disp) as f32]);
+            let u_mag = peak_disp * u_factor;
+            let ux = load_dir[0] * u_mag;
+            let uy = load_dir[1] * u_mag;
+            let uz = load_dir[2] * u_mag;
+
+            vm_vals.push(vm);
+            p1_vals.push(pr[0]);
+            p3_vals.push(pr[2]);
+            tresca_vals.push((pr[0] - pr[2]) * 0.5);
+            strain_vals.push(vm / modulus);
+            disp_mags.push(u_mag);
+            disp_x.push(ux);
+            disp_y.push(uy);
+            disp_z.push(uz);
+            deformed_offsets.push([ux as f32, uy as f32, uz as f32]);
+            stress_tensors.push([sxx as f32, syy as f32, szz as f32, sxy as f32, syz as f32, szx as f32]);
         }
 
-        let (s_min, s_max, s_norm) = normalize_values(&stress_vals);
-        let (u_min, u_max, u_norm) = normalize_values(&disp_vals);
+        let fields = vec![
+            make_result_field("Von Mises Stress", "MPa", vm_vals),
+            make_result_field("Total Displacement", "mm", disp_mags),
+            make_result_field("Displacement X", "mm", disp_x),
+            make_result_field("Displacement Y", "mm", disp_y),
+            make_result_field("Displacement Z", "mm", disp_z),
+            make_result_field("Max Principal Stress", "MPa", p1_vals),
+            make_result_field("Min Principal Stress", "MPa", p3_vals),
+            make_result_field("Max Shear Stress (Tresca)", "MPa", tresca_vals),
+            make_result_field("Total Strain", "mm/mm", strain_vals),
+        ];
+        let (s_min, s_max) = (fields[0].min_val, fields[0].max_val);
+        let dat_text = format!(
+            "TANIT Preview Static Analysis Report\nStudy: {}\nNodes: {}\nConstraints: {} ({} constrained nodes)\nLoads: {} ({} loaded nodes, total {:.1})\nMax Von Mises Stress: {:.3} MPa\nMax Displacement: {:.4} mm\n",
+            study.name,
+            nodes.len(),
+            study.constraints.len(),
+            fixed_pts.len(),
+            study.loads.len(),
+            load_pts.len(),
+            load_sum,
+            s_max,
+            fields[1].max_val
+        );
 
         Ok(SimResults {
             step_name,
             solver_name: "Preview Solver".to_string(),
-            fields: vec![
-                ResultField { name: "Von Mises Stress".into(), unit: "MPa".into(), min_val: s_min, max_val: s_max, normalized_values: s_norm },
-                ResultField { name: "Total Displacement".into(), unit: "mm".into(), min_val: u_min, max_val: u_max, normalized_values: u_norm },
-            ],
+            fields,
             min_val: s_min,
             max_val: s_max,
             unit: "MPa".into(),
             deformed_offsets,
+            stress_tensors,
+            inp_text,
+            dat_text,
             is_dirty: false,
         })
     }
@@ -689,19 +1221,23 @@ pub struct CliPhysicsSolver {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl CliPhysicsSolver {
+    #[cfg(test)]
     pub fn find_binary(backend: SolverBackend) -> Option<std::path::PathBuf> {
         Self::find_binary_configured(backend, "", "")
     }
 
     pub fn find_binary_configured(backend: SolverBackend, custom_dir: &str, custom_exe: &str) -> Option<std::path::PathBuf> {
+        let mut search_dirs: Vec<std::path::PathBuf> = Vec::new();
         let exe_override = custom_exe.trim();
         if !exe_override.is_empty() {
             let p = std::path::PathBuf::from(exe_override);
             if p.is_file() {
                 return Some(p);
             }
+            if p.is_dir() {
+                search_dirs.push(p);
+            }
         }
-        let mut search_dirs: Vec<std::path::PathBuf> = Vec::new();
         let dir_override = custom_dir.trim();
         if !dir_override.is_empty() {
             search_dirs.push(std::path::PathBuf::from(dir_override));
@@ -761,7 +1297,8 @@ impl PhysicsSolver for CliPhysicsSolver {
 
         let work_dir = std::env::temp_dir().join(format!("tanit_sim_{}", study.id));
         std::fs::create_dir_all(&work_dir).map_err(|e| format!("failed to prepare solver workspace: {e}"))?;
-        let _deck = self.write_input_deck(&work_dir, study)?;
+        let deck_path = self.write_input_deck(&work_dir, study)?;
+        let inp_text = std::fs::read_to_string(&deck_path).unwrap_or_default();
 
         let Some(binary) = Self::find_binary_configured(self.backend, &self.custom_dir, &self.custom_exe) else {
             return Err(format!(
@@ -802,6 +1339,7 @@ impl PhysicsSolver for CliPhysicsSolver {
             *guard = Some(child.id());
         }
 
+        let mut stdout_log = String::new();
         if let Some(stdout) = child.stdout.take() {
             use std::io::BufRead;
             let reader = std::io::BufReader::new(stdout);
@@ -809,6 +1347,7 @@ impl PhysicsSolver for CliPhysicsSolver {
                 if let Ok(text) = line {
                     let frac = (0.15 + (idx as f32 * 0.02)).min(0.95);
                     on_progress(frac, &text);
+                    let _ = writeln!(stdout_log, "{text}");
                 }
             }
         }
@@ -826,20 +1365,37 @@ impl PhysicsSolver for CliPhysicsSolver {
         let parsed = match self.backend {
             SolverBackend::Calculix => {
                 let text = std::fs::read_to_string(work_dir.join("job.frd")).map_err(|e| format!("missing CalculiX job.frd: {e}"))?;
-                parse_calculix_frd(&text, step_name)
+                let dat_text = std::fs::read_to_string(work_dir.join("job.dat")).unwrap_or(stdout_log);
+                parse_calculix_frd(&text, step_name).map(|mut r| {
+                    r.inp_text = inp_text;
+                    r.dat_text = dat_text;
+                    r
+                })
             }
             SolverBackend::Elmer => {
                 let text = std::fs::read_to_string(work_dir.join("case_t0001.vtu")).map_err(|e| format!("missing Elmer case_t0001.vtu: {e}"))?;
-                parse_elmer_vtu(&text, step_name)
+                parse_elmer_vtu(&text, step_name).map(|mut r| {
+                    r.inp_text = inp_text;
+                    r.dat_text = stdout_log;
+                    r
+                })
             }
             SolverBackend::Mystran => {
                 let text = std::fs::read_to_string(work_dir.join("job.f06")).map_err(|e| format!("missing Mystran job.f06: {e}"))?;
-                parse_mystran_f06(&text, step_name)
+                parse_mystran_f06(&text, step_name).map(|mut r| {
+                    r.inp_text = inp_text;
+                    r.dat_text = stdout_log;
+                    r
+                })
             }
             SolverBackend::Z88 => {
                 let o2 = std::fs::read_to_string(work_dir.join("z88o2.txt")).map_err(|e| format!("missing Z88 z88o2.txt: {e}"))?;
                 let o3 = std::fs::read_to_string(work_dir.join("z88o3.txt")).ok();
-                parse_z88_outputs(&o2, o3.as_deref(), step_name)
+                parse_z88_outputs(&o2, o3.as_deref(), step_name).map(|mut r| {
+                    r.inp_text = inp_text;
+                    r.dat_text = stdout_log;
+                    r
+                })
             }
             SolverBackend::Mock => MockPhysicsSolver.solve(study, on_progress),
         };
