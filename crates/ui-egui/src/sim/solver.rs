@@ -1438,7 +1438,9 @@ impl PhysicsSolver for CliPhysicsSolver {
             _ => validate_study_prerequisites(study)?,
         }
 
-        let work_dir = std::env::temp_dir().join(format!("tanit_sim_{}", study.id));
+        static RUN_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let run_seq = RUN_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let work_dir = std::env::temp_dir().join(format!("tanit_sim_{}_{}_{}", study.id, std::process::id(), run_seq));
         let _ = std::fs::remove_dir_all(&work_dir);
         std::fs::create_dir_all(&work_dir).map_err(|e| format!("failed to prepare solver workspace: {e}"))?;
 

@@ -1891,6 +1891,7 @@ pub fn check_and_invalidate_cad_changes(app: &mut SolveApp, cmd_id: &str) {
 }
 
 /// Mark mesh and results out of date on all studies linked to modified CAD bodies.
+#[cfg(test)]
 pub fn invalidate_cad_dependent_studies(app: &mut SolveApp, changed_body_ids: &[String]) {
     let mut marked_solved_dirty = false;
     {
