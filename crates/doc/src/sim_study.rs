@@ -311,6 +311,12 @@ pub struct SimGeomRef {
     /// Distributed anchor points across the vertex/edge/face for multi-symbol rendering.
     #[serde(default)]
     pub samples: Vec<[f32; 3]>,
+    /// Exact face triangles in world space for accurate mesh node matching in solver decks.
+    #[serde(default)]
+    pub support_tris: Vec<[[f32; 3]; 3]>,
+    /// Exact edge polyline points in world space for accurate mesh node matching in solver decks.
+    #[serde(default)]
+    pub support_polyline: Vec<[f32; 3]>,
 }
 
 fn default_up_normal() -> [f32; 3] {
@@ -419,6 +425,9 @@ pub struct ResultField {
     /// Optional normalized nodal values `[0.0..=1.0]` for vertex-color contour rendering.
     #[serde(default)]
     pub normalized_values: Vec<f32>,
+    /// Raw un-normalized nodal values for histograms, readouts, and user-defined equations.
+    #[serde(default)]
+    pub values: Vec<f64>,
 }
 
 /// Solved simulation results for a study.
@@ -431,9 +440,18 @@ pub struct SimResults {
     pub min_val: f64,
     pub max_val: f64,
     pub unit: String,
-    /// Optional deformed vertex offsets `[dx, dy, dz]` for warped mesh display.
+    /// Nodal displacement vectors `[ux, uy, uz]` in mm for warped mesh display & animation.
     #[serde(default)]
     pub deformed_offsets: Vec<[f32; 3]>,
+    /// Nodal Cauchy stress tensors `[sxx, syy, szz, sxy, syz, szx]` in MPa for custom equations.
+    #[serde(default)]
+    pub stress_tensors: Vec<[f32; 6]>,
+    /// Solver input deck text (`.inp`, `.bdf`, etc.) for inspection.
+    #[serde(default)]
+    pub inp_text: String,
+    /// Solver `.dat` report / console output text for inspection.
+    #[serde(default)]
+    pub dat_text: String,
     #[serde(default)]
     pub is_dirty: bool,
 }
@@ -650,7 +668,17 @@ impl SimulationStudy {
 
         let (results_children, results_badge, results_locked, results_dirty) = match &self.results {
             Some(res) => {
-                let items = res
+                let solver_tag = if res.solver_name.is_empty() { "SIM" } else { res.solver_name.as_str() };
+                let prefix = match solver_tag {
+                    "CalculiX" => "CCX",
+                    "Elmer" => "Elmer",
+                    "Mystran" => "Mystran",
+                    "Z88" => "Z88",
+                    _ => "SIM",
+                };
+                let dirty_badge = res.is_dirty.then(|| "Out of Date".to_string());
+
+                let field_items: Vec<ProjectTreeNode> = res
                     .fields
                     .iter()
                     .enumerate()
@@ -660,19 +688,98 @@ impl SimulationStudy {
                             key: format!("proj:doc:{doc_id}:study:{}:folder:results:item:{i}", self.id),
                             label,
                             icon: "show-result",
-                            depth: depth + 1,
+                            depth: depth + 2,
                             count: None,
                             kind: ProjectNodeKind::SimItem {
                                 doc_id: doc_id.to_string(),
                                 study_id: self.id.clone(),
                                 folder_key: "results".to_string(),
                                 item_name: field.name.clone(),
-                                badge: if res.is_dirty { Some("Out of Date".into()) } else { None },
+                                badge: dirty_badge.clone(),
                             },
                             children: Vec::new(),
                         }
                     })
                     .collect();
+
+                let mut ccx_children = vec![ProjectTreeNode {
+                    key: format!("proj:doc:{doc_id}:study:{}:folder:results:mesh", self.id),
+                    label: format!("{prefix}_Results_Mesh"),
+                    icon: "mesh-gmsh",
+                    depth: depth + 2,
+                    count: None,
+                    kind: ProjectNodeKind::SimItem {
+                        doc_id: doc_id.to_string(),
+                        study_id: self.id.clone(),
+                        folder_key: "results".to_string(),
+                        item_name: "__result_mesh__".to_string(),
+                        badge: None,
+                    },
+                    children: Vec::new(),
+                }];
+                ccx_children.extend(field_items);
+
+                let items = vec![
+                    ProjectTreeNode {
+                        key: format!("proj:doc:{doc_id}:study:{}:folder:results:pipeline", self.id),
+                        label: format!("Pipeline_{prefix}_Results"),
+                        icon: "post-pipeline-from-result",
+                        depth: depth + 1,
+                        count: None,
+                        kind: ProjectNodeKind::SimItem {
+                            doc_id: doc_id.to_string(),
+                            study_id: self.id.clone(),
+                            folder_key: "results".to_string(),
+                            item_name: "__pipeline__".to_string(),
+                            badge: dirty_badge.clone(),
+                        },
+                        children: vec![ProjectTreeNode {
+                            key: format!("proj:doc:{doc_id}:study:{}:folder:results:warp", self.id),
+                            label: "WarpVector".to_string(),
+                            icon: "warp-filter",
+                            depth: depth + 2,
+                            count: None,
+                            kind: ProjectNodeKind::SimItem {
+                                doc_id: doc_id.to_string(),
+                                study_id: self.id.clone(),
+                                folder_key: "results".to_string(),
+                                item_name: "__warp__".to_string(),
+                                badge: None,
+                            },
+                            children: Vec::new(),
+                        }],
+                    },
+                    ProjectTreeNode {
+                        key: format!("proj:doc:{doc_id}:study:{}:folder:results:ccx_results", self.id),
+                        label: format!("{prefix}_Results"),
+                        icon: "show-result",
+                        depth: depth + 1,
+                        count: Some(res.fields.len()),
+                        kind: ProjectNodeKind::SimItem {
+                            doc_id: doc_id.to_string(),
+                            study_id: self.id.clone(),
+                            folder_key: "results".to_string(),
+                            item_name: "__show_result__".to_string(),
+                            badge: dirty_badge.clone(),
+                        },
+                        children: ccx_children,
+                    },
+                    ProjectTreeNode {
+                        key: format!("proj:doc:{doc_id}:study:{}:folder:results:dat_file", self.id),
+                        label: format!("{}_dat_file", prefix.to_ascii_lowercase()),
+                        icon: "display-mesh-info",
+                        depth: depth + 1,
+                        count: None,
+                        kind: ProjectNodeKind::SimItem {
+                            doc_id: doc_id.to_string(),
+                            study_id: self.id.clone(),
+                            folder_key: "results".to_string(),
+                            item_name: "__dat_file__".to_string(),
+                            badge: None,
+                        },
+                        children: Vec::new(),
+                    },
+                ];
                 let badge = if res.is_dirty { Some("Out of Date".into()) } else { Some("Solved".into()) };
                 (items, badge, false, res.is_dirty)
             }
@@ -683,7 +790,13 @@ impl SimulationStudy {
             .constraints
             .iter()
             .enumerate()
-            .map(|(i, bc)| make_item("constraints", i, bc.name.clone(), "fixed-bc", None))
+            .map(|(i, bc)| {
+                let mut node = make_item("constraints", i, bc.name.clone(), "fixed-bc", None);
+                if let ProjectNodeKind::SimItem { item_name, .. } = &mut node.kind {
+                    *item_name = bc.id.clone();
+                }
+                node
+            })
             .collect::<Vec<_>>();
 
         let load_children = self
@@ -692,7 +805,11 @@ impl SimulationStudy {
             .enumerate()
             .map(|(i, load)| {
                 let label = format!("{} ({:.1} {})", load.name, load.magnitude, load.unit);
-                make_item("loads", i, label, "force-load", None)
+                let mut node = make_item("loads", i, label, "force-load", None);
+                if let ProjectNodeKind::SimItem { item_name, .. } = &mut node.kind {
+                    *item_name = load.id.clone();
+                }
+                node
             })
             .collect::<Vec<_>>();
 

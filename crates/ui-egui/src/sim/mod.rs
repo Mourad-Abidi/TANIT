@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use tanit_engine::doc::project_model::{EnvironmentDocumentData, EnvironmentKind};
 use tanit_engine::doc::sim_study::{
-    BoundaryCondition, CadBodyLink, ConstraintKind, LoadCondition, LoadKind, MaterialAssignment, SimGeomKind, SimGeomRef,
+    BoundaryCondition, CadBodyLink, ConstraintKind, LoadCondition, LoadKind, SimGeomKind, SimGeomRef,
     SimWorkspace as DocSimWorkspace, SimulationStudy,
 };
 
@@ -191,6 +191,52 @@ fn normalize3(v: [f32; 3]) -> [f32; 3] {
     }
 }
 
+/// Display mode for simulation results in the 3D viewport (FreeCAD-style).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ResultDisplayMode {
+    Surface,
+    #[default]
+    SurfaceWithEdges,
+    Wireframe,
+    Nodes,
+}
+
+impl ResultDisplayMode {
+    pub const ALL: [Self; 4] = [Self::Surface, Self::SurfaceWithEdges, Self::Wireframe, Self::Nodes];
+    pub const LABELS: [&'static str; 4] = ["Surface", "Surface with Edges", "Wireframe", "Nodes"];
+
+    pub fn index(self) -> usize {
+        Self::ALL.iter().position(|&m| m == self).unwrap_or(1)
+    }
+
+    pub fn from_index(i: usize) -> Self {
+        Self::ALL.get(i).copied().unwrap_or(Self::SurfaceWithEdges)
+    }
+}
+
+/// Vector component filter for pipeline result coloring.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ResultComponent {
+    #[default]
+    Magnitude,
+    X,
+    Y,
+    Z,
+}
+
+impl ResultComponent {
+    pub const ALL: [Self; 4] = [Self::Magnitude, Self::X, Self::Y, Self::Z];
+    pub const LABELS: [&'static str; 4] = ["Magnitude", "X", "Y", "Z"];
+
+    pub fn index(self) -> usize {
+        Self::ALL.iter().position(|&c| c == self).unwrap_or(0)
+    }
+
+    pub fn from_index(i: usize) -> Self {
+        Self::ALL.get(i).copied().unwrap_or(Self::Magnitude)
+    }
+}
+
 /// Active simulation UI and viewport overlay state stored on [`SolveApp`].
 #[derive(Clone, Debug)]
 pub struct SimState {
@@ -226,6 +272,24 @@ pub struct SimState {
     /// Constraint & Load task panel draft state (with live viewport preview).
     pub constraint_draft: ConstraintDraft,
     pub load_draft: LoadDraft,
+    /// Post-processing & FreeCAD-style Results / Pipeline / Warp / Animation / Equation state.
+    pub result_display_mode: ResultDisplayMode,
+    pub result_component: ResultComponent,
+    pub result_transparency: f32,
+    pub warp_enabled: bool,
+    pub warp_factor: f32,
+    pub warp_min: f32,
+    pub warp_max: f32,
+    pub show_histogram: bool,
+    pub anim_playing: bool,
+    pub anim_steps: usize,
+    pub anim_cycles: usize,
+    pub anim_fps: f32,
+    pub anim_half_cycle: bool,
+    pub anim_elapsed: f64,
+    pub user_equation: String,
+    pub show_equation_hints: bool,
+    pub solver_data_tab: usize,
 }
 
 impl Default for SimState {
@@ -258,6 +322,23 @@ impl Default for SimState {
             material_cad_selected_idx: 0,
             constraint_draft: ConstraintDraft::default(),
             load_draft: LoadDraft::default(),
+            result_display_mode: ResultDisplayMode::default(),
+            result_component: ResultComponent::default(),
+            result_transparency: 0.0,
+            warp_enabled: false,
+            warp_factor: 1.0,
+            warp_min: 0.0,
+            warp_max: 100.0,
+            show_histogram: false,
+            anim_playing: false,
+            anim_steps: 24,
+            anim_cycles: 4,
+            anim_fps: 24.0,
+            anim_half_cycle: false,
+            anim_elapsed: 0.0,
+            user_equation: "P1 - P3".to_string(),
+            show_equation_hints: false,
+            solver_data_tab: 0,
         }
     }
 }
@@ -268,6 +349,8 @@ impl SimState {
         self.show_bc_glyphs = false;
         self.show_results_contour = false;
         self.active_result_field = None;
+        self.show_histogram = false;
+        self.anim_playing = false;
     }
 
     pub fn sync_overlays_from_study(&mut self, study: &SimulationStudy) {
@@ -543,6 +626,7 @@ pub fn cad_assigned_materials(app: &SolveApp) -> Vec<(String, String)> {
 }
 
 /// Assign a material to all linked CAD bodies in the active study (by name, resolving properties from the catalog).
+#[cfg(test)]
 pub fn assign_solid_material(app: &mut SolveApp, name: &str) -> bool {
     if let Some(entry) = materials::match_cad_material(name) {
         return assign_material_entry(app, entry);
@@ -555,7 +639,7 @@ pub fn assign_solid_material(app: &mut SolveApp, name: &str) -> bool {
     };
     let mat_id = format!("mat_{}", study.materials.len() + 1);
     let body_ids = study.cad_links.iter().map(|l| l.body_id.clone()).collect();
-    study.assign_material(MaterialAssignment {
+    study.assign_material(tanit_engine::doc::sim_study::MaterialAssignment {
         id: mat_id,
         name: name.to_string(),
         youngs_modulus_mpa: 200_000.0,
@@ -615,11 +699,14 @@ fn sample_sel_ref(app: &SolveApp, sel: &tanit_engine::Sel) -> Option<SimGeomRef>
                 point: p,
                 normal,
                 samples: vec![p],
+                support_tris: Vec::new(),
+                support_polyline: Vec::new(),
             })
         }
         tanit_engine::Sel::Edge { body, index, point } => {
             let fallback_p = [point.x as f32, point.y as f32, point.z as f32];
             let mut samples = Vec::new();
+            let mut support_polyline = Vec::new();
             let mut normal = [0.0, 0.0, 1.0];
             if let Some(mb) = world.bodies.iter().find(|b| b.name == *body) {
                 let (mesh, placement) = mb.mesh_in_place();
@@ -633,6 +720,7 @@ fn sample_sel_ref(app: &SolveApp, sel: &tanit_engine::Sel) -> Option<SimGeomRef>
                             [wp.x as f32, wp.y as f32, wp.z as f32]
                         })
                         .collect();
+                    support_polyline = world_pts.clone();
                     let target_n = 5usize.min(world_pts.len());
                     if target_n == 1 {
                         samples.push(world_pts[0]);
@@ -680,12 +768,15 @@ fn sample_sel_ref(app: &SolveApp, sel: &tanit_engine::Sel) -> Option<SimGeomRef>
                 point: center,
                 normal,
                 samples,
+                support_tris: Vec::new(),
+                support_polyline,
             })
         }
         tanit_engine::Sel::Face { body, index, point } => {
             let fallback_p = [point.x as f32, point.y as f32, point.z as f32];
             let mut nsum = [0.0_f64; 3];
             let mut tri_pts: Vec<[f64; 3]> = Vec::new();
+            let mut support_tris: Vec<[[f32; 3]; 3]> = Vec::new();
             let mut area_sum = 0.0_f64;
             let mut centroid = [0.0_f64; 3];
 
@@ -716,6 +807,13 @@ fn sample_sel_ref(app: &SolveApp, sel: &tanit_engine::Sel) -> Option<SimGeomRef>
                         tri_pts.push([wa.x, wa.y, wa.z]);
                         tri_pts.push([wb.x, wb.y, wb.z]);
                         tri_pts.push([wc.x, wc.y, wc.z]);
+                        if support_tris.len() < 4096 {
+                            support_tris.push([
+                                [wa.x as f32, wa.y as f32, wa.z as f32],
+                                [wb.x as f32, wb.y as f32, wb.z as f32],
+                                [wc.x as f32, wc.y as f32, wc.z as f32],
+                            ]);
+                        }
                     }
                 }
             }
@@ -736,6 +834,8 @@ fn sample_sel_ref(app: &SolveApp, sel: &tanit_engine::Sel) -> Option<SimGeomRef>
                 point: center,
                 normal,
                 samples,
+                support_tris,
+                support_polyline: Vec::new(),
             })
         }
         tanit_engine::Sel::Body { name } => {
@@ -768,6 +868,8 @@ fn sample_sel_ref(app: &SolveApp, sel: &tanit_engine::Sel) -> Option<SimGeomRef>
                 point: center,
                 normal: [0.0, 0.0, 1.0],
                 samples,
+                support_tris: Vec::new(),
+                support_polyline: Vec::new(),
             })
         }
         _ => None,
@@ -1507,9 +1609,14 @@ pub fn handle_command(app: &mut SolveApp, cmd_id: &str) -> bool {
             true
         }
         "sim.show_result" => {
-            app.sim.show_results_contour = !app.sim.show_results_contour;
-            let state = if app.sim.show_results_contour { "ON" } else { "OFF" };
-            app.set_status(format!("Results contour overlay: {state}"), false);
+            if overlay::active_study(app).is_some_and(|s| s.results.is_some()) {
+                app.sim.show_results_contour = true;
+                app.sim.open_panel = Some(panels::SimTaskPanel::ShowResult);
+                app.set_status("Show Result panel open.", false);
+            } else {
+                app.sim.show_results_contour = !app.sim.show_results_contour;
+                app.set_status("Run a solver first to inspect results.", false);
+            }
             true
         }
         "sim.clear_fem_mesh" => {
@@ -1641,13 +1748,19 @@ pub fn handle_command(app: &mut SolveApp, cmd_id: &str) -> bool {
         // --- Structural (FEM) Results & Filters ---
         "sim.post_pipeline_from_result" | "sim.pipeline_branch" | "sim.apply_changes_to_pipeline" => {
             app.sim.show_results_contour = true;
-            app.set_status("Updated results pipeline.", false);
+            if overlay::active_study(app).is_some_and(|s| s.results.is_some()) {
+                app.sim.open_panel = Some(panels::SimTaskPanel::ResultPipeline);
+            }
+            app.set_status("Results pipeline options open.", false);
             true
         }
         "sim.warp_filter" => {
-            app.sim.active_result_field = Some("Total Displacement".to_string());
+            app.sim.warp_enabled = true;
             app.sim.show_results_contour = true;
-            app.set_status("Showing Total Displacement contour.", false);
+            if overlay::active_study(app).is_some_and(|s| s.results.is_some()) {
+                app.sim.open_panel = Some(panels::SimTaskPanel::ResultPipeline);
+            }
+            app.set_status("Warp Vector filter enabled.", false);
             true
         }
         "sim.scalar_clip_filter"
@@ -1664,6 +1777,10 @@ pub fn handle_command(app: &mut SolveApp, cmd_id: &str) -> bool {
                 app.sim.show_bc_glyphs = true;
                 app.sim.show_loads = true;
                 app.sim.show_constraints = true;
+            } else if cmd_id == "sim.calculator_filter"
+                && overlay::active_study(app).is_some_and(|s| s.results.is_some())
+            {
+                app.sim.open_panel = Some(panels::SimTaskPanel::ShowResult);
             }
             app.set_status("Applied results filter.", false);
             true
@@ -1849,4 +1966,244 @@ pub fn handle_context_action(app: &mut SolveApp, action_id: &str, params: &serde
         _ if action_id.starts_with("sim.") => handle_command(app, action_id),
         _ => false,
     }
+}
+
+/// Evaluate the FreeCAD-style `User-Defined Equation` (e.g. `P1 - P3`, `vM`, `sqrt(x^2+y^2+z^2)`)
+/// across every node of the active study's results and activate a `"Custom Equation"` contour field.
+pub fn evaluate_user_equation(app: &mut SolveApp) -> Result<(), String> {
+    let expr_src = app.sim.user_equation.trim().to_string();
+    if expr_src.is_empty() {
+        return Err("Enter an equation first (e.g. P1 - P3).".to_string());
+    }
+    let expr = expr_src.split('#').next().unwrap_or(&expr_src).trim().to_string();
+    if expr.is_empty() {
+        return Err("Enter an equation before '#'.".to_string());
+    }
+
+    let Some(study) = active_study_mut(app) else {
+        return Err("No active simulation study.".to_string());
+    };
+    let Some(res) = &mut study.results else {
+        return Err("Run a solver first before evaluating an equation.".to_string());
+    };
+
+    let n_nodes = res
+        .deformed_offsets
+        .len()
+        .max(res.stress_tensors.len())
+        .max(res.fields.first().map(|f| f.values.len().max(f.normalized_values.len())).unwrap_or(0));
+    if n_nodes == 0 {
+        return Err("No nodal result data available.".to_string());
+    }
+
+    let field_val = |name: &str, idx: usize| -> f64 {
+        res.fields
+            .iter()
+            .find(|f| f.name.eq_ignore_ascii_case(name))
+            .and_then(|f| f.values.get(idx).copied())
+            .unwrap_or(0.0)
+    };
+
+    let mut out_vals = Vec::with_capacity(n_nodes);
+    for i in 0..n_nodes {
+        let u = res.deformed_offsets.get(i).copied().unwrap_or([0.0; 3]);
+        let s = res.stress_tensors.get(i).copied().unwrap_or([0.0; 6]);
+        let pr = solver::principal_stresses(f64::from(s[0]), f64::from(s[1]), f64::from(s[2]), f64::from(s[3]), f64::from(s[4]), f64::from(s[5]));
+        let vm = if !res.stress_tensors.is_empty() {
+            solver::von_mises_stress(f64::from(s[0]), f64::from(s[1]), f64::from(s[2]), f64::from(s[3]), f64::from(s[4]), f64::from(s[5]))
+        } else {
+            field_val("Von Mises Stress", i)
+        };
+        let p1 = if !res.stress_tensors.is_empty() { pr[0] } else { field_val("Max Principal Stress", i) };
+        let p2 = pr[1];
+        let p3 = if !res.stress_tensors.is_empty() { pr[2] } else { field_val("Min Principal Stress", i) };
+        let ms = (p1 - p3) * 0.5;
+        let strain = field_val("Total Strain", i);
+        let disp = (f64::from(u[0]).powi(2) + f64::from(u[1]).powi(2) + f64::from(u[2]).powi(2)).sqrt();
+
+        let val = eval_math_expr(&expr, |ident| match ident {
+            "x" => Some(f64::from(u[0])),
+            "y" => Some(f64::from(u[1])),
+            "z" => Some(f64::from(u[2])),
+            "disp" | "u" => Some(disp),
+            "sxx" => Some(f64::from(s[0])),
+            "syy" => Some(f64::from(s[1])),
+            "szz" => Some(f64::from(s[2])),
+            "sxy" => Some(f64::from(s[3])),
+            "syz" => Some(f64::from(s[4])),
+            "szx" => Some(f64::from(s[5])),
+            "P1" | "p1" => Some(p1),
+            "P2" | "p2" => Some(p2),
+            "P3" | "p3" => Some(p3),
+            "vM" | "vm" | "VM" => Some(vm),
+            "MS" | "ms" | "tresca" => Some(ms),
+            "e" | "strain" => Some(strain),
+            "pi" | "PI" => Some(std::f64::consts::PI),
+            _ => None,
+        })?;
+        out_vals.push(if val.is_finite() { val } else { 0.0 });
+    }
+
+    let mut mn = f64::INFINITY;
+    let mut mx = f64::NEG_INFINITY;
+    for &v in &out_vals {
+        mn = mn.min(v);
+        mx = mx.max(v);
+    }
+    let span = (mx - mn).max(1e-12);
+    let norm: Vec<f32> = out_vals.iter().map(|&v| ((v - mn) / span).clamp(0.0, 1.0) as f32).collect();
+
+    let custom_name = format!("Custom: {expr}");
+    res.fields.retain(|f| !f.name.starts_with("Custom:"));
+    res.fields.push(tanit_engine::doc::sim_study::ResultField {
+        name: custom_name.clone(),
+        unit: "custom".to_string(),
+        min_val: mn,
+        max_val: mx,
+        normalized_values: norm,
+        values: out_vals,
+    });
+    app.sim.active_result_field = Some(custom_name.clone());
+    app.sim.show_results_contour = true;
+    app.set_status(format!("Evaluated '{expr}': {mn:.3} to {mx:.3}"), false);
+    Ok(())
+}
+
+fn eval_math_expr(src: &str, lookup: impl Fn(&str) -> Option<f64> + Copy) -> Result<f64, String> {
+    struct Parser<'a, F> {
+        bytes: &'a [u8],
+        pos: usize,
+        lookup: F,
+    }
+    impl<'a, F: Fn(&str) -> Option<f64> + Copy> Parser<'a, F> {
+        fn skip_ws(&mut self) {
+            while self.pos < self.bytes.len() && self.bytes[self.pos].is_ascii_whitespace() {
+                self.pos += 1;
+            }
+        }
+        fn peek(&mut self) -> Option<u8> {
+            self.skip_ws();
+            self.bytes.get(self.pos).copied()
+        }
+        fn parse_add(&mut self) -> Result<f64, String> {
+            let mut val = self.parse_mul()?;
+            loop {
+                match self.peek() {
+                    Some(b'+') => {
+                        self.pos += 1;
+                        val += self.parse_mul()?;
+                    }
+                    Some(b'-') => {
+                        self.pos += 1;
+                        val -= self.parse_mul()?;
+                    }
+                    _ => return Ok(val),
+                }
+            }
+        }
+        fn parse_mul(&mut self) -> Result<f64, String> {
+            let mut val = self.parse_pow()?;
+            loop {
+                match self.peek() {
+                    Some(b'*') => {
+                        self.pos += 1;
+                        val *= self.parse_pow()?;
+                    }
+                    Some(b'/') => {
+                        self.pos += 1;
+                        let rhs = self.parse_pow()?;
+                        val = if rhs.abs() < 1e-18 { 0.0 } else { val / rhs };
+                    }
+                    _ => return Ok(val),
+                }
+            }
+        }
+        fn parse_pow(&mut self) -> Result<f64, String> {
+            let base = self.parse_unary()?;
+            if self.peek() == Some(b'^') {
+                self.pos += 1;
+                let exp = self.parse_pow()?;
+                Ok(base.powf(exp))
+            } else {
+                Ok(base)
+            }
+        }
+        fn parse_unary(&mut self) -> Result<f64, String> {
+            match self.peek() {
+                Some(b'-') => {
+                    self.pos += 1;
+                    Ok(-self.parse_unary()?)
+                }
+                Some(b'+') => {
+                    self.pos += 1;
+                    self.parse_unary()
+                }
+                _ => self.parse_primary(),
+            }
+        }
+        fn parse_primary(&mut self) -> Result<f64, String> {
+            match self.peek() {
+                Some(b'(') => {
+                    self.pos += 1;
+                    let v = self.parse_add()?;
+                    if self.peek() != Some(b')') {
+                        return Err("Unmatched '(' in equation.".to_string());
+                    }
+                    self.pos += 1;
+                    Ok(v)
+                }
+                Some(c) if c.is_ascii_digit() || c == b'.' => {
+                    let start = self.pos;
+                    while self.pos < self.bytes.len()
+                        && (self.bytes[self.pos].is_ascii_digit()
+                            || matches!(self.bytes[self.pos], b'.' | b'e' | b'E')
+                            || ((self.bytes[self.pos] == b'-' || self.bytes[self.pos] == b'+')
+                                && self.pos > start
+                                && matches!(self.bytes[self.pos - 1], b'e' | b'E')))
+                    {
+                        self.pos += 1;
+                    }
+                    let s = std::str::from_utf8(&self.bytes[start..self.pos]).map_err(|_| "Invalid number".to_string())?;
+                    s.parse::<f64>().map_err(|_| format!("Invalid number '{s}'"))
+                }
+                Some(c) if c.is_ascii_alphabetic() || c == b'_' => {
+                    let start = self.pos;
+                    while self.pos < self.bytes.len() && (self.bytes[self.pos].is_ascii_alphanumeric() || self.bytes[self.pos] == b'_') {
+                        self.pos += 1;
+                    }
+                    let ident = std::str::from_utf8(&self.bytes[start..self.pos]).map_err(|_| "Invalid identifier".to_string())?;
+                    if self.peek() == Some(b'(') {
+                        self.pos += 1;
+                        let mut args = vec![self.parse_add()?];
+                        while self.peek() == Some(b',') {
+                            self.pos += 1;
+                            args.push(self.parse_add()?);
+                        }
+                        if self.peek() != Some(b')') {
+                            return Err(format!("Missing ')' after function '{ident}'"));
+                        }
+                        self.pos += 1;
+                        match ident {
+                            "sqrt" => Ok(args[0].max(0.0).sqrt()),
+                            "abs" => Ok(args[0].abs()),
+                            "sin" => Ok(args[0].sin()),
+                            "cos" => Ok(args[0].cos()),
+                            "min" if args.len() >= 2 => Ok(args[0].min(args[1])),
+                            "max" if args.len() >= 2 => Ok(args[0].max(args[1])),
+                            _ => Err(format!("Unknown function '{ident}'")),
+                        }
+                    } else {
+                        (self.lookup)(ident).ok_or_else(|| format!("Unknown variable '{ident}'"))
+                    }
+                }
+                _ => Err("Unexpected character in equation.".to_string()),
+            }
+        }
+    }
+    let mut p = Parser { bytes: src.as_bytes(), pos: 0, lookup };
+    let val = p.parse_add()?;
+    if p.peek().is_some() {
+        return Err("Trailing characters in equation.".to_string());
+    }
+    Ok(val)
 }

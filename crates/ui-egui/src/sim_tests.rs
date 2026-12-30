@@ -486,6 +486,22 @@ $EndElements
         assert!((ccx_res.max_val - 200.0).abs() < 1e-6);
         assert_eq!(ccx_res.deformed_offsets.len(), 2);
 
+        let frd_concat = "\
+-4  DISP        4    1
+ -1         1 0.00000E+00 0.00000E+00 0.00000E+00
+ -1         2 1.25000E-01-2.50000E-01-5.00000E-02
+-3
+-4  STRESS      6    1
+ -1         1 1.00000E+02-2.00000E+01 5.00000E+00 1.00000E+01-5.00000E+00 2.00000E+00
+ -1         2-1.50000E+02 4.00000E+01-1.00000E+01-2.50000E+01 0.00000E+00-5.00000E+00
+-3
+";
+        let ccx_concat = parse_calculix_frd(frd_concat, "Step 1: Static").expect("parse concat frd");
+        let disp_field = ccx_concat.fields.iter().find(|f| f.name == "Total Displacement").expect("disp field");
+        assert!(disp_field.max_val > 0.2, "negative concatenated floats must parse non-zero displacement: {}", disp_field.max_val);
+        assert!(ccx_concat.fields.iter().any(|f| f.name == "Von Mises Stress"));
+        assert!(ccx_concat.fields.iter().any(|f| f.name == "Max Principal Stress"));
+
         let vtu = r#"
 <VTKFile>
   <PointData>
@@ -646,7 +662,7 @@ surfaceelements
         });
 
         let res = MockPhysicsSolver.solve(&study, Box::new(|_, _| {})).expect("solve");
-        assert_eq!(res.fields.len(), 2);
+        assert_eq!(res.fields.len(), 9);
         assert_eq!(res.deformed_offsets.len(), study.mesh_data.as_ref().unwrap().nodes.len());
         assert_eq!(res.fields[0].normalized_values.len(), study.mesh_data.as_ref().unwrap().nodes.len());
         assert!(res.max_val > res.min_val);
@@ -670,6 +686,8 @@ surfaceelements
             point: [0.0, 0.0, 0.0],
             normal: [0.0, 0.0, -1.0],
             samples: vec![[0.0, 0.0, 0.0], [5.0, 0.0, 0.0]],
+            support_tris: Vec::new(),
+            support_polyline: Vec::new(),
         });
         assert!(crate::sim::commit_constraint_draft(&mut h.app));
         // Second constraint auto-increments name
@@ -701,6 +719,39 @@ surfaceelements
         assert_eq!(loads[1].name, "Force001");
         assert_eq!(loads[0].magnitude, 2500.0);
         assert!(loads[0].reversed);
+    }
+
+    #[test]
+    fn results_tree_panels_and_user_equation_work_end_to_end() {
+        use tanit_engine::doc::sim_study::SimWorkspace as DocSimWorkspace;
+        use crate::sim::solver::SolverBackend;
+
+        let mut h = crate::scenario::Harness::new();
+        let _ = crate::sim::create_new_analysis(&mut h.app, DocSimWorkspace::StructuralFEM, None);
+        assert!(crate::sim::assign_solid_material(&mut h.app, "Steel"));
+        assert!(crate::sim::add_constraint(&mut h.app, tanit_engine::doc::sim_study::ConstraintKind::Fixed, "Fixed"));
+        assert!(crate::sim::add_load(&mut h.app, tanit_engine::doc::sim_study::LoadKind::Force, "Force", 1500.0, "N"));
+        crate::sim::generate_mesh(&mut h.app, crate::sim::mesher::MeshBackend::Mock).expect("mesh");
+        crate::sim::run_solver(&mut h.app, SolverBackend::Mock).expect("solve");
+
+        let study = crate::sim::overlay::active_study(&h.app).unwrap();
+        let tree = study.build_tree_children("sim_doc", 2);
+        let res_folder = tree.iter().find(|n| n.label == "Results").expect("Results folder");
+        let labels: Vec<&str> = res_folder.children.iter().map(|c| c.label.as_str()).collect();
+        assert!(labels.iter().any(|l| l.starts_with("Pipeline_")), "missing Pipeline node: {labels:?}");
+        assert!(labels.iter().any(|l| l.ends_with("_Results")), "missing Results node: {labels:?}");
+        assert!(labels.iter().any(|l| l.ends_with("_dat_file")), "missing dat_file node: {labels:?}");
+
+        assert!(crate::sim::handle_command(&mut h.app, "sim.show_result"));
+        assert_eq!(h.app.sim.open_panel, Some(crate::sim::panels::SimTaskPanel::ShowResult));
+
+        assert!(crate::sim::handle_command(&mut h.app, "sim.warp_filter"));
+        assert_eq!(h.app.sim.open_panel, Some(crate::sim::panels::SimTaskPanel::ResultPipeline));
+        assert!(h.app.sim.warp_enabled);
+
+        h.app.sim.user_equation = "P1 - P3".to_string();
+        crate::sim::evaluate_user_equation(&mut h.app).expect("evaluate equation");
+        assert!(h.app.sim.active_result_field.as_deref() == Some("Custom: P1 - P3"));
     }
 
     #[test]

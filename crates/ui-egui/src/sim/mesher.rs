@@ -487,7 +487,7 @@ pub fn parse_gmsh_msh(text: &str, element_size: f64, backend_label: &str) -> Res
                         for _ in 0..count {
                             let Some(row) = lines.next() else { break };
                             let vals: Vec<usize> = row.split_whitespace().filter_map(|v| v.parse().ok()).collect();
-                            if elem_type == 4 && vals.len() >= 5 {
+                            if (elem_type == 4 || elem_type == 11) && vals.len() >= 5 {
                                 if let (Some(&a), Some(&b), Some(&c), Some(&d)) = (
                                     node_id_to_idx.get(&vals[1]),
                                     node_id_to_idx.get(&vals[2]),
@@ -496,7 +496,7 @@ pub fn parse_gmsh_msh(text: &str, element_size: f64, backend_label: &str) -> Res
                                 ) {
                                     tetrahedra.push([a, b, c, d]);
                                 }
-                            } else if elem_type == 2 && vals.len() >= 4 {
+                            } else if (elem_type == 2 || elem_type == 9) && vals.len() >= 4 {
                                 if let (Some(&a), Some(&b), Some(&c)) = (
                                     node_id_to_idx.get(&vals[1]),
                                     node_id_to_idx.get(&vals[2]),
@@ -516,7 +516,7 @@ pub fn parse_gmsh_msh(text: &str, element_size: f64, backend_label: &str) -> Res
                             let elem_type = vals[1];
                             let ntags = vals[2];
                             let node_start = 3 + ntags;
-                            if elem_type == 4 && vals.len() >= node_start + 4 {
+                            if (elem_type == 4 || elem_type == 11) && vals.len() >= node_start + 4 {
                                 if let (Some(&a), Some(&b), Some(&c), Some(&d)) = (
                                     node_id_to_idx.get(&vals[node_start]),
                                     node_id_to_idx.get(&vals[node_start + 1]),
@@ -525,7 +525,7 @@ pub fn parse_gmsh_msh(text: &str, element_size: f64, backend_label: &str) -> Res
                                 ) {
                                     tetrahedra.push([a, b, c, d]);
                                 }
-                            } else if elem_type == 2 && vals.len() >= node_start + 3 {
+                            } else if (elem_type == 2 || elem_type == 9) && vals.len() >= node_start + 3 {
                                 if let (Some(&a), Some(&b), Some(&c)) = (
                                     node_id_to_idx.get(&vals[node_start]),
                                     node_id_to_idx.get(&vals[node_start + 1]),
@@ -643,19 +643,23 @@ pub struct CliMeshEngine {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl CliMeshEngine {
+    #[cfg(test)]
     pub fn find_binary(backend: MeshBackend) -> Option<std::path::PathBuf> {
         Self::find_binary_configured(backend, "", "")
     }
 
     pub fn find_binary_configured(backend: MeshBackend, custom_dir: &str, custom_exe: &str) -> Option<std::path::PathBuf> {
+        let mut search_dirs: Vec<std::path::PathBuf> = Vec::new();
         let exe_override = custom_exe.trim();
         if !exe_override.is_empty() {
             let p = std::path::PathBuf::from(exe_override);
             if p.is_file() {
                 return Some(p);
             }
+            if p.is_dir() {
+                search_dirs.push(p);
+            }
         }
-        let mut search_dirs: Vec<std::path::PathBuf> = Vec::new();
         let dir_override = custom_dir.trim();
         if !dir_override.is_empty() {
             search_dirs.push(std::path::PathBuf::from(dir_override));

@@ -116,6 +116,10 @@ Future development aims to expand into areas including:
 - **Engineering Data:** More advanced spreadsheet, calculation, and data-management capabilities.
 - **Integrated Workflows:** Better interaction and interoperability between different engineering disciplines.
 
+<p align="center">
+  <img src="docs/screenshots/screenshot#SIM.gif" alt="TANIT SIM" width="900">
+</p>
+
 These are long-term development directions, not claims that all these capabilities are currently available.
 
 ## Development Philosophy
@@ -144,7 +148,7 @@ Whether you are an engineer, developer, designer, student, or simply interested 
 
 - **GitHub:** https://github.com/Tanit-Engineering/TANIT
 - **Discord:** https://discord.com/invite/SftzqYE4c
-- **Reddit:** https://www.reddit.com/r/TANIT/
+- **Reddit:** https://www.reddit.com/r/TANIT_Engineering
 - **Website:** https://tanit.tn
 
 ## Support TANIT
