@@ -764,6 +764,8 @@ pub fn generate_body_conforming_mesh(
         surface_tris: tris,
         wireframe_segments,
         is_dirty: false,
+        tetrahedra_quadratic: Vec::new(),
+        surface_tris_quadratic: Vec::new(),
     })
 }
 
@@ -870,6 +872,8 @@ impl MeshEngine for MockMeshEngine {
             surface_tris,
             wireframe_segments,
             is_dirty: false,
+            tetrahedra_quadratic: Vec::new(),
+            surface_tris_quadratic: Vec::new(),
         })
     }
 }
@@ -882,6 +886,8 @@ pub fn parse_gmsh_msh(text: &str, element_size: f64, backend_label: &str) -> Res
     let mut nodes: Vec<[f64; 3]> = Vec::new();
     let mut tetrahedra: Vec<[usize; 4]> = Vec::new();
     let mut surface_tris: Vec<[usize; 3]> = Vec::new();
+    let mut tetrahedra_quadratic: Vec<[usize; 10]> = Vec::new();
+    let mut surface_tris_quadratic: Vec<[usize; 6]> = Vec::new();
 
     while let Some(line) = lines.next() {
         match line {
@@ -957,7 +963,16 @@ pub fn parse_gmsh_msh(text: &str, element_size: f64, backend_label: &str) -> Res
                         for _ in 0..count {
                             let Some(row) = lines.next() else { break };
                             let vals: Vec<usize> = row.split_whitespace().filter_map(|v| v.parse().ok()).collect();
-                            if (elem_type == 4 || elem_type == 11) && vals.len() >= 5 {
+                            if elem_type == 11 && vals.len() >= 11 {
+                                // 10-node C3D10 tetrahedron: Gmsh orders [n1..n4, n12, n23, n31, n14, n34, n24].
+                                // Swap Gmsh indices 8 and 9 to match CalculiX C3D10: [n1..n4, n12, n23, n31, n14, n24, n34].
+                                let mapped: Option<Vec<usize>> = (1..=10).map(|i| node_id_to_idx.get(&vals[i]).copied()).collect();
+                                if let Some(m) = mapped {
+                                    let tet10 = [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[9], m[8]];
+                                    tetrahedra_quadratic.push(tet10);
+                                    tetrahedra.push([m[0], m[1], m[2], m[3]]);
+                                }
+                            } else if elem_type == 4 && vals.len() >= 5 {
                                 if let (Some(&a), Some(&b), Some(&c), Some(&d)) = (
                                     node_id_to_idx.get(&vals[1]),
                                     node_id_to_idx.get(&vals[2]),
@@ -966,7 +981,13 @@ pub fn parse_gmsh_msh(text: &str, element_size: f64, backend_label: &str) -> Res
                                 ) {
                                     tetrahedra.push([a, b, c, d]);
                                 }
-                            } else if (elem_type == 2 || elem_type == 9) && vals.len() >= 4 {
+                            } else if elem_type == 9 && vals.len() >= 7 {
+                                let mapped: Option<Vec<usize>> = (1..=6).map(|i| node_id_to_idx.get(&vals[i]).copied()).collect();
+                                if let Some(m) = mapped {
+                                    surface_tris_quadratic.push([m[0], m[1], m[2], m[3], m[4], m[5]]);
+                                    surface_tris.push([m[0], m[1], m[2]]);
+                                }
+                            } else if elem_type == 2 && vals.len() >= 4 {
                                 if let (Some(&a), Some(&b), Some(&c)) = (
                                     node_id_to_idx.get(&vals[1]),
                                     node_id_to_idx.get(&vals[2]),
@@ -986,7 +1007,14 @@ pub fn parse_gmsh_msh(text: &str, element_size: f64, backend_label: &str) -> Res
                             let elem_type = vals[1];
                             let ntags = vals[2];
                             let node_start = 3 + ntags;
-                            if (elem_type == 4 || elem_type == 11) && vals.len() >= node_start + 4 {
+                            if elem_type == 11 && vals.len() >= node_start + 10 {
+                                let mapped: Option<Vec<usize>> = (0..10).map(|i| node_id_to_idx.get(&vals[node_start + i]).copied()).collect();
+                                if let Some(m) = mapped {
+                                    let tet10 = [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[9], m[8]];
+                                    tetrahedra_quadratic.push(tet10);
+                                    tetrahedra.push([m[0], m[1], m[2], m[3]]);
+                                }
+                            } else if elem_type == 4 && vals.len() >= node_start + 4 {
                                 if let (Some(&a), Some(&b), Some(&c), Some(&d)) = (
                                     node_id_to_idx.get(&vals[node_start]),
                                     node_id_to_idx.get(&vals[node_start + 1]),
@@ -995,7 +1023,13 @@ pub fn parse_gmsh_msh(text: &str, element_size: f64, backend_label: &str) -> Res
                                 ) {
                                     tetrahedra.push([a, b, c, d]);
                                 }
-                            } else if (elem_type == 2 || elem_type == 9) && vals.len() >= node_start + 3 {
+                            } else if elem_type == 9 && vals.len() >= node_start + 6 {
+                                let mapped: Option<Vec<usize>> = (0..6).map(|i| node_id_to_idx.get(&vals[node_start + i]).copied()).collect();
+                                if let Some(m) = mapped {
+                                    surface_tris_quadratic.push([m[0], m[1], m[2], m[3], m[4], m[5]]);
+                                    surface_tris.push([m[0], m[1], m[2]]);
+                                }
+                            } else if elem_type == 2 && vals.len() >= node_start + 3 {
                                 if let (Some(&a), Some(&b), Some(&c)) = (
                                     node_id_to_idx.get(&vals[node_start]),
                                     node_id_to_idx.get(&vals[node_start + 1]),
@@ -1026,6 +1060,8 @@ pub fn parse_gmsh_msh(text: &str, element_size: f64, backend_label: &str) -> Res
         surface_tris,
         wireframe_segments,
         is_dirty: false,
+        tetrahedra_quadratic,
+        surface_tris_quadratic,
     })
 }
 
@@ -1035,6 +1071,8 @@ pub fn parse_netgen_vol(text: &str, element_size: f64, backend_label: &str) -> R
     let mut nodes: Vec<[f64; 3]> = Vec::new();
     let mut tetrahedra: Vec<[usize; 4]> = Vec::new();
     let mut surface_tris: Vec<[usize; 3]> = Vec::new();
+    let mut tetrahedra_quadratic: Vec<[usize; 10]> = Vec::new();
+    let mut surface_tris_quadratic: Vec<[usize; 6]> = Vec::new();
 
     while let Some(line) = lines.next() {
         match line {
@@ -1054,7 +1092,12 @@ pub fn parse_netgen_vol(text: &str, element_size: f64, backend_label: &str) -> R
                     let Some(row) = lines.next() else { break };
                     let v: Vec<usize> = row.split_whitespace().filter_map(|s| s.parse().ok()).collect();
                     // Netgen format: mat_nr np n1 n2 n3 n4 [...]
-                    if v.len() >= 6 && v[1] >= 4 {
+                    if v.len() >= 12 && v[1] >= 10 {
+                        let m: Vec<usize> = v[2..12].iter().map(|&idx| idx.saturating_sub(1)).collect();
+                        let tet10 = [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[9], m[8]];
+                        tetrahedra_quadratic.push(tet10);
+                        tetrahedra.push([m[0], m[1], m[2], m[3]]);
+                    } else if v.len() >= 6 && v[1] >= 4 {
                         let a = v[2].saturating_sub(1);
                         let b = v[3].saturating_sub(1);
                         let c = v[4].saturating_sub(1);
@@ -1069,7 +1112,11 @@ pub fn parse_netgen_vol(text: &str, element_size: f64, backend_label: &str) -> R
                     let Some(row) = lines.next() else { break };
                     let v: Vec<usize> = row.split_whitespace().filter_map(|s| s.parse().ok()).collect();
                     // Netgen format: surfnr bcnr domin domout np n1 n2 n3 [...]
-                    if v.len() >= 8 && v[4] >= 3 {
+                    if v.len() >= 11 && v[4] >= 6 {
+                        let m: Vec<usize> = v[5..11].iter().map(|&idx| idx.saturating_sub(1)).collect();
+                        surface_tris_quadratic.push([m[0], m[1], m[2], m[3], m[4], m[5]]);
+                        surface_tris.push([m[0], m[1], m[2]]);
+                    } else if v.len() >= 8 && v[4] >= 3 {
                         let a = v[5].saturating_sub(1);
                         let b = v[6].saturating_sub(1);
                         let c = v[7].saturating_sub(1);
@@ -1098,6 +1145,8 @@ pub fn parse_netgen_vol(text: &str, element_size: f64, backend_label: &str) -> R
         surface_tris,
         wireframe_segments,
         is_dirty: false,
+        tetrahedra_quadratic,
+        surface_tris_quadratic,
     })
 }
 

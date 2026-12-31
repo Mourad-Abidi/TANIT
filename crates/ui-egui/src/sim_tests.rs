@@ -533,6 +533,122 @@ $EndElements
     }
 
     #[test]
+    fn c3d10_midside_interpolation_frd_indexing_and_cload_sum_verification() {
+        use crate::sim::solver::{parse_calculix_frd_with_mesh, write_calculix_inp};
+        use tanit_engine::doc::sim_study::{
+            BoundaryCondition, ConstraintKind, LoadCondition, LoadKind, MaterialAssignment, SimMesh, SimWorkspace, SimulationStudy,
+        };
+
+        let mut study = SimulationStudy::new_for_workspace("sim_w".into(), "SIM_C3D10".into(), SimWorkspace::StructuralFEM, None, Vec::new());
+        study.assign_material(MaterialAssignment {
+            id: "m1".into(),
+            name: "Steel".into(),
+            youngs_modulus_mpa: 205_000.0,
+            poissons_ratio: 0.29,
+            density_kg_m3: 7850.0,
+            ..Default::default()
+        });
+
+        // Construct 10-node C3D10 mesh (node coordinates and 10-node tet connectivity).
+        let nodes = vec![
+            [0.0, 0.0, 0.0],   // 1
+            [10.0, 0.0, 0.0],  // 2
+            [0.0, 10.0, 0.0],  // 3
+            [0.0, 0.0, 10.0],  // 4
+            [5.0, 0.0, 0.0],   // 5 (midside 1-2)
+            [5.0, 5.0, 0.0],   // 6 (midside 2-3)
+            [0.0, 5.0, 0.0],   // 7 (midside 3-1)
+            [0.0, 0.0, 5.0],   // 8 (midside 1-4)
+            [5.0, 0.0, 5.0],   // 9 (midside 2-4)
+            [0.0, 5.0, 5.0],   // 10 (midside 3-4)
+        ];
+        let tet10 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+        let surface_t6 = [0, 1, 2, 4, 5, 6];
+
+        let mesh = SimMesh {
+            node_count: 10,
+            element_count: 1,
+            element_size: 10.0,
+            nodes,
+            tetrahedra: vec![[0, 1, 2, 3]],
+            tetrahedra_quadratic: vec![tet10],
+            surface_tris: vec![[0, 1, 2]],
+            surface_tris_quadratic: vec![surface_t6],
+            ..Default::default()
+        };
+        study.mesh_data = Some(mesh.clone());
+
+        study.constraints.push(BoundaryCondition {
+            id: "c1".into(),
+            name: "Fixed Root".into(),
+            kind: ConstraintKind::Fixed,
+            ..Default::default()
+        });
+
+        study.loads.push(LoadCondition {
+            id: "l1".into(),
+            name: "Top Load".into(),
+            kind: LoadKind::Force,
+            magnitude: 1000.0,
+            unit: "N".into(),
+            target_ref: None,
+            refs: Vec::new(),
+            direction: [0.0, 0.0, -1.0],
+            reversed: false,
+            glyph_pos: None,
+            ..Default::default()
+        });
+
+        // 1. Verify .inp generator emits TYPE=C3D10 and sum(CLOAD forces) == 1000.0 N.
+        let inp = write_calculix_inp(&study);
+        assert!(inp.contains("*ELEMENT, TYPE=C3D10"), "must write C3D10 for 2nd order mesh");
+
+        let mut sum_cload_z = 0.0f64;
+        let mut in_cload = false;
+        for line in inp.lines() {
+            if line.starts_with("*CLOAD") {
+                in_cload = true;
+                continue;
+            }
+            if in_cload && line.starts_with('*') {
+                break;
+            }
+            if in_cload {
+                let parts: Vec<&str> = line.split(',').map(str::trim).collect();
+                if parts.len() >= 3 && parts[1] == "3" {
+                    if let Ok(val) = parts[2].parse::<f64>() {
+                        sum_cload_z += val;
+                    }
+                }
+            }
+        }
+        assert!((sum_cload_z.abs() - 1000.0).abs() < 1e-4, "sum of CLOAD Z forces must strictly equal 1000.0 N, got {}", sum_cload_z);
+
+        // 2. Verify .frd parser 1-based node indexing and midside node interpolation.
+        // Provide corner node results only (nodes 1..4). Midside nodes 5..10 are omitted from .frd.
+        let frd = "\
+-4  DISP        4    1
+ -1         1 0.00000E+00 0.00000E+00 0.00000E+00
+ -1         2 2.00000E-01 4.00000E-01 6.00000E-01
+ -1         3 0.00000E+00 0.00000E+00 0.00000E+00
+ -1         4 0.00000E+00 0.00000E+00 0.00000E+00
+-3
+";
+        let res = parse_calculix_frd_with_mesh(frd, "Step 1: Static", Some(&mesh)).expect("parse frd");
+        assert_eq!(res.deformed_offsets.len(), 10, "result vector must be pre-allocated to 10 mesh nodes");
+
+        // Corner node 2 (index 1) displacement: [0.2, 0.4, 0.6].
+        assert!((res.deformed_offsets[1][0] - 0.2).abs() < 1e-5);
+        assert!((res.deformed_offsets[1][1] - 0.4).abs() < 1e-5);
+        assert!((res.deformed_offsets[1][2] - 0.6).abs() < 1e-5);
+
+        // Midside node 5 (index 4) between node 1 ([0,0,0]) and node 2 ([0.2,0.4,0.6]) MUST be interpolated to [0.1, 0.2, 0.3].
+        assert!((res.deformed_offsets[4][0] - 0.1).abs() < 1e-5, "midside X offset must be 0.1, got {}", res.deformed_offsets[4][0]);
+        assert!((res.deformed_offsets[4][1] - 0.2).abs() < 1e-5, "midside Y offset must be 0.2, got {}", res.deformed_offsets[4][1]);
+        assert!((res.deformed_offsets[4][2] - 0.3).abs() < 1e-5, "midside Z offset must be 0.3, got {}", res.deformed_offsets[4][2]);
+    }
+
+    #[test]
     fn ffi_library_detection_and_overlay_jet_color_are_safe() {
         let _ = crate::sim::ffi_gmsh::detect_gmsh_library();
         let _ = crate::sim::ffi_gmsh::detect_nglib_library();

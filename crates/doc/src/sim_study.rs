@@ -660,6 +660,12 @@ pub struct SimMesh {
     pub wireframe_segments: Vec<[f32; 6]>,
     #[serde(default)]
     pub is_dirty: bool,
+    /// Quadratic (10-node) tetrahedral element connectivity (0-based node indices `[n0..n9]`).
+    #[serde(default)]
+    pub tetrahedra_quadratic: Vec<[usize; 10]>,
+    /// Quadratic (6-node) surface triangle connectivity (0-based node indices `[n0..n5]`).
+    #[serde(default)]
+    pub surface_tris_quadratic: Vec<[usize; 6]>,
 }
 
 fn default_element_size() -> f64 {

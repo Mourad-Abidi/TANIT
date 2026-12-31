@@ -4,7 +4,7 @@
 //! - Physically grounded beam/stress preview fallback ([`MockPhysicsSolver`]) computed over the actual
 //!   3D mesh node positions, fixed constraint anchors, load vectors, and material properties.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 
 use tanit_engine::doc::sim_study::{ConstraintKind, LoadKind, ResultField, SimGeomKind, SimGeomRef, SimMesh, SimResults, SimulationStudy};
@@ -445,12 +445,34 @@ pub fn write_calculix_inp(study: &SimulationStudy) -> String {
         }
     }
 
-    let use_shells = mesh.is_some_and(|m| m.tetrahedra.is_empty() && !m.surface_tris.is_empty());
+    let use_quadratic = mesh.is_some_and(|m| !m.tetrahedra_quadratic.is_empty());
+    let use_shells = mesh.is_some_and(|m| m.tetrahedra.is_empty() && m.tetrahedra_quadratic.is_empty() && !m.surface_tris.is_empty());
     if use_shells {
         let _ = writeln!(out, "*ELEMENT, TYPE=S3, ELSET=Eall");
         if let Some(m) = mesh {
             for (i, tri) in m.surface_tris.iter().enumerate() {
                 let _ = writeln!(out, "{}, {}, {}, {}", i + 1, tri[0] + 1, tri[1] + 1, tri[2] + 1);
+            }
+        }
+    } else if use_quadratic {
+        let _ = writeln!(out, "*ELEMENT, TYPE=C3D10, ELSET=Eall");
+        if let Some(m) = mesh {
+            for (i, tet) in m.tetrahedra_quadratic.iter().enumerate() {
+                let _ = writeln!(
+                    out,
+                    "{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}",
+                    i + 1,
+                    tet[0] + 1,
+                    tet[1] + 1,
+                    tet[2] + 1,
+                    tet[3] + 1,
+                    tet[4] + 1,
+                    tet[5] + 1,
+                    tet[6] + 1,
+                    tet[7] + 1,
+                    tet[8] + 1,
+                    tet[9] + 1
+                );
             }
         }
     } else {
@@ -553,17 +575,69 @@ pub fn write_calculix_inp(study: &SimulationStudy) -> String {
             // Prefer free (unconstrained) loaded nodes so shared boundary edges don't swallow force.
             let free_nids: Vec<usize> = nids.iter().copied().filter(|id| !fixed_all.contains(id)).collect();
             let active_nids = if free_nids.is_empty() { nids.as_slice() } else { free_nids.as_slice() };
-            // Convert MPa pressure into equivalent nodal force over estimated loaded area if Pressure.
             let total_force = if *kind == LoadKind::Pressure {
                 let area = (active_nids.len() as f64) * mesh.map(|m| m.element_size * m.element_size * 0.5).unwrap_or(25.0);
                 mag * area
             } else {
                 *mag
             };
-            let per_node = total_force / (active_nids.len() as f64);
-            for &nid in active_nids {
+
+            // Compute nodal force weights so that sum of nodal force magnitudes strictly equals total_force.
+            let mut nodal_weights: HashMap<usize, f64> = HashMap::new();
+            let active_set: HashSet<usize> = active_nids.iter().copied().collect();
+
+            if let Some(m) = mesh {
+                let node_coords = &m.nodes;
+                let calc_tri_area = |n1: usize, n2: usize, n3: usize| -> f64 {
+                    if let (Some(&p1), Some(&p2), Some(&p3)) = (node_coords.get(n1), node_coords.get(n2), node_coords.get(n3)) {
+                        let ab = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]];
+                        let ac = [p3[0] - p1[0], p3[1] - p1[1], p3[2] - p1[2]];
+                        let cr = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]];
+                        0.5 * (cr[0] * cr[0] + cr[1] * cr[1] + cr[2] * cr[2]).sqrt()
+                    } else {
+                        0.0
+                    }
+                };
+
+                if !m.surface_tris_quadratic.is_empty() {
+                    for tri in &m.surface_tris_quadratic {
+                        let ids_1based = [tri[0] + 1, tri[1] + 1, tri[2] + 1, tri[3] + 1, tri[4] + 1, tri[5] + 1];
+                        if ids_1based.iter().all(|id| active_set.contains(id)) {
+                            let area = calc_tri_area(tri[0], tri[1], tri[2]);
+                            // Quadratic triangle (T6) integration weights: 0.0 for corner nodes, area / 3.0 for 3 midside nodes.
+                            for &mid_id in &[ids_1based[3], ids_1based[4], ids_1based[5]] {
+                                *nodal_weights.entry(mid_id).or_default() += area / 3.0;
+                            }
+                        }
+                    }
+                }
+                if nodal_weights.is_empty() && !m.surface_tris.is_empty() {
+                    for tri in &m.surface_tris {
+                        let ids_1based = [tri[0] + 1, tri[1] + 1, tri[2] + 1];
+                        if ids_1based.iter().all(|id| active_set.contains(id)) {
+                            let area = calc_tri_area(tri[0], tri[1], tri[2]);
+                            for &corner_id in &ids_1based {
+                                *nodal_weights.entry(corner_id).or_default() += area / 3.0;
+                            }
+                        }
+                    }
+                }
+            }
+
+            let sum_weight: f64 = nodal_weights.values().sum();
+            let final_forces: Vec<(usize, f64)> = if sum_weight > 1e-12 {
+                nodal_weights
+                    .into_iter()
+                    .map(|(nid, w)| (nid, total_force * (w / sum_weight)))
+                    .collect()
+            } else {
+                let per_node = total_force / (active_nids.len() as f64);
+                active_nids.iter().map(|&nid| (nid, per_node)).collect()
+            };
+
+            for (nid, f_mag) in final_forces {
                 for dof in 0..3 {
-                    let comp = per_node * dir[dof];
+                    let comp = f_mag * dir[dof];
                     if comp.abs() > 1e-12 {
                         let _ = writeln!(out, "{nid}, {}, {:.6}", dof + 1, comp);
                     }
@@ -785,13 +859,19 @@ fn parse_frd_nodal_values(line: &str) -> Option<(usize, Vec<f64>)> {
 
 /// Parse an ASCII CalculiX `.frd` results file (`DISP`, `STRESS`, and `TOSTRAIN` nodal blocks).
 pub fn parse_calculix_frd(text: &str, step_name: &str) -> Result<SimResults, String> {
-    use std::collections::BTreeMap;
+    parse_calculix_frd_with_mesh(text, step_name, None)
+}
 
-    let mut disp_map: BTreeMap<usize, [f64; 3]> = BTreeMap::new();
-    let mut stress_map: BTreeMap<usize, [f64; 6]> = BTreeMap::new();
-    let mut strain_map: BTreeMap<usize, [f64; 6]> = BTreeMap::new();
-    let mut node_order: Vec<usize> = Vec::new();
-    let mut seen_nodes = std::collections::HashSet::new();
+/// Parse an ASCII CalculiX `.frd` results file using mesh topology to pre-allocate
+/// nodal arrays 1:1 with `mesh.nodes` and interpolate missing midside nodes on C3D10 elements.
+pub fn parse_calculix_frd_with_mesh(
+    text: &str,
+    step_name: &str,
+    mesh: Option<&SimMesh>,
+) -> Result<SimResults, String> {
+    let mut disp_map: HashMap<usize, [f64; 3]> = HashMap::new();
+    let mut stress_map: HashMap<usize, [f64; 6]> = HashMap::new();
+    let mut strain_map: HashMap<usize, [f64; 6]> = HashMap::new();
 
     enum Block {
         None,
@@ -826,9 +906,6 @@ pub fn parse_calculix_frd(text: &str, step_name: &str) -> Result<SimResults, Str
         let Some((nid, vals)) = parse_frd_nodal_values(line) else {
             continue;
         };
-        if seen_nodes.insert(nid) {
-            node_order.push(nid);
-        }
         match block {
             Block::Disp if vals.len() >= 3 => {
                 disp_map.insert(nid, [vals[0], vals[1], vals[2]]);
@@ -847,73 +924,144 @@ pub fn parse_calculix_frd(text: &str, step_name: &str) -> Result<SimResults, Str
         return Err("CalculiX .frd file contained no DISP or STRESS nodal blocks.".to_string());
     }
 
-    // Align node order strictly with sorted 1-based node IDs (`BTreeMap` keys) so nodal
-    // displacement and stress indices always match `mesh.nodes[nid - 1]`.
-    let sorted_ids: BTreeSet<usize> = disp_map
+    // Perform midside node interpolation for 2nd-order C3D10 elements if mesh topology is available.
+    if let Some(m) = mesh {
+        if !m.tetrahedra_quadratic.is_empty() {
+            // For each C3D10 tetrahedron: [n1..n4, n5..n10] (0-based indices).
+            // CalculiX C3D10 midside pairs (1-based node IDs):
+            // n5 = (n1, n2), n6 = (n2, n3), n7 = (n3, n1), n8 = (n1, n4), n9 = (n2, n4), n10 = (n3, n4)
+            for tet in &m.tetrahedra_quadratic {
+                let id = [
+                    tet[0] + 1,
+                    tet[1] + 1,
+                    tet[2] + 1,
+                    tet[3] + 1,
+                    tet[4] + 1,
+                    tet[5] + 1,
+                    tet[6] + 1,
+                    tet[7] + 1,
+                    tet[8] + 1,
+                    tet[9] + 1,
+                ];
+                let midside_pairs = [
+                    (id[4], id[0], id[1]), // n5 = (n1, n2)
+                    (id[5], id[1], id[2]), // n6 = (n2, n3)
+                    (id[6], id[2], id[0]), // n7 = (n3, n1)
+                    (id[7], id[0], id[3]), // n8 = (n1, n4)
+                    (id[8], id[1], id[3]), // n9 = (n2, n4)
+                    (id[9], id[2], id[3]), // n10 = (n3, n4)
+                ];
+                for (mid, ca, cb) in midside_pairs {
+                    if !disp_map.contains_key(&mid) {
+                        if let (Some(&u_a), Some(&u_b)) = (disp_map.get(&ca), disp_map.get(&cb)) {
+                            disp_map.insert(mid, [0.5 * (u_a[0] + u_b[0]), 0.5 * (u_a[1] + u_b[1]), 0.5 * (u_a[2] + u_b[2])]);
+                        }
+                    }
+                    if !stress_map.contains_key(&mid) {
+                        if let (Some(&s_a), Some(&s_b)) = (stress_map.get(&ca), stress_map.get(&cb)) {
+                            stress_map.insert(
+                                mid,
+                                [
+                                    0.5 * (s_a[0] + s_b[0]),
+                                    0.5 * (s_a[1] + s_b[1]),
+                                    0.5 * (s_a[2] + s_b[2]),
+                                    0.5 * (s_a[3] + s_b[3]),
+                                    0.5 * (s_a[4] + s_b[4]),
+                                    0.5 * (s_a[5] + s_b[5]),
+                                ],
+                            );
+                        }
+                    }
+                    if !strain_map.contains_key(&mid) {
+                        if let (Some(&e_a), Some(&e_b)) = (strain_map.get(&ca), strain_map.get(&cb)) {
+                            strain_map.insert(
+                                mid,
+                                [
+                                    0.5 * (e_a[0] + e_b[0]),
+                                    0.5 * (e_a[1] + e_b[1]),
+                                    0.5 * (e_a[2] + e_b[2]),
+                                    0.5 * (e_a[3] + e_b[3]),
+                                    0.5 * (e_a[4] + e_b[4]),
+                                    0.5 * (e_a[5] + e_b[5]),
+                                ],
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Determine target size for pre-allocated nodal arrays (1:1 mapping with mesh.nodes).
+    let max_nid_in_maps = disp_map
         .keys()
         .copied()
         .chain(stress_map.keys().copied())
         .chain(strain_map.keys().copied())
-        .collect();
-    if !sorted_ids.is_empty() {
-        node_order = sorted_ids.into_iter().collect();
-    }
+        .max()
+        .unwrap_or(0);
+    let total_nodes = mesh.map(|m| m.nodes.len()).unwrap_or(max_nid_in_maps);
 
-    let mut disp_mags = Vec::with_capacity(node_order.len());
-    let mut disp_x = Vec::with_capacity(node_order.len());
-    let mut disp_y = Vec::with_capacity(node_order.len());
-    let mut disp_z = Vec::with_capacity(node_order.len());
-    let mut deformed_offsets = Vec::with_capacity(node_order.len());
+    let mut disp_mags = vec![0.0; total_nodes];
+    let mut disp_x = vec![0.0; total_nodes];
+    let mut disp_y = vec![0.0; total_nodes];
+    let mut disp_z = vec![0.0; total_nodes];
+    let mut deformed_offsets = vec![[0.0f32, 0.0f32, 0.0f32]; total_nodes];
 
-    let mut vm_stresses = Vec::with_capacity(node_order.len());
-    let mut p1_vals = Vec::with_capacity(node_order.len());
-    let mut p3_vals = Vec::with_capacity(node_order.len());
-    let mut tresca_vals = Vec::with_capacity(node_order.len());
-    let mut stress_tensors = Vec::with_capacity(node_order.len());
-    let mut strain_vals = Vec::with_capacity(node_order.len());
+    let mut vm_stresses = vec![0.0; total_nodes];
+    let mut p1_vals = vec![0.0; total_nodes];
+    let mut p3_vals = vec![0.0; total_nodes];
+    let mut tresca_vals = vec![0.0; total_nodes];
+    let mut stress_tensors = vec![[0.0f32; 6]; total_nodes];
+    let mut strain_vals = vec![0.0; total_nodes];
 
-    for &nid in &node_order {
-        if !disp_map.is_empty() {
+    let has_disp = !disp_map.is_empty();
+    let has_stress = !stress_map.is_empty();
+    let has_strain = !strain_map.is_empty();
+
+    for idx in 0..total_nodes {
+        let nid = idx + 1;
+        if has_disp {
             let [ux, uy, uz] = disp_map.get(&nid).copied().unwrap_or([0.0, 0.0, 0.0]);
-            disp_mags.push((ux * ux + uy * uy + uz * uz).sqrt());
-            disp_x.push(ux);
-            disp_y.push(uy);
-            disp_z.push(uz);
-            deformed_offsets.push([ux as f32, uy as f32, uz as f32]);
+            disp_mags[idx] = (ux * ux + uy * uy + uz * uz).sqrt();
+            disp_x[idx] = ux;
+            disp_y[idx] = uy;
+            disp_z[idx] = uz;
+            deformed_offsets[idx] = [ux as f32, uy as f32, uz as f32];
         }
-        if !stress_map.is_empty() {
+        if has_stress {
             let s = stress_map.get(&nid).copied().unwrap_or([0.0; 6]);
-            stress_tensors.push([s[0] as f32, s[1] as f32, s[2] as f32, s[3] as f32, s[4] as f32, s[5] as f32]);
+            stress_tensors[idx] = [s[0] as f32, s[1] as f32, s[2] as f32, s[3] as f32, s[4] as f32, s[5] as f32];
             let vm = von_mises_stress(s[0], s[1], s[2], s[3], s[4], s[5]);
             let p = principal_stresses(s[0], s[1], s[2], s[3], s[4], s[5]);
-            vm_stresses.push(vm);
-            p1_vals.push(p[0]);
-            p3_vals.push(p[2]);
-            tresca_vals.push((p[0] - p[2]) * 0.5);
+            vm_stresses[idx] = vm;
+            p1_vals[idx] = p[0];
+            p3_vals[idx] = p[2];
+            tresca_vals[idx] = (p[0] - p[2]) * 0.5;
         }
-        if !strain_map.is_empty() {
+        if has_strain {
             let e = strain_map.get(&nid).copied().unwrap_or([0.0; 6]);
-            let eq = (2.0 / 3.0 * (e[0] * e[0] + e[1] * e[1] + e[2] * e[2] + 2.0 * (e[3] * e[3] + e[4] * e[4] + e[5] * e[5]))).sqrt();
-            strain_vals.push(eq);
+            let eq = (2.0f64 / 3.0f64 * (e[0] * e[0] + e[1] * e[1] + e[2] * e[2] + 2.0 * (e[3] * e[3] + e[4] * e[4] + e[5] * e[5]))).sqrt();
+            strain_vals[idx] = eq;
         }
     }
 
     let mut fields = Vec::new();
-    if !vm_stresses.is_empty() {
+    if has_stress {
         fields.push(make_result_field("Von Mises Stress", "MPa", vm_stresses));
     }
-    if !disp_mags.is_empty() {
+    if has_disp {
         fields.push(make_result_field("Total Displacement", "mm", disp_mags));
         fields.push(make_result_field("Displacement X", "mm", disp_x));
         fields.push(make_result_field("Displacement Y", "mm", disp_y));
         fields.push(make_result_field("Displacement Z", "mm", disp_z));
     }
-    if !p1_vals.is_empty() {
+    if has_stress {
         fields.push(make_result_field("Max Principal Stress", "MPa", p1_vals));
         fields.push(make_result_field("Min Principal Stress", "MPa", p3_vals));
         fields.push(make_result_field("Max Shear Stress (Tresca)", "MPa", tresca_vals));
     }
-    if !strain_vals.is_empty() {
+    if has_strain {
         fields.push(make_result_field("Total Strain", "mm/mm", strain_vals));
     }
 
@@ -1755,7 +1903,7 @@ impl PhysicsSolver for CliPhysicsSolver {
                     (false, true) => dat_raw,
                     (false, false) => format!("{dat_raw}\n--- Solver Console ---\n{combined_log}"),
                 };
-                parse_calculix_frd(&text, step_name).map(|mut r| {
+                parse_calculix_frd_with_mesh(&text, step_name, study.mesh_data.as_ref()).map(|mut r| {
                     r.inp_text = inp_text;
                     r.dat_text = dat_text;
                     r
