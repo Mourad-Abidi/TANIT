@@ -1814,6 +1814,7 @@ fn draw_show_result_body(app: &mut SolveApp, ui: &mut egui::Ui) {
             app.sim.anim_half_cycle = true;
         }
     });
+    ui_kit::checkbox(ui, "Dynamic contour colors", &mut app.sim.dynamic_contour_colors);
     let anim_label = if app.sim.anim_playing { "Stop Animation" } else { "Start Animation" };
     if ui_kit::action_row(ui, "sim_anim_toggle", anim_label) {
         app.sim.anim_playing = !app.sim.anim_playing;

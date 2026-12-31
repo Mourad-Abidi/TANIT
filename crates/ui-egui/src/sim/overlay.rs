@@ -1125,7 +1125,7 @@ pub fn paint_sim_overlay(
     let show_solid_yellow = in_sim && app.sim.show_mesh_wireframe && (any_body_hidden || app.sim.solid_mesh_display);
 
     // Advance live deformation animation if playing.
-    let anim_scale = if in_sim && app.sim.anim_playing {
+    let (anim_scale, raw_phase_scale) = if in_sim && app.sim.anim_playing {
         let dt = ui.ctx().input(|i| f64::from(i.stable_dt.min(0.1)));
         app.sim.anim_elapsed += dt;
         let fps = f64::from(app.sim.anim_fps.max(1.0));
@@ -1136,32 +1136,72 @@ pub fn paint_sim_overlay(
             app.sim.anim_elapsed = 0.0;
         }
         let phase = ((app.sim.anim_elapsed % period) / period) * std::f64::consts::TAU;
-        let s = if app.sim.anim_half_cycle {
+        let raw_phase = if app.sim.anim_half_cycle {
             phase.sin().abs() as f32
         } else {
-            (0.5 * (1.0 - phase.cos())) as f32
+            phase.sin() as f32
         };
+        let s = raw_phase;
         ui.ctx().request_repaint();
-        s
+        (s, raw_phase)
     } else {
-        1.0
+        (1.0f32, 1.0f32)
     };
 
     let alpha_mult = effective_contour_alpha(in_sim, study_dirty, app.sim.result_transparency);
 
     if let Some(mesh) = &study.mesh_data {
-        let contour_values = if app.sim.show_results_contour && alpha_mult > 0.0 {
-            study.results.as_ref().and_then(|r| {
-                app.sim
-                    .active_result_field
-                    .as_deref()
-                    .and_then(|name| r.fields.iter().find(|f| f.name == name))
-                    .or_else(|| r.fields.first())
-                    .map(|f| f.normalized_values.as_slice())
-            })
+        let active_field = study.results.as_ref().and_then(|r| {
+            app.sim
+                .active_result_field
+                .as_deref()
+                .and_then(|name| r.fields.iter().find(|f| f.name == name))
+                .or_else(|| r.fields.first())
+        });
+
+        let dynamic_contour_vec: Option<Vec<f32>> = if app.sim.show_results_contour && alpha_mult > 0.0 && let Some(field) = active_field {
+            let name = &field.name;
+            let is_signed = name.contains("Displacement X")
+                || name.contains("Displacement Y")
+                || name.contains("Displacement Z")
+                || name.contains("Principal")
+                || (field.min_val < 0.0 && field.max_val > 0.0);
+
+            let color_factor = if in_sim && app.sim.anim_playing && app.sim.dynamic_contour_colors {
+                if is_signed {
+                    raw_phase_scale
+                } else {
+                    raw_phase_scale.abs()
+                }
+            } else {
+                1.0
+            };
+
+            if (color_factor - 1.0).abs() < 1e-5 {
+                Some(field.normalized_values.clone())
+            } else {
+                let min_val = field.min_val;
+                let max_val = field.max_val;
+                let span = (max_val - min_val).abs();
+                let factor = f64::from(color_factor);
+                let vec: Vec<f32> = field
+                    .values
+                    .iter()
+                    .map(|&v| {
+                        let inst = v * factor;
+                        if span > 1e-12 {
+                            ((inst - min_val) / span).clamp(0.0, 1.0) as f32
+                        } else {
+                            0.0
+                        }
+                    })
+                    .collect();
+                Some(vec)
+            }
         } else {
             None
         };
+        let contour_values: Option<&[f32]> = dynamic_contour_vec.as_deref();
 
         let warp_active = in_sim && contour_values.is_some() && (app.sim.warp_enabled || app.sim.anim_playing);
         let warp_mult = if warp_active { app.sim.warp_factor * anim_scale } else { 0.0 };

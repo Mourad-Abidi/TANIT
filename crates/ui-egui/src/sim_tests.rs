@@ -649,6 +649,17 @@ $EndElements
     }
 
     #[test]
+    fn dynamic_contour_colors_default_and_animation_toggle_test() {
+        let mut sim_state = crate::sim::SimState::default();
+        assert!(sim_state.dynamic_contour_colors, "dynamic_contour_colors must be enabled (true) by default");
+
+        sim_state.dynamic_contour_colors = false;
+        assert!(!sim_state.dynamic_contour_colors);
+        sim_state.dynamic_contour_colors = true;
+        assert!(sim_state.dynamic_contour_colors);
+    }
+
+    #[test]
     fn ffi_library_detection_and_overlay_jet_color_are_safe() {
         let _ = crate::sim::ffi_gmsh::detect_gmsh_library();
         let _ = crate::sim::ffi_gmsh::detect_nglib_library();
