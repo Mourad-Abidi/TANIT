@@ -10335,50 +10335,227 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                 });
             }
             "INSERT" => {
+                let dark = ui.visuals().dark_mode;
+
+                // Group 1: Tables
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        big_ribbon_button(ui, "pivot_table", "PivotTable", &t, || {});
-                        big_ribbon_button(ui, "chart", "Recommended
-PivotTables", &t, || {});
-                        big_ribbon_button(ui, "table", "Table", &t, || {});
+                        let (pt_r, pt_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
+                        if pt_resp.hovered() { ui.painter().rect_filled(pt_r, 4.0, t.hover); }
+                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(pt_r.center().x, pt_r.top() + 18.0), vec2(26.0, 26.0)), "pivot_table", Some(dark), 1.0);
+                        ui.painter().text(egui::pos2(pt_r.center().x, pt_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "PivotTable ▾", egui::FontId::proportional(10.0), t.text);
+                        if pt_resp.clicked() {
+                            crate::data_workspace::insert_pivottable_summary(app);
+                        }
+                        egui::Popup::menu(&pt_resp).show(|ui| {
+                            if ui.button("From Table/Range").clicked() {
+                                crate::data_workspace::insert_pivottable_summary(app);
+                                ui.close();
+                            }
+                            if ui.button("From External Data Source").clicked() {
+                                crate::data_workspace::insert_pivottable_summary(app);
+                                ui.close();
+                            }
+                        });
+
+                        big_ribbon_button(ui, "chart", "Recommended\nPivotTables", &t, || {
+                            crate::data_workspace::insert_pivottable_summary(app);
+                        });
+
+                        big_ribbon_button(ui, "table", "Table", &t, || {
+                            crate::data_workspace::insert_table_object(app);
+                        });
                     });
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("Tables").small().color(t.text_dim));
                 });
                 ribbon_sep(ui, &t);
 
+                // Group 2: Illustrations
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        big_ribbon_button(ui, "picture", "Pictures", &t, || {});
-                        big_ribbon_button(ui, "shapes", "Shapes", &t, || {});
-                        big_ribbon_button(ui, "icons", "Icons", &t, || {});
-                        big_ribbon_button(ui, "shapes", "3D Models", &t, || {});
+                        let (pic_r, pic_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
+                        if pic_resp.hovered() { ui.painter().rect_filled(pic_r, 4.0, t.hover); }
+                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(pic_r.center().x, pic_r.top() + 18.0), vec2(26.0, 26.0)), "picture", Some(dark), 1.0);
+                        ui.painter().text(egui::pos2(pic_r.center().x, pic_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Pictures ▾", egui::FontId::proportional(10.0), t.text);
+                        egui::Popup::menu(&pic_resp).show(|ui| {
+                            if ui.button("Place in Cell").clicked() {
+                                crate::data_workspace::insert_image_object(app);
+                                ui.close();
+                            }
+                            if ui.button("Place over Cells").clicked() {
+                                crate::data_workspace::insert_image_object(app);
+                                ui.close();
+                            }
+                        });
+
+                        let (shp_r, shp_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
+                        if shp_resp.hovered() { ui.painter().rect_filled(shp_r, 4.0, t.hover); }
+                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(shp_r.center().x, shp_r.top() + 18.0), vec2(26.0, 26.0)), "shapes", Some(dark), 1.0);
+                        ui.painter().text(egui::pos2(shp_r.center().x, shp_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Shapes ▾", egui::FontId::proportional(10.0), t.text);
+                        egui::Popup::menu(&shp_resp).show(|ui| {
+                            for (label, kind) in [
+                                ("Rectangle", "rectangle"),
+                                ("Rounded Rectangle", "roundedRectangle"),
+                                ("Oval", "ellipse"),
+                                ("Triangle", "triangle"),
+                                ("Line", "line"),
+                                ("Arrow", "arrow"),
+                                ("Text Box", "textBox"),
+                            ] {
+                                if ui.button(label).clicked() {
+                                    crate::data_workspace::insert_shape_object(app, kind);
+                                    ui.close();
+                                }
+                            }
+                        });
+
+                        let (icn_r, icn_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
+                        if icn_resp.hovered() { ui.painter().rect_filled(icn_r, 4.0, t.hover); }
+                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(icn_r.center().x, icn_r.top() + 18.0), vec2(26.0, 26.0)), "shapes", Some(dark), 1.0);
+                        ui.painter().text(egui::pos2(icn_r.center().x, icn_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Icons ▾", egui::FontId::proportional(10.0), t.text);
+                        egui::Popup::menu(&icn_resp).show(|ui| {
+                            ui.set_width(220.0);
+                            ui.horizontal_wrapped(|ui| {
+                                for sym in ["✓", "★", "♥", "➜", "⚠", "ℹ", "🔒", "🔑", "📁", "⚙", "👤", "⚡"] {
+                                    if ui.button(sym).clicked() {
+                                        crate::data_workspace::insert_symbol_char(app, sym);
+                                        ui.close();
+                                    }
+                                }
+                            });
+                        });
+
+                        big_ribbon_button(ui, "shapes", "3D Models", &t, || {
+                            crate::data_workspace::insert_shape_object(app, "rectangle");
+                        });
                     });
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("Illustrations").small().color(t.text_dim));
                 });
                 ribbon_sep(ui, &t);
 
+                // Group 3: Charts
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        big_ribbon_button(ui, "chart_bar", "Column", &t, || {});
-                        big_ribbon_button(ui, "chart_line", "Line", &t, || {});
-                        big_ribbon_button(ui, "chart_pie", "Pie", &t, || {});
-                        big_ribbon_button(ui, "chart_line", "Area", &t, || {});
-                        big_ribbon_button(ui, "chart_scatter", "Scatter", &t, || {});
+                        let (col_c_r, col_c_resp) = ui.allocate_exact_size(vec2(54.0, 56.0), Sense::click());
+                        if col_c_resp.hovered() { ui.painter().rect_filled(col_c_r, 4.0, t.hover); }
+                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(col_c_r.center().x, col_c_r.top() + 18.0), vec2(26.0, 26.0)), "chart_bar", Some(dark), 1.0);
+                        ui.painter().text(egui::pos2(col_c_r.center().x, col_c_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Column ▾", egui::FontId::proportional(10.0), t.text);
+                        egui::Popup::menu(&col_c_resp).show(|ui| {
+                            for sub in ["2D Clustered Column", "2D Stacked Column", "2D 100% Stacked Column", "3D Column"] {
+                                if ui.button(sub).clicked() {
+                                    crate::data_workspace::insert_chart_object(app, "Column", sub);
+                                    ui.close();
+                                }
+                            }
+                        });
+
+                        let (line_c_r, line_c_resp) = ui.allocate_exact_size(vec2(54.0, 56.0), Sense::click());
+                        if line_c_resp.hovered() { ui.painter().rect_filled(line_c_r, 4.0, t.hover); }
+                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(line_c_r.center().x, line_c_r.top() + 18.0), vec2(26.0, 26.0)), "chart_line", Some(dark), 1.0);
+                        ui.painter().text(egui::pos2(line_c_r.center().x, line_c_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Line ▾", egui::FontId::proportional(10.0), t.text);
+                        egui::Popup::menu(&line_c_resp).show(|ui| {
+                            for sub in ["Line", "Line with Markers", "Stacked Line", "3D Line"] {
+                                if ui.button(sub).clicked() {
+                                    crate::data_workspace::insert_chart_object(app, "Line", sub);
+                                    ui.close();
+                                }
+                            }
+                        });
+
+                        let (pie_c_r, pie_c_resp) = ui.allocate_exact_size(vec2(54.0, 56.0), Sense::click());
+                        if pie_c_resp.hovered() { ui.painter().rect_filled(pie_c_r, 4.0, t.hover); }
+                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(pie_c_r.center().x, pie_c_r.top() + 18.0), vec2(26.0, 26.0)), "chart_pie", Some(dark), 1.0);
+                        ui.painter().text(egui::pos2(pie_c_r.center().x, pie_c_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Pie ▾", egui::FontId::proportional(10.0), t.text);
+                        egui::Popup::menu(&pie_c_resp).show(|ui| {
+                            for sub in ["2D Pie", "3D Pie", "Doughnut"] {
+                                if ui.button(sub).clicked() {
+                                    crate::data_workspace::insert_chart_object(app, "Pie", sub);
+                                    ui.close();
+                                }
+                            }
+                        });
+
+                        let (area_c_r, area_c_resp) = ui.allocate_exact_size(vec2(54.0, 56.0), Sense::click());
+                        if area_c_resp.hovered() { ui.painter().rect_filled(area_c_r, 4.0, t.hover); }
+                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(area_c_r.center().x, area_c_r.top() + 18.0), vec2(26.0, 26.0)), "chart_line", Some(dark), 1.0);
+                        ui.painter().text(egui::pos2(area_c_r.center().x, area_c_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Area ▾", egui::FontId::proportional(10.0), t.text);
+                        egui::Popup::menu(&area_c_resp).show(|ui| {
+                            for sub in ["2D Area", "Stacked Area", "3D Area"] {
+                                if ui.button(sub).clicked() {
+                                    crate::data_workspace::insert_chart_object(app, "Area", sub);
+                                    ui.close();
+                                }
+                            }
+                        });
+
+                        let (scat_c_r, scat_c_resp) = ui.allocate_exact_size(vec2(54.0, 56.0), Sense::click());
+                        if scat_c_resp.hovered() { ui.painter().rect_filled(scat_c_r, 4.0, t.hover); }
+                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(scat_c_r.center().x, scat_c_r.top() + 18.0), vec2(26.0, 26.0)), "chart_scatter", Some(dark), 1.0);
+                        ui.painter().text(egui::pos2(scat_c_r.center().x, scat_c_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Scatter ▾", egui::FontId::proportional(10.0), t.text);
+                        egui::Popup::menu(&scat_c_resp).show(|ui| {
+                            for sub in ["Scatter", "Scatter with Lines", "Bubble"] {
+                                if ui.button(sub).clicked() {
+                                    crate::data_workspace::insert_chart_object(app, "Scatter", sub);
+                                    ui.close();
+                                }
+                            }
+                        });
                     });
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("Charts").small().color(t.text_dim));
                 });
                 ribbon_sep(ui, &t);
 
+                // Group 4: Filters & Text
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        big_ribbon_button(ui, "slicer", "Slicer", &t, || {});
-                        big_ribbon_button(ui, "link", "Link", &t, || {});
-                        big_ribbon_button(ui, "comment", "Comment", &t, || {});
-                        big_ribbon_button(ui, "text_box", "Text Box", &t, || {});
-                        big_ribbon_button(ui, "symbol", "Symbol", &t, || {});
+                        big_ribbon_button(ui, "slicer", "Slicer", &t, || {
+                            crate::data_workspace::insert_slicer_object(app);
+                        });
+
+                        let (link_r, link_resp) = ui.allocate_exact_size(vec2(52.0, 56.0), Sense::click());
+                        if link_resp.hovered() { ui.painter().rect_filled(link_r, 4.0, t.hover); }
+                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(link_r.center().x, link_r.top() + 18.0), vec2(26.0, 26.0)), "link", Some(dark), 1.0);
+                        ui.painter().text(egui::pos2(link_r.center().x, link_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Link ▾", egui::FontId::proportional(10.5), t.text);
+                        egui::Popup::menu(&link_resp).show(|ui| {
+                            if ui.button("Insert Web Link").clicked() {
+                                crate::data_workspace::insert_hyperlink_object(app, "https://");
+                                ui.close();
+                            }
+                            if ui.button("Link to CAD Parameter").clicked() {
+                                crate::data_workspace::insert_hyperlink_object(app, "=Param1");
+                                ui.close();
+                            }
+                        });
+
+                        big_ribbon_button(ui, "comment", "Comment", &t, || {
+                            crate::data_workspace::insert_comment_object(app, "Cell Comment");
+                        });
+
+                        big_ribbon_button(ui, "text_box", "Text Box", &t, || {
+                            crate::data_workspace::insert_shape_object(app, "textBox");
+                        });
+
+                        let (sym_r, sym_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
+                        if sym_resp.hovered() { ui.painter().rect_filled(sym_r, 4.0, t.hover); }
+                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(sym_r.center().x, sym_r.top() + 18.0), vec2(26.0, 26.0)), "symbol", Some(dark), 1.0);
+                        ui.painter().text(egui::pos2(sym_r.center().x, sym_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Symbol ▾", egui::FontId::proportional(10.5), t.text);
+                        egui::Popup::menu(&sym_resp).show(|ui| {
+                            ui.set_width(260.0);
+                            ui.horizontal_wrapped(|ui| {
+                                for ch in [
+                                    "€", "£", "¥", "©", "®", "™", "±", "≠", "≤", "≥", "÷", "×", "∞", "µ", "α", "β", "π", "Σ", "Ω", "°", "•", "…", "→", "←", "↑", "↓",
+                                    "✓", "★", "½", "¼",
+                                ] {
+                                    if ui.button(ch).clicked() {
+                                        crate::data_workspace::insert_symbol_char(app, ch);
+                                        ui.close();
+                                    }
+                                }
+                            });
+                        });
                     });
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("Filters & Text").small().color(t.text_dim));
