@@ -123,6 +123,8 @@ pub fn panel_host_control_label_opacity(
         t.form_dim
     } else if chrome.attention {
         t.form_primary
+    } else if chrome.icon_only {
+        t.accent
     } else {
         t.form_ink
     };
@@ -168,7 +170,7 @@ pub fn panel_host_control_label_opacity(
     let icon = chrome.icon.filter(|icon| !icon.is_empty());
     if let Some(icon) = icon {
         let extent = if chrome.icon_only {
-            (bounds.width().min(bounds.height()).min(t.control_height) - t.form_icon_inset * 2.0).max(0.0)
+            ((bounds.width().min(bounds.height()).min(t.control_height) - t.form_icon_inset * 2.0).max(0.0) * 0.7).max(0.0)
         } else {
             t.form_icon_size.min(bounds.height()).min(text.width())
         };
@@ -230,11 +232,11 @@ pub fn panel_host_control_label_opacity(
 /// Reuse the existing chevron master, with the kit's vertical mirror helper.
 #[allow(clippy::too_many_arguments)]
 pub fn panel_expand_menu_icon(painter: &egui::Painter, rect: egui::Rect, opacity: f32) {
-    crate::icons::paint_ink(painter, rect, "chevron", Tokens::get().form_ink.gamma_multiply(opacity));
+    crate::icons::paint_ink(painter, rect, "chevron", Tokens::get().accent.gamma_multiply(opacity));
 }
 
 pub fn panel_collapse_menu_icon(painter: &egui::Painter, rect: egui::Rect, opacity: f32) {
-    crate::icons::paint_ink_flipped(painter, rect, "chevron", Tokens::get().form_ink.gamma_multiply(opacity));
+    crate::icons::paint_ink_flipped(painter, rect, "chevron", Tokens::get().accent.gamma_multiply(opacity));
 }
 
 pub fn panel_host_disclosure(
@@ -265,8 +267,8 @@ pub fn panel_host_disclosure(
     );
     ui.ctx().accesskit_node_builder(response.id, |node| node.set_expanded(!collapsed));
     let t = Tokens::get();
-    let ink = if enabled { t.form_ink } else { t.form_dim };
-    let extent = (bounds.width().min(bounds.height()).min(t.control_height) - t.form_icon_inset * 2.0).max(0.0);
+    let ink = if enabled { t.accent } else { t.form_dim };
+    let extent = ((bounds.width().min(bounds.height()).min(t.control_height) - t.form_icon_inset * 2.0).max(0.0) * 0.7).max(0.0);
     let icon = egui::Rect::from_center_size(bounds.center(), egui::vec2(extent, extent));
     let painter = ui.painter().with_clip_rect(ui.clip_rect().intersect(bounds));
     // Only the two existing glyphs blend. The response, expanded state and
