@@ -13,10 +13,7 @@ mod tests {
         assert_eq!(structural.badge(), "Current");
         assert_eq!(structural.description(), "Solid mechanics, stress, deformation, contact and beams/shells");
         assert_eq!(structural.default_tab(), "SIM MODEL");
-        assert_eq!(
-            structural.tabs(),
-            &["SIM MODEL", "SIM CONSTRAINTS", "SIM LOADS", "SIM MESH", "SIM SOLVE", "SIM RESULTS", "SIM MANAGE"]
-        );
+        assert_eq!(structural.tabs(), &["SIM MODEL", "SIM CONSTRAINTS", "SIM LOADS", "SIM MESH", "SIM SOLVE", "SIM RESULTS", "SIM MANAGE"]);
 
         let cfd = SimWorkspace::Cfd;
         assert_eq!(cfd.key(), "cfd");
@@ -59,10 +56,7 @@ mod tests {
         assert_eq!(h.app.ui.tab, "SIM MODEL");
 
         let tabs = visible_tabs(&h.app);
-        assert_eq!(
-            tabs,
-            vec!["SIM MODEL", "SIM FLOW BCS", "SIM MESH", "SIM SOLVE", "SIM RESULTS", "SIM MANAGE"]
-        );
+        assert_eq!(tabs, vec!["SIM MODEL", "SIM FLOW BCS", "SIM MESH", "SIM SOLVE", "SIM RESULTS", "SIM MANAGE"]);
 
         enter(&mut h.app, "sim:multiphysics").expect("enter sim:multiphysics");
         assert_eq!(h.app.sim_workspace, SimWorkspace::Multiphysics);
@@ -138,10 +132,7 @@ mod tests {
             let spec = tanit_engine::find_command(cmd_id).expect(cmd_id);
             let icon_name = spec.icon;
             let resolved = crate::icon_svg::resolve(icon_name);
-            assert!(
-                !resolved.placeholder,
-                "Command {cmd_id} with icon '{icon_name}' resolved to placeholder!"
-            );
+            assert!(!resolved.placeholder, "Command {cmd_id} with icon '{icon_name}' resolved to placeholder!");
             assert!(
                 crate::icon_svg::raw_svg_for(resolved.master).is_some(),
                 "Command {cmd_id} master '{master}' has no raw SVG source!",
@@ -172,20 +163,11 @@ mod tests {
 
         for tab in visible_tabs {
             let panels = crate::toolbar_custom::shared_panel_lists(tab, false);
-            assert!(
-                !panels.is_empty(),
-                "Tab '{tab}' has 0 panels in shared_panel_lists!"
-            );
+            assert!(!panels.is_empty(), "Tab '{tab}' has 0 panels in shared_panel_lists!");
             for (panel, cmds, _) in panels.iter() {
-                assert!(
-                    !cmds.is_empty(),
-                    "Tab '{tab}' Panel '{panel}' has 0 commands!"
-                );
+                assert!(!cmds.is_empty(), "Tab '{tab}' Panel '{panel}' has 0 commands!");
                 let buttons = crate::toolbar_custom::buttons(&h.app, tab, panel, cmds, 4);
-                assert!(
-                    !buttons.is_empty(),
-                    "Tab '{tab}' Panel '{panel}' returned 0 buttons!"
-                );
+                assert!(!buttons.is_empty(), "Tab '{tab}' Panel '{panel}' returned 0 buttons!");
             }
         }
     }
@@ -195,10 +177,7 @@ mod tests {
         for ws in crate::workspace::SimWorkspace::ALL {
             let slug = ws.icon_slug();
             let resolved = crate::icon_svg::resolve(slug);
-            assert!(
-                !resolved.placeholder,
-                "Sim workspace icon '{slug}' resolved to placeholder!"
-            );
+            assert!(!resolved.placeholder, "Sim workspace icon '{slug}' resolved to placeholder!");
             assert!(
                 crate::icon_svg::raw_svg_for(resolved.master).is_some(),
                 "Sim workspace icon '{slug}' master '{master}' has no raw SVG source!",
@@ -214,11 +193,7 @@ mod tests {
         proj.create_document(tanit_engine::doc::project_model::EnvironmentKind::Sim, Some("SIM".into()), None);
 
         let nodes = proj.build_tree_nodes();
-        let sim_env = nodes[0]
-            .children
-            .iter()
-            .find(|n| n.label == "SIM")
-            .expect("SIM environment node");
+        let sim_env = nodes[0].children.iter().find(|n| n.label == "SIM").expect("SIM environment node");
         let sim_doc = &sim_env.children[0];
         assert!(sim_doc.children.is_empty(), "SIM container must start empty without legacy mockup folders");
     }
@@ -245,19 +220,11 @@ mod tests {
         assert_eq!(h.app.sim_workspace, SimWorkspace::Cfd);
 
         // Verify StructuralFEM tree schema (no legacy Sets / Loads & BCs / Fluid Domains / Interactions)
-        let fem_labels: Vec<String> = sim_doc.studies[0]
-            .build_tree_children(&doc_id, 2)
-            .into_iter()
-            .map(|n| n.label)
-            .collect();
+        let fem_labels: Vec<String> = sim_doc.studies[0].build_tree_children(&doc_id, 2).into_iter().map(|n| n.label).collect();
         assert_eq!(fem_labels, vec!["Geometry", "Materials", "Mesh", "Constraints", "Loads", "Step 1: Static", "Results"]);
 
         // Verify CFD tree schema
-        let cfd_labels: Vec<String> = sim_doc.studies[1]
-            .build_tree_children(&doc_id, 2)
-            .into_iter()
-            .map(|n| n.label)
-            .collect();
+        let cfd_labels: Vec<String> = sim_doc.studies[1].build_tree_children(&doc_id, 2).into_iter().map(|n| n.label).collect();
         assert_eq!(cfd_labels, vec!["Fluid Domain", "Fluid Properties", "Mesh", "Flow BCs", "Solver", "Results"]);
 
         // Clicking back to SIM1 swaps active status and workspace context
@@ -421,8 +388,8 @@ $EndElements
     fn solver_writers_and_parsers_roundtrip_all_four_engines() {
         use crate::sim::mesher::{MeshEngine, MeshParams, MockMeshEngine};
         use crate::sim::solver::{
-            parse_calculix_frd, parse_elmer_vtu, parse_mystran_f06, parse_z88_outputs, von_mises_stress,
-            write_calculix_inp, write_elmer_deck, write_mystran_bdf, write_z88_deck,
+            parse_calculix_frd, parse_elmer_vtu, parse_mystran_f06, parse_z88_outputs, von_mises_stress, write_calculix_inp, write_elmer_deck,
+            write_mystran_bdf, write_z88_deck,
         };
         use tanit_engine::doc::sim_study::{LoadCondition, LoadKind, MaterialAssignment, SimWorkspace, SimulationStudy};
 
@@ -533,6 +500,219 @@ $EndElements
     }
 
     #[test]
+    fn c3d10_midside_interpolation_frd_indexing_and_cload_sum_verification() {
+        use crate::sim::solver::{parse_calculix_frd_with_mesh, write_calculix_inp};
+        use tanit_engine::doc::sim_study::{
+            BoundaryCondition, ConstraintKind, LoadCondition, LoadKind, MaterialAssignment, SimMesh, SimWorkspace, SimulationStudy,
+        };
+
+        let mut study = SimulationStudy::new_for_workspace("sim_w".into(), "SIM_C3D10".into(), SimWorkspace::StructuralFEM, None, Vec::new());
+        study.assign_material(MaterialAssignment {
+            id: "m1".into(),
+            name: "Steel".into(),
+            youngs_modulus_mpa: 205_000.0,
+            poissons_ratio: 0.29,
+            density_kg_m3: 7850.0,
+            ..Default::default()
+        });
+
+        // Construct 10-node C3D10 mesh (node coordinates and 10-node tet connectivity).
+        let nodes = vec![
+            [0.0, 0.0, 0.0],  // 1
+            [10.0, 0.0, 0.0], // 2
+            [0.0, 10.0, 0.0], // 3
+            [0.0, 0.0, 10.0], // 4
+            [5.0, 0.0, 0.0],  // 5 (midside 1-2)
+            [5.0, 5.0, 0.0],  // 6 (midside 2-3)
+            [0.0, 5.0, 0.0],  // 7 (midside 3-1)
+            [0.0, 0.0, 5.0],  // 8 (midside 1-4)
+            [5.0, 0.0, 5.0],  // 9 (midside 2-4)
+            [0.0, 5.0, 5.0],  // 10 (midside 3-4)
+        ];
+        let tet10 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+        let surface_t6 = [0, 1, 2, 4, 5, 6];
+
+        let mesh = SimMesh {
+            node_count: 10,
+            element_count: 1,
+            element_size: 10.0,
+            nodes,
+            tetrahedra: vec![[0, 1, 2, 3]],
+            tetrahedra_quadratic: vec![tet10],
+            surface_tris: vec![[0, 1, 2]],
+            surface_tris_quadratic: vec![surface_t6],
+            ..Default::default()
+        };
+        study.mesh_data = Some(mesh.clone());
+
+        study.constraints.push(BoundaryCondition { id: "c1".into(), name: "Fixed Root".into(), kind: ConstraintKind::Fixed, ..Default::default() });
+
+        study.loads.push(LoadCondition {
+            id: "l1".into(),
+            name: "Top Load".into(),
+            kind: LoadKind::Force,
+            magnitude: 1000.0,
+            unit: "N".into(),
+            target_ref: None,
+            refs: Vec::new(),
+            direction: [0.0, 0.0, -1.0],
+            reversed: false,
+            glyph_pos: None,
+            ..Default::default()
+        });
+
+        // 1. Verify .inp generator emits TYPE=C3D10 and sum(CLOAD forces) == 1000.0 N.
+        let inp = write_calculix_inp(&study);
+        assert!(inp.contains("*ELEMENT, TYPE=C3D10"), "must write C3D10 for 2nd order mesh");
+
+        let mut sum_cload_z = 0.0f64;
+        let mut in_cload = false;
+        for line in inp.lines() {
+            if line.starts_with("*CLOAD") {
+                in_cload = true;
+                continue;
+            }
+            if in_cload && line.starts_with('*') {
+                break;
+            }
+            if in_cload {
+                let parts: Vec<&str> = line.split(',').map(str::trim).collect();
+                if parts.len() >= 3 && parts[1] == "3" {
+                    if let Ok(val) = parts[2].parse::<f64>() {
+                        sum_cload_z += val;
+                    }
+                }
+            }
+        }
+        assert!((sum_cload_z.abs() - 1000.0).abs() < 1e-4, "sum of CLOAD Z forces must strictly equal 1000.0 N, got {}", sum_cload_z);
+
+        // 2. Verify .frd parser 1-based node indexing and midside node interpolation.
+        // Provide corner node results only (nodes 1..4). Midside nodes 5..10 are omitted from .frd.
+        let frd = "\
+-4  DISP        4    1
+ -1         1 0.00000E+00 0.00000E+00 0.00000E+00
+ -1         2 2.00000E-01 4.00000E-01 6.00000E-01
+ -1         3 0.00000E+00 0.00000E+00 0.00000E+00
+ -1         4 0.00000E+00 0.00000E+00 0.00000E+00
+-3
+";
+        let res = parse_calculix_frd_with_mesh(frd, "Step 1: Static", Some(&mesh)).expect("parse frd");
+        assert_eq!(res.deformed_offsets.len(), 10, "result vector must be pre-allocated to 10 mesh nodes");
+
+        // Corner node 2 (index 1) displacement: [0.2, 0.4, 0.6].
+        assert!((res.deformed_offsets[1][0] - 0.2).abs() < 1e-5);
+        assert!((res.deformed_offsets[1][1] - 0.4).abs() < 1e-5);
+        assert!((res.deformed_offsets[1][2] - 0.6).abs() < 1e-5);
+
+        // Midside node 5 (index 4) between node 1 ([0,0,0]) and node 2 ([0.2,0.4,0.6]) MUST be interpolated to [0.1, 0.2, 0.3].
+        assert!((res.deformed_offsets[4][0] - 0.1).abs() < 1e-5, "midside X offset must be 0.1, got {}", res.deformed_offsets[4][0]);
+        assert!((res.deformed_offsets[4][1] - 0.2).abs() < 1e-5, "midside Y offset must be 0.2, got {}", res.deformed_offsets[4][1]);
+        assert!((res.deformed_offsets[4][2] - 0.3).abs() < 1e-5, "midside Z offset must be 0.3, got {}", res.deformed_offsets[4][2]);
+    }
+
+    #[test]
+    fn dynamic_contour_colors_default_and_animation_toggle_test() {
+        let mut sim_state = crate::sim::SimState::default();
+        assert!(sim_state.dynamic_contour_colors, "dynamic_contour_colors must be enabled (true) by default");
+
+        sim_state.dynamic_contour_colors = false;
+        assert!(!sim_state.dynamic_contour_colors);
+        sim_state.dynamic_contour_colors = true;
+        assert!(sim_state.dynamic_contour_colors);
+    }
+
+    #[test]
+    fn opencourant_all_5_event_types_and_rwall_slave_set_unit_test() {
+        use crate::sim::opencourant_solver::{write_opencourant_deck, write_openradioss_starter_deck};
+        use tanit_engine::doc::sim_study::{
+            BoundaryCondition, ConstraintKind, DynamicEventKind, MaterialAssignment, SimMesh, SimWorkspace, SimulationStudy,
+        };
+
+        let mut study = SimulationStudy::new_for_workspace("sim_w".into(), "SIM_OC".into(), SimWorkspace::StructuralFEM, None, Vec::new());
+        study.assign_material(MaterialAssignment {
+            id: "m1".into(),
+            name: "Steel".into(),
+            youngs_modulus_mpa: 210_000.0,
+            poissons_ratio: 0.3,
+            density_kg_m3: 7850.0,
+            yield_strength_mpa: 250.0,
+            ..Default::default()
+        });
+
+        let nodes = vec![
+            [0.0, 0.0, 0.0],
+            [10.0, 0.0, 0.0],
+            [0.0, 10.0, 0.0],
+            [0.0, 0.0, 10.0],
+            [10.0, 10.0, 0.0],
+            [10.0, 0.0, 10.0],
+            [0.0, 10.0, 10.0],
+            [10.0, 10.0, 10.0],
+        ];
+        let mesh = SimMesh {
+            node_count: 8,
+            element_count: 2,
+            element_size: 10.0,
+            nodes,
+            tetrahedra: vec![[0, 1, 2, 3], [4, 5, 6, 7]],
+            surface_tris: vec![[0, 1, 2], [1, 4, 2]],
+            ..Default::default()
+        };
+        study.mesh_data = Some(mesh);
+
+        // 1. CrashImpact Event
+        study.explicit_settings.event_kind = DynamicEventKind::CrashImpact;
+        study.explicit_settings.initial_velocity_ms = [0.0, 0.0, -15.0];
+        study.explicit_settings.rigid_wall_offset_mm = -0.5;
+        study.explicit_settings.rigid_wall_normal = [0.0, 0.0, 1.0];
+
+        let rad1 = write_openradioss_starter_deck(&study);
+        assert!(rad1.contains("/GRNOD/NODE/1"), "must write /GRNOD/NODE/1 for ALL_NODES");
+        assert!(rad1.contains("/INIVEL/TRA/1"), "must write /INIVEL/TRA/1");
+        assert!(rad1.contains("/RWALL/PLANE/1"), "must write /RWALL/PLANE/1");
+        // Verify Card 2 grnod_id is 1 (not 0) on /RWALL/PLANE/1
+        assert!(rad1.contains("         1         0         0         1"), "RWALL must reference grnod_id = 1");
+
+        // 2. ProjectileImpact Event
+        study.explicit_settings.event_kind = DynamicEventKind::ProjectileImpact;
+        study.explicit_settings.initial_velocity_ms = [-20.0, 0.0, 0.0];
+        study.explicit_settings.rigid_wall_normal = [1.0, 0.0, 0.0];
+        study.explicit_settings.rigid_wall_offset_mm = -1.0;
+        let rad2 = write_openradioss_starter_deck(&study);
+        assert!(rad2.contains("/INIVEL/TRA/1"));
+        assert!(rad2.contains("/RWALL/PLANE/1"));
+
+        // 3. ExplosionBlast Event
+        study.explicit_settings.event_kind = DynamicEventKind::ExplosionBlast;
+        study.explicit_settings.blast_tnt_kg = 5.0;
+        study.explicit_settings.blast_origin_mm = [0.0, 0.0, 500.0];
+        let rad3 = write_openradioss_starter_deck(&study);
+        assert!(rad3.contains("/SURF/SEG/1"), "blast event must write exterior surface segment set");
+        assert!(rad3.contains("/PLOAD/1") || rad3.contains("/BLAST/"), "must write blast pressure load cards");
+
+        // 4. ShockImpulse Event
+        study.explicit_settings.event_kind = DynamicEventKind::ShockBlastImpulse;
+        let rad4 = write_openradioss_starter_deck(&study);
+        assert!(rad4.contains("/PLOAD/1") || rad4.contains("/INIVEL/TRA/1"));
+
+        // 5. CrushBuckling Event with Fixed Boundary Conditions
+        study.explicit_settings.event_kind = DynamicEventKind::CrushBuckling;
+        study.constraints.push(BoundaryCondition {
+            id: "fixed1".into(),
+            name: "Fixed Base".into(),
+            kind: ConstraintKind::Fixed,
+            ..Default::default()
+        });
+        let rad5 = write_openradioss_starter_deck(&study);
+        assert!(rad5.contains("/BCS/1"), "crush/buckling event with fixed BC must write /BCS/1");
+        assert!(rad5.contains("/RWALL/PLANE/1"), "crush/buckling event must write rigid wall plane");
+
+        // Verify starter + engine write_opencourant_deck output
+        let combo = write_opencourant_deck(&study);
+        assert!(combo.contains("/RWALL/PLANE/1"));
+    }
+
+    #[test]
     fn ffi_library_detection_and_overlay_jet_color_are_safe() {
         let _ = crate::sim::ffi_gmsh::detect_gmsh_library();
         let _ = crate::sim::ffi_gmsh::detect_nglib_library();
@@ -564,12 +744,7 @@ $EndElements
             body_id: "OffsetBody".into(),
             body_name: "OffsetBody".into(),
             bounds: [100.0, 200.0, 50.0, 140.0, 220.0, 70.0],
-            positions: vec![
-                [100.0, 200.0, 50.0],
-                [140.0, 200.0, 50.0],
-                [140.0, 220.0, 50.0],
-                [100.0, 220.0, 50.0],
-            ],
+            positions: vec![[100.0, 200.0, 50.0], [140.0, 200.0, 50.0], [140.0, 220.0, 50.0], [100.0, 220.0, 50.0]],
             triangles: vec![[0, 1, 2], [0, 2, 3]],
         };
 
@@ -578,8 +753,7 @@ $EndElements
 
         let coarse = generate_body_conforming_mesh(&[surf.clone()], &[], &MeshParams { global_size: 40.0, ..Default::default() }, "Gmsh")
             .expect("coarse mesh");
-        let fine = generate_body_conforming_mesh(&[surf], &[], &MeshParams { global_size: 10.0, ..Default::default() }, "Gmsh")
-            .expect("fine mesh");
+        let fine = generate_body_conforming_mesh(&[surf], &[], &MeshParams { global_size: 10.0, ..Default::default() }, "Gmsh").expect("fine mesh");
 
         assert!(fine.element_count > coarse.element_count, "finer element size must subdivide triangles");
         for node in &fine.nodes {
@@ -644,7 +818,9 @@ points
     fn preview_solver_uses_real_anchor_positions_and_material_stiffness() {
         use crate::sim::mesher::{MeshEngine, MeshParams, MockMeshEngine};
         use crate::sim::solver::{MockPhysicsSolver, PhysicsSolver};
-        use tanit_engine::doc::sim_study::{BoundaryCondition, CadBodyLink, ConstraintKind, LoadCondition, LoadKind, MaterialAssignment, SimWorkspace, SimulationStudy};
+        use tanit_engine::doc::sim_study::{
+            BoundaryCondition, CadBodyLink, ConstraintKind, LoadCondition, LoadKind, MaterialAssignment, SimWorkspace, SimulationStudy,
+        };
 
         let link = CadBodyLink {
             body_id: "Part1".into(),
@@ -726,12 +902,7 @@ points
         assert_eq!(h.app.sim.open_panel, Some(crate::sim::panels::SimTaskPanel::Constraint));
         assert!(crate::sim::panels::apply_task_panel_action(&mut h.app, crate::sim::panels::SimTaskPanel::Constraint, crate::ui_kit::Action::Ok));
         assert_eq!(h.app.sim.open_panel, None);
-        let bc_names: Vec<String> = crate::sim::overlay::active_study(&h.app)
-            .unwrap()
-            .constraints
-            .iter()
-            .map(|c| c.name.clone())
-            .collect();
+        let bc_names: Vec<String> = crate::sim::overlay::active_study(&h.app).unwrap().constraints.iter().map(|c| c.name.clone()).collect();
         assert_eq!(bc_names, vec!["Fixed", "Fixed001"]);
 
         // Opening Force Load opens Load panel with value + reverse direction
@@ -762,8 +933,8 @@ points
 
     #[test]
     fn results_tree_panels_and_user_equation_work_end_to_end() {
-        use tanit_engine::doc::sim_study::SimWorkspace as DocSimWorkspace;
         use crate::sim::solver::SolverBackend;
+        use tanit_engine::doc::sim_study::SimWorkspace as DocSimWorkspace;
 
         let mut h = crate::scenario::Harness::new();
         let _ = crate::sim::create_new_analysis(&mut h.app, DocSimWorkspace::StructuralFEM, None);
@@ -828,7 +999,8 @@ points
         assert!(study_items.iter().any(|i| i.id == "sim.ctx.duplicate_study"));
         assert!(study_items.iter().any(|i| i.id == "sim.ctx.delete_study"));
 
-        let mesh_items = context_menu::items(&h.app, &Target::SimFolder { doc_id: doc_id.clone(), study_id: study_id.clone(), folder_key: "mesh".into() });
+        let mesh_items =
+            context_menu::items(&h.app, &Target::SimFolder { doc_id: doc_id.clone(), study_id: study_id.clone(), folder_key: "mesh".into() });
         assert!(mesh_items.iter().any(|i| i.id == "sim.ctx.toggle_solid_mesh"));
         assert!(mesh_items.iter().any(|i| i.id == "sim.mesh_gmsh"));
 
@@ -956,8 +1128,8 @@ points
 
     #[test]
     fn solver_data_csv_vtk_and_data_spreadsheet_export_work() {
-        use tanit_engine::doc::sim_study::SimWorkspace as DocSimWorkspace;
         use crate::sim::solver::SolverBackend;
+        use tanit_engine::doc::sim_study::SimWorkspace as DocSimWorkspace;
 
         let mut h = crate::scenario::Harness::new();
         let _ = crate::sim::create_new_analysis(&mut h.app, DocSimWorkspace::StructuralFEM, None);
@@ -987,9 +1159,9 @@ points
 
     #[test]
     fn cfd_solver_dedicated_panel_openfoam_case_and_builtin_solve_work() {
-        use tanit_engine::doc::sim_study::{ConstraintKind, SimWorkspace as DocSimWorkspace};
         use crate::sim::panels::SimTaskPanel;
         use crate::sim::solver::SolverBackend;
+        use tanit_engine::doc::sim_study::{ConstraintKind, SimWorkspace as DocSimWorkspace};
 
         let mut h = crate::scenario::Harness::new();
         let _ = crate::sim::create_new_analysis(&mut h.app, DocSimWorkspace::CFD, None);
@@ -1058,11 +1230,9 @@ points
 
     #[test]
     fn opencourant_explicit_panel_crash_and_explosion_solves_work() {
-        use tanit_engine::doc::sim_study::{
-            BlastEquationModel, ConstraintKind, DynamicEventKind, LoadKind, SimWorkspace as DocSimWorkspace,
-        };
         use crate::sim::panels::SimTaskPanel;
         use crate::sim::solver::SolverBackend;
+        use tanit_engine::doc::sim_study::{BlastEquationModel, ConstraintKind, DynamicEventKind, LoadKind, SimWorkspace as DocSimWorkspace};
 
         let mut h = crate::scenario::Harness::new();
         let _ = crate::sim::create_new_analysis(&mut h.app, DocSimWorkspace::StructuralFEM, Some("Explicit Crash / Impact".into()));
@@ -1362,11 +1532,8 @@ points
 
         let mut h = crate::scenario::Harness::new();
         let _ = h.app.run("solid.box", serde_json::json!({"length": 15.0, "width": 15.0, "height": 15.0})).expect("part_a");
-        let _ = h.app.run(
-            "solid.box",
-            serde_json::json!({"length": 20.0, "width": 20.0, "height": 20.0, "origin": [200.0, 0.0, 0.0]}),
-        )
-        .expect("part_b");
+        let _ =
+            h.app.run("solid.box", serde_json::json!({"length": 20.0, "width": 20.0, "height": 20.0, "origin": [200.0, 0.0, 0.0]})).expect("part_b");
         let _ = crate::sim::create_new_analysis(&mut h.app, DocSimWorkspace::StructuralFEM, None);
 
         let part_a_name = {

@@ -4,9 +4,7 @@
 //! under the View Cube so every simulation option window matches, behaves, moves, and docks
 //! identically to native TANIT modeling dialogs.
 
-use tanit_engine::doc::sim_study::{
-    BlastEquationModel, CfdFlowRegime, CfdTurbulenceModel, ConstraintKind, DynamicEventKind, LoadKind,
-};
+use tanit_engine::doc::sim_study::{BlastEquationModel, CfdFlowRegime, CfdTurbulenceModel, ConstraintKind, DynamicEventKind, LoadKind};
 use tanit_theme::Tokens;
 use tanit_ui_kit::BackingTooltipExt as _;
 
@@ -118,11 +116,7 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
                 ConstraintKind::RigidWallImpact => "sim.dynamic_rigid_wall",
                 _ => "sim.fixed_bc",
             },
-            if app.sim.constraint_draft.editing_id.is_some() {
-                "Edit Constraint"
-            } else {
-                "Constraint"
-            },
+            if app.sim.constraint_draft.editing_id.is_some() { "Edit Constraint" } else { "Constraint" },
         ),
         SimTaskPanel::Load => (
             match app.sim.load_draft.kind {
@@ -136,11 +130,7 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
                 LoadKind::ImpactImpulse | LoadKind::DynamicAcceleration => "sim.dynamic_crash_event",
                 LoadKind::Force => "sim.force_load",
             },
-            if app.sim.load_draft.editing_id.is_some() {
-                "Edit Load"
-            } else {
-                "Load"
-            },
+            if app.sim.load_draft.editing_id.is_some() { "Edit Load" } else { "Load" },
         ),
         SimTaskPanel::Mesher => (
             app.sim.mesher_backend.command_id(),
@@ -172,20 +162,11 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
     let spec = tanit_engine::find_command(cmd_id);
     let icon = spec.as_ref().map_or("sim", |s| s.icon);
 
-    let job_panel = matches!(
-        panel,
-        SimTaskPanel::Mesher | SimTaskPanel::Solver | SimTaskPanel::CfdSolver | SimTaskPanel::OpenCourant
-    );
+    let job_panel = matches!(panel, SimTaskPanel::Mesher | SimTaskPanel::Solver | SimTaskPanel::CfdSolver | SimTaskPanel::OpenCourant);
     let job_running_here = job_panel && app.sim.job.running;
 
     let actions = if job_running_here {
-        ToolActions {
-            accept: Some("Kill Process"),
-            cancel: "Cancel",
-            secondary: None,
-            valid: true,
-            applying: false,
-        }
+        ToolActions { accept: Some("Kill Process"), cancel: "Cancel", secondary: None, valid: true, applying: false }
     } else {
         match panel {
             SimTaskPanel::Material => ToolActions {
@@ -221,8 +202,7 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
                 }
             }
             SimTaskPanel::CfdSolver => {
-                let ready = crate::sim::overlay::active_study(app)
-                    .is_some_and(|s| s.mesh_data.is_some() && !s.constraints.is_empty());
+                let ready = crate::sim::overlay::active_study(app).is_some_and(|s| s.mesh_data.is_some() && !s.constraints.is_empty());
                 ToolActions {
                     accept: Some("OK"),
                     cancel: "Cancel",
@@ -232,8 +212,7 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
                 }
             }
             SimTaskPanel::OpenCourant => {
-                let ready = crate::sim::overlay::active_study(app)
-                    .is_some_and(|s| !s.materials.is_empty() && s.mesh_data.is_some());
+                let ready = crate::sim::overlay::active_study(app).is_some_and(|s| !s.materials.is_empty() && s.mesh_data.is_some());
                 ToolActions {
                     accept: Some("OK"),
                     cancel: "Cancel",
@@ -249,13 +228,7 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
                 valid: true,
                 applying: false,
             },
-            SimTaskPanel::SolverData => ToolActions {
-                accept: None,
-                cancel: "Close",
-                secondary: None,
-                valid: true,
-                applying: false,
-            },
+            SimTaskPanel::SolverData => ToolActions { accept: None, cancel: "Close", secondary: None, valid: true, applying: false },
         }
     };
 
@@ -311,31 +284,23 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
                     SimTaskPanel::SolverData => draw_solver_data_body(app, ui),
                 }
             }
-            ui_kit::ComputeStatus {
-                text: None,
-                busy: job_running_here,
-                applying: false,
-            }
+            ui_kit::ComputeStatus { text: None, busy: job_running_here, applying: false }
         });
         closed = did_close;
         action = did_action;
 
         // Edge resize handles (left edge adjusts width, bottom edge adjusts live log/panel height).
         let outer = ui.max_rect();
-        let left_grip = egui::Rect::from_min_max(
-            egui::pos2(outer.left() - 6.0, outer.top() + 8.0),
-            egui::pos2(outer.left() + 4.0, outer.bottom() - 8.0),
-        );
+        let left_grip =
+            egui::Rect::from_min_max(egui::pos2(outer.left() - 6.0, outer.top() + 8.0), egui::pos2(outer.left() + 4.0, outer.bottom() - 8.0));
         let left_resp = ui
             .interact(left_grip, egui::Id::unique(("sim_panel_resize_w", card_key)), egui::Sense::drag())
             .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
         if left_resp.dragged() {
             resize_dx = left_resp.drag_delta().x;
         }
-        let bottom_grip = egui::Rect::from_min_max(
-            egui::pos2(outer.left() + 8.0, outer.bottom() - 4.0),
-            egui::pos2(outer.right() - 8.0, outer.bottom() + 6.0),
-        );
+        let bottom_grip =
+            egui::Rect::from_min_max(egui::pos2(outer.left() + 8.0, outer.bottom() - 4.0), egui::pos2(outer.right() - 8.0, outer.bottom() + 6.0));
         let bottom_resp = ui
             .interact(bottom_grip, egui::Id::unique(("sim_panel_resize_h", card_key)), egui::Sense::drag())
             .on_hover_cursor(egui::CursorIcon::ResizeVertical);
@@ -404,11 +369,7 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
 
 fn format_duration(secs: f32) -> String {
     let total = secs.max(0.0).round() as u64;
-    if total >= 60 {
-        format!("{}m {:02}s", total / 60, total % 60)
-    } else {
-        format!("{:.1}s", secs.max(0.0))
-    }
+    if total >= 60 { format!("{}m {:02}s", total / 60, total % 60) } else { format!("{:.1}s", secs.max(0.0)) }
 }
 
 fn draw_live_job_view(app: &mut SolveApp, ui: &mut egui::Ui) {
@@ -428,33 +389,20 @@ fn draw_live_job_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     };
     ui.add(egui::ProgressBar::new(job.progress).text(bar_text).animate(true));
     ui_kit::value_row(ui, "Elapsed", &format_duration(job.elapsed_secs));
-    ui_kit::value_row(
-        ui,
-        "ETA",
-        &job.eta_secs.map(|e| format!("~{}", format_duration(e))).unwrap_or_else(|| "Estimating…".to_string()),
-    );
+    ui_kit::value_row(ui, "ETA", &job.eta_secs.map(|e| format!("~{}", format_duration(e))).unwrap_or_else(|| "Estimating…".to_string()));
     ui.add_space(t.space_4);
 
     ui_kit::text(ui, "Live Log", ui_kit::Text::Heading("sim_live_job_log_hdr"));
     let log_h = app.sim.panel_log_height.max(120.0);
-    egui::ScrollArea::vertical()
-        .id_salt("sim_live_job_log_scroll")
-        .min_scrolled_height(log_h)
-        .max_height(log_h)
-        .stick_to_bottom(true)
-        .show(ui, |ui| {
+    egui::ScrollArea::vertical().id_salt("sim_live_job_log_scroll").min_scrolled_height(log_h).max_height(log_h).stick_to_bottom(true).show(
+        ui,
+        |ui| {
             ui.set_min_width(ui.available_width());
             for line in &app.sim.job.console_log {
-                ui.add(
-                    egui::Label::new(
-                        egui::RichText::new(line)
-                            .monospace()
-                            .size(10.5),
-                    )
-                    .wrap(),
-                );
+                ui.add(egui::Label::new(egui::RichText::new(line).monospace().size(10.5)).wrap());
             }
-        });
+        },
+    );
 
     // Subtle inline vertical resize bar right under the log area as well.
     let (grip_rect, grip_resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 8.0), egui::Sense::drag());
@@ -528,11 +476,7 @@ pub(crate) fn apply_task_panel_action(app: &mut SolveApp, panel: SimTaskPanel, a
             }
         }
         SimTaskPanel::CfdSolver => {
-            let backend = if app.sim.solver_backend == SolverBackend::Su2 {
-                SolverBackend::Su2
-            } else {
-                SolverBackend::Cfd
-            };
+            let backend = if app.sim.solver_backend == SolverBackend::Su2 { SolverBackend::Su2 } else { SolverBackend::Cfd };
             app.sim.solver_backend = backend;
             if let Err(err) = crate::sim::start_solver_job(app, backend) {
                 app.set_status(err, true);
@@ -570,10 +514,7 @@ fn resolve_selected_material(app: &SolveApp) -> Option<&'static materials::SimMa
             return Some(matched);
         }
     }
-    materials::catalog()
-        .iter()
-        .find(|m| m.id == app.sim.material_selected_id)
-        .or_else(|| materials::catalog().first())
+    materials::catalog().iter().find(|m| m.id == app.sim.material_selected_id).or_else(|| materials::catalog().first())
 }
 
 fn draw_material_body(app: &mut SolveApp, ui: &mut egui::Ui) {
@@ -667,13 +608,7 @@ fn draw_mesher_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
     app.sim.mesher_backend = if engine_idx == 0 { MeshBackend::Netgen } else { MeshBackend::Gmsh };
 
     ui_kit::row(ui, "Max Element Size", |ui| {
-        ui.add(
-            egui::DragValue::new(&mut app.sim.mesh_params.global_size)
-                .range(0.1..=500.0)
-                .speed(0.5)
-                .fixed_decimals(1)
-                .suffix(" mm"),
-        )
+        ui.add(egui::DragValue::new(&mut app.sim.mesh_params.global_size).range(0.1..=500.0).speed(0.5).fixed_decimals(1).suffix(" mm"))
     });
 
     match app.sim.mesher_backend {
@@ -701,11 +636,7 @@ fn draw_mesher_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
             MeshBackend::Netgen => app.preferences.sim_netgen_path.as_str(),
             MeshBackend::Mock => "",
         };
-        let found = crate::sim::mesher::CliMeshEngine::find_binary_configured(
-            app.sim.mesher_backend,
-            &app.preferences.sim_meshers_dir,
-            exe_override,
-        );
+        let found = crate::sim::mesher::CliMeshEngine::find_binary_configured(app.sim.mesher_backend, &app.preferences.sim_meshers_dir, exe_override);
         let label = match found {
             Some(p) => format!("Ready ({})", p.file_name().and_then(|n| n.to_str()).unwrap_or("binary")),
             None => "Not found (Settings → Tools)".to_string(),
@@ -775,9 +706,7 @@ fn draw_netgen_options(app: &mut SolveApp, ui: &mut egui::Ui) {
     }
 
     let mut order_val = app.sim.mesh_params.element_order.max(ng.element_order).clamp(1, 20);
-    ui_kit::row(ui, "Element Order", |ui| {
-        ui.add(egui::DragValue::new(&mut order_val).range(1..=20).speed(1))
-    });
+    ui_kit::row(ui, "Element Order", |ui| ui.add(egui::DragValue::new(&mut order_val).range(1..=20).speed(1)));
     app.sim.mesh_params.element_order = order_val;
     ng.element_order = order_val;
     if order_val >= 2 {
@@ -811,16 +740,12 @@ fn draw_netgen_options(app: &mut SolveApp, ui: &mut egui::Ui) {
         ui_kit::checkbox(ui, "Try hexes", &mut ng.try_hexes);
         ui_kit::checkbox(ui, "Parallel meshing", &mut ng.parallel_meshing);
         if ng.parallel_meshing {
-            ui_kit::row(ui, "Number of threads", |ui| {
-                ui.add(egui::DragValue::new(&mut ng.num_threads).range(1..=128).speed(1))
-            });
+            ui_kit::row(ui, "Number of threads", |ui| ui.add(egui::DragValue::new(&mut ng.num_threads).range(1..=128).speed(1)));
         }
         ui_kit::row(ui, "Min mesh-size", |ui| {
             ui.add(egui::DragValue::new(&mut ng.min_mesh_size).range(0.0..=500.0).speed(0.1).fixed_decimals(2).suffix(" mm"))
         });
-        ui_kit::row(ui, "Mesh-size grading", |ui| {
-            ui.add(egui::DragValue::new(&mut ng.grading).range(0.1..=1.0).speed(0.05).fixed_decimals(2))
-        });
+        ui_kit::row(ui, "Mesh-size grading", |ui| ui.add(egui::DragValue::new(&mut ng.grading).range(0.1..=1.0).speed(0.05).fixed_decimals(2)));
         ui_kit::row(ui, "Curvature safety", |ui| {
             ui.add(egui::DragValue::new(&mut ng.curvature_safety).range(0.1..=10.0).speed(0.1).fixed_decimals(2))
         });
@@ -836,18 +761,12 @@ fn draw_netgen_options(app: &mut SolveApp, ui: &mut egui::Ui) {
 
         ui.add_space(t.space_4);
         ui_kit::text(ui, "Optimization Settings", ui_kit::Text::Heading("sim_ng_opt"));
-        ui_kit::row(ui, "Surface opt steps", |ui| {
-            ui.add(egui::DragValue::new(&mut ng.surface_opt_steps).range(0..=50).speed(1))
-        });
-        ui_kit::row(ui, "Volume opt steps", |ui| {
-            ui.add(egui::DragValue::new(&mut ng.volume_opt_steps).range(0..=50).speed(1))
-        });
+        ui_kit::row(ui, "Surface opt steps", |ui| ui.add(egui::DragValue::new(&mut ng.surface_opt_steps).range(0..=50).speed(1)));
+        ui_kit::row(ui, "Volume opt steps", |ui| ui.add(egui::DragValue::new(&mut ng.volume_opt_steps).range(0..=50).speed(1)));
         ui_kit::row(ui, "Elementsize weight", |ui| {
             ui.add(egui::DragValue::new(&mut ng.element_size_weight).range(0.0..=1.0).speed(0.05).fixed_decimals(2))
         });
-        ui_kit::row(ui, "Worst element measure", |ui| {
-            ui.add(egui::DragValue::new(&mut ng.worst_element_measure).range(1..=20).speed(1))
-        });
+        ui_kit::row(ui, "Worst element measure", |ui| ui.add(egui::DragValue::new(&mut ng.worst_element_measure).range(1..=20).speed(1)));
 
         ui.add_space(t.space_4);
         ui_kit::text(ui, "Bad Elements", ui_kit::Text::Heading("sim_ng_bad"));
@@ -874,9 +793,7 @@ fn draw_netgen_options(app: &mut SolveApp, ui: &mut egui::Ui) {
             ui_kit::checkbox(ui, "Halt on node", &mut ng.debug_halt_node);
             ui_kit::checkbox(ui, "Halt on face", &mut ng.debug_halt_face);
             if ng.debug_halt_face {
-                ui_kit::row(ui, "Face number", |ui| {
-                    ui.add(egui::DragValue::new(&mut ng.debug_halt_face_nr).range(0..=1_000_000))
-                });
+                ui_kit::row(ui, "Face number", |ui| ui.add(egui::DragValue::new(&mut ng.debug_halt_face_nr).range(0..=1_000_000)));
             }
         });
     });
@@ -918,9 +835,7 @@ fn draw_gmsh_options(app: &mut SolveApp, ui: &mut egui::Ui) {
             gm.algo_2d = a.to_string();
         }
 
-        ui_kit::row(ui, "Order (1-5)", |ui| {
-            ui.add(egui::DragValue::new(&mut app.sim.mesh_params.element_order).range(1..=5).speed(1))
-        });
+        ui_kit::row(ui, "Order (1-5)", |ui| ui.add(egui::DragValue::new(&mut app.sim.mesh_params.element_order).range(1..=5).speed(1)));
 
         ui.add_space(t.space_4);
         ui_kit::text(ui, "Element Size", ui_kit::Text::Heading("sim_gmsh_size"));
@@ -944,9 +859,7 @@ fn draw_gmsh_options(app: &mut SolveApp, ui: &mut egui::Ui) {
 
         ui.add_space(t.space_4);
         ui_kit::text(ui, "Smoothing & Optimization", ui_kit::Text::Heading("sim_gmsh_opt"));
-        ui_kit::row(ui, "Smoothing steps", |ui| {
-            ui.add(egui::DragValue::new(&mut gm.smoothing_steps).range(0..=50).speed(1))
-        });
+        ui_kit::row(ui, "Smoothing steps", |ui| ui.add(egui::DragValue::new(&mut gm.smoothing_steps).range(0..=50).speed(1)));
         ui_kit::checkbox(ui, "Optimize tets (-optimize)", &mut gm.optimize);
         if gm.optimize {
             ui_kit::row(ui, "Optimize threshold", |ui| {
@@ -958,25 +871,15 @@ fn draw_gmsh_options(app: &mut SolveApp, ui: &mut egui::Ui) {
 
         ui.add_space(t.space_4);
         ui_kit::text(ui, "Quality & Partitioning", ui_kit::Text::Heading("sim_gmsh_qual"));
-        ui_kit::row(ui, "Swap angle (°)", |ui| {
-            ui.add(egui::DragValue::new(&mut gm.swap_angle_deg).range(0.0..=180.0).speed(1.0).fixed_decimals(1))
-        });
-        ui_kit::row(ui, "Random factor", |ui| {
-            ui.add(egui::DragValue::new(&mut gm.random_factor).range(0.0..=1e-3).speed(1e-9))
-        });
-        ui_kit::row(ui, "1D precision (-epslc1d)", |ui| {
-            ui.add(egui::DragValue::new(&mut gm.eps_lc_1d).range(1e-9..=1e-1).speed(1e-6))
-        });
+        ui_kit::row(ui, "Swap angle (°)", |ui| ui.add(egui::DragValue::new(&mut gm.swap_angle_deg).range(0.0..=180.0).speed(1.0).fixed_decimals(1)));
+        ui_kit::row(ui, "Random factor", |ui| ui.add(egui::DragValue::new(&mut gm.random_factor).range(0.0..=1e-3).speed(1e-9)));
+        ui_kit::row(ui, "1D precision (-epslc1d)", |ui| ui.add(egui::DragValue::new(&mut gm.eps_lc_1d).range(1e-9..=1e-1).speed(1e-6)));
         ui_kit::row(ui, "Smooth ratio (bamg)", |ui| {
             ui.add(egui::DragValue::new(&mut gm.smooth_ratio).range(1.0..=10.0).speed(0.1).fixed_decimals(2))
         });
-        ui_kit::row(ui, "Partitions (-part)", |ui| {
-            ui.add(egui::DragValue::new(&mut gm.num_partitions).range(0..=256).speed(1))
-        });
+        ui_kit::row(ui, "Partitions (-part)", |ui| ui.add(egui::DragValue::new(&mut gm.num_partitions).range(0..=256).speed(1)));
         if gm.num_partitions > 0 {
-            ui_kit::row(ui, "Overlap layers", |ui| {
-                ui.add(egui::DragValue::new(&mut gm.overlap_layers).range(0..=10).speed(1))
-            });
+            ui_kit::row(ui, "Overlap layers", |ui| ui.add(egui::DragValue::new(&mut gm.overlap_layers).range(0..=10).speed(1)));
         }
         ui_kit::text_row(ui, "Background mesh", &mut gm.background_mesh, "optional -bgm file");
 
@@ -1020,9 +923,7 @@ fn draw_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         if ui_kit::action_row(ui, "sim_open_oc_panel", "Open Dedicated OpenCourant Panel →") {
             app.sim.open_panel = Some(SimTaskPanel::OpenCourant);
         }
-    } else if app.sim.solver_backend == SolverBackend::Cfd
-        && ui_kit::action_row(ui, "sim_open_cfd_panel", "Open Dedicated CFD Solver Panel →")
-    {
+    } else if app.sim.solver_backend == SolverBackend::Cfd && ui_kit::action_row(ui, "sim_open_cfd_panel", "Open Dedicated CFD Solver Panel →") {
         app.sim.open_panel = Some(SimTaskPanel::CfdSolver);
     }
 
@@ -1038,11 +939,8 @@ fn draw_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
             SolverBackend::Su2 => app.preferences.sim_su2_path.as_str(),
             SolverBackend::Mock => "",
         };
-        let found = crate::sim::solver::CliPhysicsSolver::find_binary_configured(
-            app.sim.solver_backend,
-            &app.preferences.sim_solvers_dir,
-            exe_override,
-        );
+        let found =
+            crate::sim::solver::CliPhysicsSolver::find_binary_configured(app.sim.solver_backend, &app.preferences.sim_solvers_dir, exe_override);
         let label = match found {
             Some(p) => format!("Ready ({})", p.file_name().and_then(|n| n.to_str()).unwrap_or("binary")),
             None => "Not found (Settings → Tools)".to_string(),
@@ -1096,11 +994,7 @@ fn draw_cfd_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         } else {
             (SolverBackend::Cfd, app.preferences.sim_cfd_path.as_str(), "openfoam", "OpenFOAM CLI")
         };
-        let found = crate::sim::solver::CliPhysicsSolver::find_binary_configured(
-            backend,
-            &app.preferences.sim_solvers_dir,
-            exe_override,
-        );
+        let found = crate::sim::solver::CliPhysicsSolver::find_binary_configured(backend, &app.preferences.sim_solvers_dir, exe_override);
         let label = match found {
             Some(p) => format!("Ready ({})", p.file_name().and_then(|n| n.to_str()).unwrap_or(fallback_name)),
             None => "Not found (Settings → Tools)".to_string(),
@@ -1169,7 +1063,9 @@ fn draw_cfd_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         ui_kit::row(ui, "Max Iterations", |ui| ui.add(egui::DragValue::new(&mut cfg.max_iterations).range(25..=10_000).speed(10)));
         if matches!(cfg.flow_regime, CfdFlowRegime::TransientIncompressible | CfdFlowRegime::Compressible) {
             ui_kit::row(ui, "End Time", |ui| ui.add(egui::DragValue::new(&mut cfg.end_time_s).range(0.001..=1000.0).speed(0.05).suffix(" s")));
-            ui_kit::row(ui, "Time Step", |ui| ui.add(egui::DragValue::new(&mut cfg.time_step_s).range(1e-6..=10.0).speed(0.001).fixed_decimals(4).suffix(" s")));
+            ui_kit::row(ui, "Time Step", |ui| {
+                ui.add(egui::DragValue::new(&mut cfg.time_step_s).range(1e-6..=10.0).speed(0.001).fixed_decimals(4).suffix(" s"))
+            });
         }
         ui_kit::row(ui, "CFL Limit", |ui| ui.add(egui::DragValue::new(&mut cfg.cfl_limit).range(0.05..=5.0).speed(0.05).fixed_decimals(2)));
         ui_kit::row(ui, "Relax (p / U)", |ui| {
@@ -1227,11 +1123,7 @@ fn draw_opencourant_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
     let t = Tokens::get();
     let mut stop_clicked = false;
     if crate::sim::active_study_mut(app).is_none() {
-        crate::sim::create_new_analysis(
-            app,
-            tanit_engine::doc::sim_study::SimWorkspace::StructuralFEM,
-            Some("Explicit Crash / Impact".into()),
-        );
+        crate::sim::create_new_analysis(app, tanit_engine::doc::sim_study::SimWorkspace::StructuralFEM, Some("Explicit Crash / Impact".into()));
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -1269,9 +1161,7 @@ fn draw_opencourant_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
             if let Some(&bm) = BlastEquationModel::ALL.get(bm_idx) {
                 cfg.blast_model = bm;
             }
-            ui_kit::row(ui, "TNT Charge", |ui| {
-                ui.add(egui::DragValue::new(&mut cfg.blast_tnt_kg).range(0.01..=100_000.0).speed(0.25).suffix(" kg"))
-            });
+            ui_kit::row(ui, "TNT Charge", |ui| ui.add(egui::DragValue::new(&mut cfg.blast_tnt_kg).range(0.01..=100_000.0).speed(0.25).suffix(" kg")));
             ui_kit::row(ui, "Detonation (mm)", |ui| {
                 ui.add(egui::DragValue::new(&mut cfg.blast_origin_mm[0]).speed(5.0).prefix("X "));
                 ui.add(egui::DragValue::new(&mut cfg.blast_origin_mm[1]).speed(5.0).prefix("Y "));
@@ -1291,15 +1181,9 @@ fn draw_opencourant_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
 
         ui.add_space(t.space_4);
         ui_kit::text(ui, "Courant Stability & Integration", ui_kit::Text::Heading("sim_oc_cfl"));
-        ui_kit::row(ui, "Duration", |ui| {
-            ui.add(egui::DragValue::new(&mut cfg.end_time_ms).range(0.05..=5000.0).speed(0.5).suffix(" ms"))
-        });
-        ui_kit::row(ui, "CFL Factor", |ui| {
-            ui.add(egui::DragValue::new(&mut cfg.cfl_safety_factor).range(0.1..=0.98).speed(0.02).fixed_decimals(2))
-        });
-        ui_kit::row(ui, "Output Frames", |ui| {
-            ui.add(egui::DragValue::new(&mut cfg.output_frames).range(4..=200).speed(1))
-        });
+        ui_kit::row(ui, "Duration", |ui| ui.add(egui::DragValue::new(&mut cfg.end_time_ms).range(0.05..=5000.0).speed(0.5).suffix(" ms")));
+        ui_kit::row(ui, "CFL Factor", |ui| ui.add(egui::DragValue::new(&mut cfg.cfl_safety_factor).range(0.1..=0.98).speed(0.02).fixed_decimals(2)));
+        ui_kit::row(ui, "Output Frames", |ui| ui.add(egui::DragValue::new(&mut cfg.output_frames).range(4..=200).speed(1)));
         ui_kit::checkbox(ui, "Mass Scaling (min Δt)", &mut cfg.mass_scaling_enabled);
         if cfg.mass_scaling_enabled {
             ui_kit::row(ui, "Target Min Δt", |ui| {
@@ -1313,19 +1197,13 @@ fn draw_opencourant_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
             ui.add(egui::DragValue::new(&mut cfg.bulk_viscosity_linear).range(0.0..=1.0).speed(0.01).fixed_decimals(2));
             ui.add(egui::DragValue::new(&mut cfg.bulk_viscosity_quadratic).range(0.0..=4.0).speed(0.05).fixed_decimals(2));
         });
-        ui_kit::row(ui, "Damping Ratio", |ui| {
-            ui.add(egui::DragValue::new(&mut cfg.damping_ratio).range(0.0..=1.0).speed(0.01).fixed_decimals(2))
-        });
+        ui_kit::row(ui, "Damping Ratio", |ui| ui.add(egui::DragValue::new(&mut cfg.damping_ratio).range(0.0..=1.0).speed(0.01).fixed_decimals(2)));
 
         ui.add_space(t.space_4);
         egui::CollapsingHeader::new("Advanced (OpenCourant)").id_salt("sim_oc_advanced").default_open(false).show(ui, |ui| {
             ui_kit::text(ui, "Execution & Precision", ui_kit::Text::Heading("sim_oc_exec"));
-            ui_kit::row(ui, "SMP Threads (-nt)", |ui| {
-                ui.add(egui::DragValue::new(&mut cfg.num_threads).range(1..=128).speed(1))
-            });
-            ui_kit::row(ui, "SPMD Domains (-np)", |ui| {
-                ui.add(egui::DragValue::new(&mut cfg.num_domains).range(1..=256).speed(1))
-            });
+            ui_kit::row(ui, "SMP Threads (-nt)", |ui| ui.add(egui::DragValue::new(&mut cfg.num_threads).range(1..=128).speed(1)));
+            ui_kit::row(ui, "SPMD Domains (-np)", |ui| ui.add(egui::DragValue::new(&mut cfg.num_domains).range(1..=256).speed(1)));
             ui_kit::checkbox(ui, "Single Precision (_sp)", &mut cfg.single_precision);
             ui_kit::checkbox(ui, "Run Starter Only (-check)", &mut cfg.starter_only);
             ui_kit::checkbox(ui, "Disable Error Trapping (-notrap)", &mut cfg.disable_error_trapping);
@@ -1338,9 +1216,7 @@ fn draw_opencourant_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
 
             ui.add_space(t.space_4);
             ui_kit::text(ui, "Rigid Wall & Noise", ui_kit::Text::Heading("sim_oc_rwall"));
-            ui_kit::row(ui, "Wall Offset (mm)", |ui| {
-                ui.add(egui::DragValue::new(&mut cfg.rigid_wall_offset_mm).speed(1.0))
-            });
+            ui_kit::row(ui, "Wall Offset (mm)", |ui| ui.add(egui::DragValue::new(&mut cfg.rigid_wall_offset_mm).speed(1.0)));
             ui_kit::row(ui, "Wall Normal", |ui| {
                 ui.add(egui::DragValue::new(&mut cfg.rigid_wall_normal[0]).speed(0.1).prefix("X "));
                 ui.add(egui::DragValue::new(&mut cfg.rigid_wall_normal[1]).speed(0.1).prefix("Y "));
@@ -1350,9 +1226,7 @@ fn draw_opencourant_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
                 ui.add(egui::DragValue::new(&mut cfg.random_noise).range(0.0..=1.0).speed(1e-4).fixed_decimals(5))
             });
             if cfg.random_noise > 0.0 {
-                ui_kit::row(ui, "Noise Seed (-rseed)", |ui| {
-                    ui.add(egui::DragValue::new(&mut cfg.random_seed).speed(1.0))
-                });
+                ui_kit::row(ui, "Noise Seed (-rseed)", |ui| ui.add(egui::DragValue::new(&mut cfg.random_seed).speed(1.0)));
             }
         });
 
@@ -1453,11 +1327,7 @@ fn default_unit_for_load(kind: LoadKind) -> &'static str {
     }
 }
 
-fn draw_geom_refs_section(
-    app: &mut SolveApp,
-    ui: &mut egui::Ui,
-    is_load: bool,
-) {
+fn draw_geom_refs_section(app: &mut SolveApp, ui: &mut egui::Ui, is_load: bool) {
     let t = Tokens::get();
     ui.add_space(t.space_4);
     ui_kit::text(ui, "Geometry References", ui_kit::Text::Heading("sim_refs_heading"));
@@ -1663,13 +1533,7 @@ fn draw_load_body(app: &mut SolveApp, ui: &mut egui::Ui) {
 
     let unit_suffix = format!(" {}", app.sim.load_draft.unit);
     ui_kit::row(ui, "Value", |ui| {
-        ui.add(
-            egui::DragValue::new(&mut app.sim.load_draft.magnitude)
-                .range(0.0..=1.0e9)
-                .speed(10.0)
-                .fixed_decimals(1)
-                .suffix(unit_suffix),
-        )
+        ui.add(egui::DragValue::new(&mut app.sim.load_draft.magnitude).range(0.0..=1.0e9).speed(10.0).fixed_decimals(1).suffix(unit_suffix))
     });
 
     if matches!(app.sim.load_draft.kind, LoadKind::ImpactImpulse | LoadKind::BlastWave | LoadKind::DynamicAcceleration) {
@@ -1747,11 +1611,7 @@ fn draw_show_result_body(app: &mut SolveApp, ui: &mut egui::Ui) {
     };
 
     ui_kit::text(ui, "Result Type", ui_kit::Text::Heading("sim_res_type"));
-    let active_name = app
-        .sim
-        .active_result_field
-        .clone()
-        .or_else(|| results.fields.first().map(|f| f.name.clone()));
+    let active_name = app.sim.active_result_field.clone().or_else(|| results.fields.first().map(|f| f.name.clone()));
 
     let mut none_selected = !app.sim.show_results_contour;
     if ui.radio(none_selected, "None").clicked() {
@@ -1771,12 +1631,8 @@ fn draw_show_result_body(app: &mut SolveApp, ui: &mut egui::Ui) {
         app.sim.show_results_contour = true;
     }
 
-    let active_field = app
-        .sim
-        .active_result_field
-        .as_deref()
-        .and_then(|n| results.fields.iter().find(|f| f.name == n))
-        .or_else(|| results.fields.first());
+    let active_field =
+        app.sim.active_result_field.as_deref().and_then(|n| results.fields.iter().find(|f| f.name == n)).or_else(|| results.fields.first());
 
     if let Some(field) = active_field {
         ui.add_space(t.space_4);
@@ -1794,12 +1650,8 @@ fn draw_show_result_body(app: &mut SolveApp, ui: &mut egui::Ui) {
     let max_w = app.sim.warp_max.max(1.0);
     let min_w = app.sim.warp_min.min(max_w - 0.1);
     ui_kit::row(ui, "Scale", |ui| ui_kit::slider(ui, &mut app.sim.warp_factor, min_w..=max_w, ui_kit::Slider::default()));
-    ui_kit::row(ui, "Factor", |ui| {
-        ui.add(egui::DragValue::new(&mut app.sim.warp_factor).range(0.0..=10_000.0).speed(0.5).fixed_decimals(2))
-    });
-    ui_kit::row(ui, "Slider maximum", |ui| {
-        ui.add(egui::DragValue::new(&mut app.sim.warp_max).range(1.0..=10_000.0).speed(1.0).fixed_decimals(1))
-    });
+    ui_kit::row(ui, "Factor", |ui| ui.add(egui::DragValue::new(&mut app.sim.warp_factor).range(0.0..=10_000.0).speed(0.5).fixed_decimals(2)));
+    ui_kit::row(ui, "Slider maximum", |ui| ui.add(egui::DragValue::new(&mut app.sim.warp_max).range(1.0..=10_000.0).speed(1.0).fixed_decimals(1)));
 
     ui.add_space(t.space_6);
     ui_kit::text(ui, "Animation Control", ui_kit::Text::Heading("sim_res_anim"));
@@ -1814,6 +1666,17 @@ fn draw_show_result_body(app: &mut SolveApp, ui: &mut egui::Ui) {
             app.sim.anim_half_cycle = true;
         }
     });
+    ui_kit::checkbox(ui, "Dynamic contour colors", &mut app.sim.dynamic_contour_colors);
+    if let Some(results) = study.results.as_ref() {
+        if results.frames.len() > 1 {
+            let max_idx = results.frames.len() - 1;
+            app.sim.active_frame_idx = app.sim.active_frame_idx.min(max_idx);
+            let time_ms = results.frames[app.sim.active_frame_idx].time_ms;
+            ui_kit::row(ui, "Frame Scrubber", |ui| {
+                ui.add(egui::Slider::new(&mut app.sim.active_frame_idx, 0..=max_idx).text(format!("t = {:.2} ms", time_ms)))
+            });
+        }
+    }
     let anim_label = if app.sim.anim_playing { "Stop Animation" } else { "Start Animation" };
     if ui_kit::action_row(ui, "sim_anim_toggle", anim_label) {
         app.sim.anim_playing = !app.sim.anim_playing;
@@ -1832,11 +1695,7 @@ fn draw_show_result_body(app: &mut SolveApp, ui: &mut egui::Ui) {
             app.set_status(err, true);
         }
     }
-    let hints_label = if app.sim.show_equation_hints {
-        "▼ Hints User-Defined Equations"
-    } else {
-        "▶ Hints User-Defined Equations"
-    };
+    let hints_label = if app.sim.show_equation_hints { "▼ Hints User-Defined Equations" } else { "▶ Hints User-Defined Equations" };
     if ui_kit::button(ui, hints_label, ui_kit::Button::Ghost).clicked() {
         app.sim.show_equation_hints = !app.sim.show_equation_hints;
     }
@@ -1878,12 +1737,7 @@ fn draw_pipeline_body(app: &mut SolveApp, ui: &mut egui::Ui) {
 
     let field_names: Vec<&str> = results.fields.iter().map(|f| f.name.as_str()).collect();
     if !field_names.is_empty() {
-        let mut f_idx = app
-            .sim
-            .active_result_field
-            .as_deref()
-            .and_then(|n| field_names.iter().position(|&fnm| fnm == n))
-            .unwrap_or(0);
+        let mut f_idx = app.sim.active_result_field.as_deref().and_then(|n| field_names.iter().position(|&fnm| fnm == n)).unwrap_or(0);
         ui_kit::choice_row(ui, "Field", "sim_pipe_field", &mut f_idx, &field_names);
         if let Some(&chosen) = field_names.get(f_idx) {
             app.sim.active_result_field = Some(chosen.to_string());
@@ -2025,18 +1879,10 @@ fn draw_solver_data_body(app: &mut SolveApp, ui: &mut egui::Ui) {
     }
 
     let (content, ext, raw_label) = if app.sim.solver_data_tab == 0 {
-        let txt = if results.dat_text.trim().is_empty() {
-            "Solver produced no .dat text output."
-        } else {
-            results.dat_text.as_str()
-        };
+        let txt = if results.dat_text.trim().is_empty() { "Solver produced no .dat text output." } else { results.dat_text.as_str() };
         (txt, "dat", "Save .dat…")
     } else {
-        let txt = if results.inp_text.trim().is_empty() {
-            "No input deck recorded."
-        } else {
-            results.inp_text.as_str()
-        };
+        let txt = if results.inp_text.trim().is_empty() { "No input deck recorded." } else { results.inp_text.as_str() };
         (txt, "inp", "Save .inp…")
     };
 
@@ -2075,12 +1921,7 @@ fn draw_histogram_window(app: &mut SolveApp, ctx: &egui::Context) {
         app.sim.show_histogram = false;
         return;
     };
-    let field = app
-        .sim
-        .active_result_field
-        .as_deref()
-        .and_then(|n| results.fields.iter().find(|f| f.name == n))
-        .or_else(|| results.fields.first());
+    let field = app.sim.active_result_field.as_deref().and_then(|n| results.fields.iter().find(|f| f.name == n)).or_else(|| results.fields.first());
     let Some(field) = field else {
         return;
     };
@@ -2094,11 +1935,7 @@ fn draw_histogram_window(app: &mut SolveApp, ctx: &egui::Context) {
             let vals: Vec<f64> = if !field.values.is_empty() {
                 field.values.clone()
             } else {
-                field
-                    .normalized_values
-                    .iter()
-                    .map(|&n| field.min_val + f64::from(n) * (field.max_val - field.min_val))
-                    .collect()
+                field.normalized_values.iter().map(|&n| field.min_val + f64::from(n) * (field.max_val - field.min_val)).collect()
             };
             if vals.is_empty() {
                 ui_kit::value_row(ui, "Status", "No nodal values");
@@ -2176,9 +2013,27 @@ fn draw_histogram_window(app: &mut SolveApp, ctx: &egui::Context) {
             }
 
             // X-axis min/mid/max labels.
-            painter.text(egui::pos2(plot.left(), plot.bottom() + 6.0), egui::Align2::LEFT_TOP, format!("{mn:.2}"), egui::FontId::proportional(10.0), t.text_dim);
-            painter.text(egui::pos2(plot.center().x, plot.bottom() + 6.0), egui::Align2::CENTER_TOP, format!("{:.2} {}", (mn + mx) * 0.5, field.unit), egui::FontId::proportional(10.0), t.text_dim);
-            painter.text(egui::pos2(plot.right(), plot.bottom() + 6.0), egui::Align2::RIGHT_TOP, format!("{mx:.2}"), egui::FontId::proportional(10.0), t.text_dim);
+            painter.text(
+                egui::pos2(plot.left(), plot.bottom() + 6.0),
+                egui::Align2::LEFT_TOP,
+                format!("{mn:.2}"),
+                egui::FontId::proportional(10.0),
+                t.text_dim,
+            );
+            painter.text(
+                egui::pos2(plot.center().x, plot.bottom() + 6.0),
+                egui::Align2::CENTER_TOP,
+                format!("{:.2} {}", (mn + mx) * 0.5, field.unit),
+                egui::FontId::proportional(10.0),
+                t.text_dim,
+            );
+            painter.text(
+                egui::pos2(plot.right(), plot.bottom() + 6.0),
+                egui::Align2::RIGHT_TOP,
+                format!("{mx:.2}"),
+                egui::FontId::proportional(10.0),
+                t.text_dim,
+            );
 
             if let Some((_, c, lo, hi)) = hovered_bin {
                 painter.text(
@@ -2229,12 +2084,7 @@ fn field_node_value(field: &tanit_engine::doc::sim_study::ResultField, idx: usiz
         .values
         .get(idx)
         .copied()
-        .or_else(|| {
-            field
-                .normalized_values
-                .get(idx)
-                .map(|&n| field.min_val + f64::from(n) * (field.max_val - field.min_val))
-        })
+        .or_else(|| field.normalized_values.get(idx).map(|&n| field.min_val + f64::from(n) * (field.max_val - field.min_val)))
         .unwrap_or(0.0)
 }
 
@@ -2262,8 +2112,7 @@ fn draw_solver_data_table_grid(
             }
             let p = nodes[i];
             let node_str = (i + 1).to_string();
-            node_str.contains(&filter)
-                || format!("{:.2} {:.2} {:.2}", p[0], p[1], p[2]).contains(&filter)
+            node_str.contains(&filter) || format!("{:.2} {:.2} {:.2}", p[0], p[1], p[2]).contains(&filter)
         })
         .collect();
 
@@ -2275,22 +2124,14 @@ fn draw_solver_data_table_grid(
                 1 => nodes[a][0],
                 2 => nodes[a][1],
                 3 => nodes[a][2],
-                c => results
-                    .fields
-                    .get(c - 4)
-                    .map(|f| field_node_value(f, a))
-                    .unwrap_or(0.0),
+                c => results.fields.get(c - 4).map(|f| field_node_value(f, a)).unwrap_or(0.0),
             };
             let vb = match sort_col {
                 0 => (b + 1) as f64,
                 1 => nodes[b][0],
                 2 => nodes[b][1],
                 3 => nodes[b][2],
-                c => results
-                    .fields
-                    .get(c - 4)
-                    .map(|f| field_node_value(f, b))
-                    .unwrap_or(0.0),
+                c => results.fields.get(c - 4).map(|f| field_node_value(f, b)).unwrap_or(0.0),
             };
             let ord = va.partial_cmp(&vb).unwrap_or(std::cmp::Ordering::Equal);
             if desc { ord.reverse() } else { ord }
@@ -2315,46 +2156,35 @@ fn draw_solver_data_table_grid(
     };
 
     egui::ScrollArea::both().max_height(max_height).show(ui, |ui| {
-        egui::Grid::new(grid_id)
-            .striped(true)
-            .spacing([12.0, 4.0])
-            .min_col_width(64.0)
-            .show(ui, |ui| {
-                for (ci, header) in col_headers.iter().enumerate() {
-                    let arrow = if app.sim.solver_data_sort_col == Some(ci) {
-                        if app.sim.solver_data_sort_desc { " ▼" } else { " ▲" }
+        egui::Grid::new(grid_id).striped(true).spacing([12.0, 4.0]).min_col_width(64.0).show(ui, |ui| {
+            for (ci, header) in col_headers.iter().enumerate() {
+                let arrow = if app.sim.solver_data_sort_col == Some(ci) { if app.sim.solver_data_sort_desc { " ▼" } else { " ▲" } } else { "" };
+                let btn_label = format!("{header}{arrow}");
+                let resp = ui.add(egui::Button::new(egui::RichText::new(btn_label).strong().size(11.5).color(t.text)).frame(false));
+                if resp.clicked() {
+                    if app.sim.solver_data_sort_col == Some(ci) {
+                        app.sim.solver_data_sort_desc = !app.sim.solver_data_sort_desc;
                     } else {
-                        ""
-                    };
-                    let btn_label = format!("{header}{arrow}");
-                    let resp = ui.add(
-                        egui::Button::new(egui::RichText::new(btn_label).strong().size(11.5).color(t.text))
-                            .frame(false),
-                    );
-                    if resp.clicked() {
-                        if app.sim.solver_data_sort_col == Some(ci) {
-                            app.sim.solver_data_sort_desc = !app.sim.solver_data_sort_desc;
-                        } else {
-                            app.sim.solver_data_sort_col = Some(ci);
-                            app.sim.solver_data_sort_desc = ci >= 4;
-                        }
+                        app.sim.solver_data_sort_col = Some(ci);
+                        app.sim.solver_data_sort_desc = ci >= 4;
                     }
+                }
+            }
+            ui.end_row();
+
+            for &idx in &row_indices {
+                let p = nodes[idx];
+                ui.label(egui::RichText::new(format!("{}", idx + 1)).monospace().size(11.0).color(t.text));
+                ui.label(egui::RichText::new(format!("{:.3}", p[0])).monospace().size(11.0).color(t.text_dim));
+                ui.label(egui::RichText::new(format!("{:.3}", p[1])).monospace().size(11.0).color(t.text_dim));
+                ui.label(egui::RichText::new(format!("{:.3}", p[2])).monospace().size(11.0).color(t.text_dim));
+                for f in &results.fields {
+                    let v = field_node_value(f, idx);
+                    ui.label(egui::RichText::new(format!("{v:.4}")).monospace().size(11.0).color(t.text));
                 }
                 ui.end_row();
-
-                for &idx in &row_indices {
-                    let p = nodes[idx];
-                    ui.label(egui::RichText::new(format!("{}", idx + 1)).monospace().size(11.0).color(t.text));
-                    ui.label(egui::RichText::new(format!("{:.3}", p[0])).monospace().size(11.0).color(t.text_dim));
-                    ui.label(egui::RichText::new(format!("{:.3}", p[1])).monospace().size(11.0).color(t.text_dim));
-                    ui.label(egui::RichText::new(format!("{:.3}", p[2])).monospace().size(11.0).color(t.text_dim));
-                    for f in &results.fields {
-                        let v = field_node_value(f, idx);
-                        ui.label(egui::RichText::new(format!("{v:.4}")).monospace().size(11.0).color(t.text));
-                    }
-                    ui.end_row();
-                }
-            });
+            }
+        });
     });
 
     if row_indices.len() < total_matched {
@@ -2414,11 +2244,7 @@ fn draw_solver_data_window(app: &mut SolveApp, ctx: &egui::Context) {
                 if app.sim.solver_data_win_tab == 0 {
                     ui.separator();
                     ui.label(egui::RichText::new("Filter:").small().color(t.text_dim));
-                    ui.add(
-                        egui::TextEdit::singleline(&mut app.sim.solver_data_search)
-                            .desired_width(140.0)
-                            .hint_text("Node # or coord"),
-                    );
+                    ui.add(egui::TextEdit::singleline(&mut app.sim.solver_data_search).desired_width(140.0).hint_text("Node # or coord"));
                 }
             });
             ui.add_space(t.space_4);
@@ -2442,55 +2268,44 @@ fn draw_solver_data_window(app: &mut SolveApp, ctx: &egui::Context) {
                 1 => {
                     ui_kit::text(ui, "Result Field Statistics", ui_kit::Text::Heading("sim_dat_win_stats"));
                     egui::ScrollArea::both().max_height(340.0).show(ui, |ui| {
-                        egui::Grid::new("sc_sim_dat_stats_grid")
-                            .striped(true)
-                            .spacing([16.0, 5.0])
-                            .show(ui, |ui| {
-                                for h in ["Field", "Unit", "Min", "Mean", "Max", "Peak Node"] {
-                                    ui.label(egui::RichText::new(h).strong().size(12.0).color(t.text));
-                                }
-                                ui.end_row();
-                                let n_nodes = study.mesh_data.as_ref().map(|m| m.nodes.len()).unwrap_or(0);
-                                for field in &results.fields {
-                                    let mut sum = 0.0_f64;
-                                    let mut cnt = 0usize;
-                                    let mut peak_node = 1usize;
-                                    let mut peak_val = f64::NEG_INFINITY;
-                                    for i in 0..n_nodes {
-                                        let v = field_node_value(field, i);
-                                        sum += v;
-                                        cnt += 1;
-                                        if v > peak_val {
-                                            peak_val = v;
-                                            peak_node = i + 1;
-                                        }
+                        egui::Grid::new("sc_sim_dat_stats_grid").striped(true).spacing([16.0, 5.0]).show(ui, |ui| {
+                            for h in ["Field", "Unit", "Min", "Mean", "Max", "Peak Node"] {
+                                ui.label(egui::RichText::new(h).strong().size(12.0).color(t.text));
+                            }
+                            ui.end_row();
+                            let n_nodes = study.mesh_data.as_ref().map(|m| m.nodes.len()).unwrap_or(0);
+                            for field in &results.fields {
+                                let mut sum = 0.0_f64;
+                                let mut cnt = 0usize;
+                                let mut peak_node = 1usize;
+                                let mut peak_val = f64::NEG_INFINITY;
+                                for i in 0..n_nodes {
+                                    let v = field_node_value(field, i);
+                                    sum += v;
+                                    cnt += 1;
+                                    if v > peak_val {
+                                        peak_val = v;
+                                        peak_node = i + 1;
                                     }
-                                    let mean = if cnt > 0 { sum / (cnt as f64) } else { 0.0 };
-                                    ui.label(egui::RichText::new(&field.name).size(11.5).color(t.text));
-                                    ui.label(egui::RichText::new(&field.unit).size(11.5).color(t.text_dim));
-                                    ui.label(egui::RichText::new(format!("{:.4}", field.min_val)).monospace().size(11.5).color(t.text));
-                                    ui.label(egui::RichText::new(format!("{mean:.4}")).monospace().size(11.5).color(t.text));
-                                    ui.label(egui::RichText::new(format!("{:.4}", field.max_val)).monospace().size(11.5).color(t.text));
-                                    ui.label(egui::RichText::new(format!("#{peak_node}")).monospace().size(11.5).color(t.accent));
-                                    ui.end_row();
                                 }
-                            });
+                                let mean = if cnt > 0 { sum / (cnt as f64) } else { 0.0 };
+                                ui.label(egui::RichText::new(&field.name).size(11.5).color(t.text));
+                                ui.label(egui::RichText::new(&field.unit).size(11.5).color(t.text_dim));
+                                ui.label(egui::RichText::new(format!("{:.4}", field.min_val)).monospace().size(11.5).color(t.text));
+                                ui.label(egui::RichText::new(format!("{mean:.4}")).monospace().size(11.5).color(t.text));
+                                ui.label(egui::RichText::new(format!("{:.4}", field.max_val)).monospace().size(11.5).color(t.text));
+                                ui.label(egui::RichText::new(format!("#{peak_node}")).monospace().size(11.5).color(t.accent));
+                                ui.end_row();
+                            }
+                        });
                     });
                 }
                 tab => {
                     let (content, ext, save_label) = if tab == 2 {
-                        let txt = if results.dat_text.trim().is_empty() {
-                            "Solver produced no .dat text output."
-                        } else {
-                            results.dat_text.as_str()
-                        };
+                        let txt = if results.dat_text.trim().is_empty() { "Solver produced no .dat text output." } else { results.dat_text.as_str() };
                         (txt, "dat", "Save .dat…")
                     } else {
-                        let txt = if results.inp_text.trim().is_empty() {
-                            "No input deck recorded."
-                        } else {
-                            results.inp_text.as_str()
-                        };
+                        let txt = if results.inp_text.trim().is_empty() { "No input deck recorded." } else { results.inp_text.as_str() };
                         (txt, "inp", "Save .inp…")
                     };
                     ui.horizontal(|ui| {
@@ -2505,8 +2320,7 @@ fn draw_solver_data_window(app: &mut SolveApp, ctx: &egui::Context) {
                     ui.add_space(t.space_4);
                     egui::ScrollArea::both().max_height(360.0).show(ui, |ui| {
                         ui.add(
-                            egui::Label::new(egui::RichText::new(content).monospace().size(11.0).color(t.text))
-                                .wrap_mode(egui::TextWrapMode::Extend),
+                            egui::Label::new(egui::RichText::new(content).monospace().size(11.0).color(t.text)).wrap_mode(egui::TextWrapMode::Extend),
                         );
                     });
                 }
@@ -2550,9 +2364,7 @@ fn draw_solver_data_window(app: &mut SolveApp, ctx: &egui::Context) {
             }
         });
     }
-    if open_data_clicked
-        && let Err(err) = crate::sim::copy_results_to_data_spreadsheet(app)
-    {
+    if open_data_clicked && let Err(err) = crate::sim::copy_results_to_data_spreadsheet(app) {
         app.set_status(err, true);
     }
 
@@ -2606,28 +2418,16 @@ pub fn draw_stale_geometry_toast(app: &mut SolveApp, ctx: &egui::Context) {
                 ui.horizontal(|ui| {
                     let (icon_rect, _) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
                     crate::icons::paint_icon(ui.painter(), icon_rect, "refresh", 1.0);
-                    ui.label(
-                        egui::RichText::new(format!("{} Out of Date", study.name))
-                            .strong()
-                            .size(t.font_label)
-                            .color(t.text),
-                    );
+                    ui.label(egui::RichText::new(format!("{} Out of Date", study.name)).strong().size(t.font_label).color(t.text));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let x_btn = ui.add(
-                            egui::Button::new(egui::RichText::new("×").size(14.0).color(t.text_dim))
-                                .frame(false),
-                        );
+                        let x_btn = ui.add(egui::Button::new(egui::RichText::new("×").size(14.0).color(t.text_dim)).frame(false));
                         if x_btn.backing_on_hover_text("Dismiss").clicked() {
                             dismiss_clicked = true;
                         }
                     });
                 });
                 ui.add_space(t.space_4);
-                ui.label(
-                    egui::RichText::new("CAD geometry changed. Update this study or clone into a new study.")
-                        .small()
-                        .color(t.text_dim),
-                );
+                ui.label(egui::RichText::new("CAD geometry changed. Update this study or clone into a new study.").small().color(t.text_dim));
                 ui.add_space(t.space_8);
                 ui.horizontal(|ui| {
                     if ui_kit::button(ui, "Update SIM", ui_kit::Button::Primary)
@@ -2654,9 +2454,7 @@ pub fn draw_stale_geometry_toast(app: &mut SolveApp, ctx: &egui::Context) {
         if let Err(err) = crate::sim::update_active_study_from_cad(app) {
             app.set_status(err, true);
         }
-    } else if new_sim_clicked
-        && let Err(err) = crate::sim::clone_and_update_study_from_cad(app)
-    {
+    } else if new_sim_clicked && let Err(err) = crate::sim::clone_and_update_study_from_cad(app) {
         app.set_status(err, true);
     }
 }

@@ -320,11 +320,7 @@ pub fn buttons(app: &SolveApp, tab: &str, panel: &str, cmds: &[&'static CommandS
     let mut result = match app.toolbar_custom.panels.get(&key(tab, panel)) {
         Some(ids) => {
             let found: Vec<_> = ids.iter().filter_map(|id| find_command(id)).collect();
-            if found.is_empty() && !cmds.is_empty() {
-                cmds.iter().take(promoted).copied().collect()
-            } else {
-                found
-            }
+            if found.is_empty() && !cmds.is_empty() { cmds.iter().take(promoted).copied().collect() } else { found }
         }
         None => {
             let mut out: Vec<_> = cmds.iter().take(promoted).copied().collect();

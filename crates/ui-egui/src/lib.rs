@@ -209,8 +209,6 @@ pub mod log_window;
 mod measurement_ui_tests;
 #[cfg(test)]
 mod menu_tests;
-#[cfg(test)]
-mod sim_tests;
 pub(crate) mod mesh_lod;
 pub mod mesh_units;
 pub mod messages;
@@ -231,6 +229,8 @@ mod perf_big_tests;
 mod prompt_cards_tests;
 #[cfg(test)]
 mod scale_tests;
+#[cfg(test)]
+mod sim_tests;
 #[cfg(test)]
 mod surface_clamp_tests;
 #[cfg(test)]
@@ -424,11 +424,11 @@ pub mod settings_profiles;
 mod settings_profiles_tests;
 pub mod sheet_rule_library;
 pub(crate) mod sheet_views;
-pub(crate) mod sim;
 pub mod shell;
 #[cfg(test)]
 mod shell_face_sketch_ui_tests;
 pub mod shortcut_box;
+pub(crate) mod sim;
 pub mod sketch3d;
 #[cfg(test)]
 mod sketch3d_frame_ui_tests;

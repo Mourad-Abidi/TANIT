@@ -28,7 +28,6 @@ macro_rules! planned {
 }
 
 pub mod also_export;
-pub mod sim;
 pub(crate) mod annotation;
 pub(crate) mod annotation_check;
 pub(crate) mod annotation_mode;
@@ -40,6 +39,7 @@ mod board_import;
 mod board_layers;
 mod bom;
 pub(crate) mod browser;
+pub mod sim;
 pub use browser::camera_of as named_view_camera;
 mod cell_grid;
 pub(crate) mod clearance;

@@ -96,14 +96,7 @@ pub enum SimWorkspace {
 }
 
 impl SimWorkspace {
-    pub const ALL: [Self; 6] = [
-        Self::Structural,
-        Self::Cfd,
-        Self::Thermal,
-        Self::Em,
-        Self::Multiphysics,
-        Self::Post,
-    ];
+    pub const ALL: [Self; 6] = [Self::Structural, Self::Cfd, Self::Thermal, Self::Em, Self::Multiphysics, Self::Post];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -229,9 +222,7 @@ pub fn tab_label(tab: &str) -> &str {
         "DRAWING ANNOTATE" => "Annotate",
         "DRAWING PARTS" => "Parts & Tables",
         "DRAWING REVIEW" => "Review",
-        _ => tab.strip_prefix("RENDER ")
-            .or_else(|| tab.strip_prefix("SIM "))
-            .unwrap_or(tab),
+        _ => tab.strip_prefix("RENDER ").or_else(|| tab.strip_prefix("SIM ")).unwrap_or(tab),
     }
 }
 
@@ -1564,8 +1555,18 @@ pub const SECTIONS: &[Section] = &[
     Section { tab: "WELDMENTS", panel: "CONFIGURE", promoted: 2, ids: CONFIGURE },
     // SIM Sections
     Section { tab: "SIM MODEL", panel: "ANALYSIS", promoted: 2, ids: &["sim.new_analysis", "sim.cfd_setup"] },
-    Section { tab: "SIM MODEL", panel: "MATERIALS", promoted: 4, ids: &["sim.solid_material", "sim.non_linear_mechanical_material", "sim.reinforced_material", "sim.material_editor", "sim.fluid_material"] },
-    Section { tab: "SIM MODEL", panel: "GEOMETRY", promoted: 4, ids: &["sim.beam_cross_section", "sim.beam_rotation", "sim.shell_plate_thickness", "sim.fluid_section_1d"] },
+    Section {
+        tab: "SIM MODEL",
+        panel: "MATERIALS",
+        promoted: 4,
+        ids: &["sim.solid_material", "sim.non_linear_mechanical_material", "sim.reinforced_material", "sim.material_editor", "sim.fluid_material"],
+    },
+    Section {
+        tab: "SIM MODEL",
+        panel: "GEOMETRY",
+        promoted: 4,
+        ids: &["sim.beam_cross_section", "sim.beam_rotation", "sim.shell_plate_thickness", "sim.fluid_section_1d"],
+    },
     Section { tab: "SIM MODEL", panel: "FEATURES", promoted: 3, ids: &["sim.plane_mpc", "sim.section_print_feature", "sim.local_coordinate_system"] },
     Section { tab: "SIM CONSTRAINTS", panel: "SUPPORT", promoted: 3, ids: &["sim.fixed_bc", "sim.displacement_bc", "sim.rigid_body_constraint"] },
     Section { tab: "SIM CONSTRAINTS", panel: "CONTACT", promoted: 3, ids: &["sim.contact_constraint", "sim.tie_constraint", "sim.spring_bc"] },
@@ -1574,7 +1575,12 @@ pub const SECTIONS: &[Section] = &[
     Section { tab: "SIM LOADS", panel: "BODY", promoted: 2, ids: &["sim.centrifugal_load", "sim.gravity_load"] },
     Section { tab: "SIM LOADS", panel: "DYNAMIC", promoted: 2, ids: &["sim.dynamic_crash_event", "sim.dynamic_explosion_load"] },
     Section { tab: "SIM FLOW BCS", panel: "INITIAL", promoted: 2, ids: &["sim.initial_flow_velocity", "sim.initial_pressure"] },
-    Section { tab: "SIM FLOW BCS", panel: "BOUNDARY", promoted: 4, ids: &["sim.flow_inlet_bc", "sim.flow_outlet_bc", "sim.flow_wall_bc", "sim.flow_velocity_bc"] },
+    Section {
+        tab: "SIM FLOW BCS",
+        panel: "BOUNDARY",
+        promoted: 4,
+        ids: &["sim.flow_inlet_bc", "sim.flow_outlet_bc", "sim.flow_wall_bc", "sim.flow_velocity_bc"],
+    },
     Section { tab: "SIM THERMAL BCS", panel: "INITIAL", promoted: 1, ids: &["sim.initial_temperature"] },
     Section { tab: "SIM THERMAL BCS", panel: "BOUNDARY", promoted: 2, ids: &["sim.temperature_bc", "sim.heat_flux_load"] },
     Section { tab: "SIM THERMAL BCS", panel: "SOURCE", promoted: 1, ids: &["sim.body_heat_source"] },
@@ -1583,37 +1589,121 @@ pub const SECTIONS: &[Section] = &[
     Section { tab: "SIM CONSTANTS", panel: "OVERWRITE", promoted: 1, ids: &["sim.constant_vacuum_permittivity"] },
     Section { tab: "SIM MESH", panel: "GENERATE", promoted: 2, ids: &["sim.mesh_netgen", "sim.mesh_gmsh"] },
     Section { tab: "SIM MESH", panel: "CONTROL", promoted: 3, ids: &["sim.mesh_refinement", "sim.mesh_group", "sim.gmsh_refinements"] },
-    Section { tab: "SIM MESH", panel: "REFINE", promoted: 8, ids: &[
-        "sim.refine_distance", "sim.refine_2d_boundary_layer", "sim.refine_shape", "sim.refine_manipulate",
-        "sim.refine_advanced", "sim.refine_transfinite_curve", "sim.refine_transfinite_surface", "sim.refine_transfinite_volume"
-    ] },
+    Section {
+        tab: "SIM MESH",
+        panel: "REFINE",
+        promoted: 8,
+        ids: &[
+            "sim.refine_distance",
+            "sim.refine_2d_boundary_layer",
+            "sim.refine_shape",
+            "sim.refine_manipulate",
+            "sim.refine_advanced",
+            "sim.refine_transfinite_curve",
+            "sim.refine_transfinite_surface",
+            "sim.refine_transfinite_volume",
+        ],
+    },
     Section { tab: "SIM MESH", panel: "EDIT", promoted: 2, ids: &["sim.erase_elements", "sim.fem_mesh_to_mesh"] },
-    Section { tab: "SIM SOLVE", panel: "EQUATIONS", promoted: 2, ids: &[
-        "sim.elasticity_equation", "sim.deformation_equation", "sim.flow_equation", "sim.flux_equation",
-        "sim.heat_equation", "sim.electrostatic_equation", "sim.electricforce_equation", "sim.magnetodynamic_equation",
-        "sim.magnetodynamic_2d_equation", "sim.static_current_equation"
-    ] },
-    Section { tab: "SIM SOLVE", panel: "SOLVERS", promoted: 7, ids: &["sim.solver_calculix", "sim.solver_opencourant", "sim.solver_cfd", "sim.solver_su2", "sim.solver_mystran", "sim.solver_z88", "sim.solver_elmer"] },
+    Section {
+        tab: "SIM SOLVE",
+        panel: "EQUATIONS",
+        promoted: 2,
+        ids: &[
+            "sim.elasticity_equation",
+            "sim.deformation_equation",
+            "sim.flow_equation",
+            "sim.flux_equation",
+            "sim.heat_equation",
+            "sim.electrostatic_equation",
+            "sim.electricforce_equation",
+            "sim.magnetodynamic_equation",
+            "sim.magnetodynamic_2d_equation",
+            "sim.static_current_equation",
+        ],
+    },
+    Section {
+        tab: "SIM SOLVE",
+        panel: "SOLVERS",
+        promoted: 7,
+        ids: &[
+            "sim.solver_calculix",
+            "sim.solver_opencourant",
+            "sim.solver_cfd",
+            "sim.solver_su2",
+            "sim.solver_mystran",
+            "sim.solver_z88",
+            "sim.solver_elmer",
+        ],
+    },
     Section { tab: "SIM SOLVE", panel: "RUN", promoted: 2, ids: &["sim.solver_job_control", "sim.run_solver"] },
     Section { tab: "SIM EQUATIONS", panel: "MECHANICAL", promoted: 2, ids: &["sim.elasticity_equation", "sim.deformation_equation"] },
     Section { tab: "SIM EQUATIONS", panel: "FLUID", promoted: 2, ids: &["sim.flow_equation", "sim.flux_equation"] },
     Section { tab: "SIM EQUATIONS", panel: "THERMAL", promoted: 1, ids: &["sim.heat_equation"] },
-    Section { tab: "SIM EQUATIONS", panel: "EM", promoted: 5, ids: &[
-        "sim.electrostatic_equation", "sim.electricforce_equation", "sim.magnetodynamic_equation",
-        "sim.magnetodynamic_2d_equation", "sim.static_current_equation"
-    ] },
-    Section { tab: "SIM SOLVERS", panel: "CONTROLLERS", promoted: 7, ids: &["sim.solver_elmer", "sim.solver_calculix", "sim.solver_opencourant", "sim.solver_cfd", "sim.solver_su2", "sim.solver_mystran", "sim.solver_z88"] },
+    Section {
+        tab: "SIM EQUATIONS",
+        panel: "EM",
+        promoted: 5,
+        ids: &[
+            "sim.electrostatic_equation",
+            "sim.electricforce_equation",
+            "sim.magnetodynamic_equation",
+            "sim.magnetodynamic_2d_equation",
+            "sim.static_current_equation",
+        ],
+    },
+    Section {
+        tab: "SIM SOLVERS",
+        panel: "CONTROLLERS",
+        promoted: 7,
+        ids: &[
+            "sim.solver_elmer",
+            "sim.solver_calculix",
+            "sim.solver_opencourant",
+            "sim.solver_cfd",
+            "sim.solver_su2",
+            "sim.solver_mystran",
+            "sim.solver_z88",
+        ],
+    },
     Section { tab: "SIM JOB", panel: "RUN", promoted: 2, ids: &["sim.solver_job_control", "sim.run_solver"] },
     Section { tab: "SIM MONITOR", panel: "RESULTS", promoted: 2, ids: &["sim.show_result", "sim.purge_results"] },
-    Section { tab: "SIM RESULTS", panel: "PIPELINE", promoted: 4, ids: &["sim.purge_results", "sim.show_result", "sim.post_pipeline_from_result", "sim.pipeline_branch"] },
-    Section { tab: "SIM RESULTS", panel: "FILTERS", promoted: 10, ids: &[
-        "sim.warp_filter", "sim.scalar_clip_filter", "sim.region_clip_filter", "sim.contours_filter",
-        "sim.stress_linearization_plot", "sim.data_at_point_clip_filter", "sim.function_cut_filter",
-        "sim.line_clip_filter", "sim.calculator_filter", "sim.glyph_filter"
-    ] },
-    Section { tab: "SIM PIPELINE", panel: "MANAGE", promoted: 5, ids: &["sim.purge_results", "sim.show_result", "sim.apply_changes_to_pipeline", "sim.post_pipeline_from_result", "sim.pipeline_branch"] },
+    Section {
+        tab: "SIM RESULTS",
+        panel: "PIPELINE",
+        promoted: 4,
+        ids: &["sim.purge_results", "sim.show_result", "sim.post_pipeline_from_result", "sim.pipeline_branch"],
+    },
+    Section {
+        tab: "SIM RESULTS",
+        panel: "FILTERS",
+        promoted: 10,
+        ids: &[
+            "sim.warp_filter",
+            "sim.scalar_clip_filter",
+            "sim.region_clip_filter",
+            "sim.contours_filter",
+            "sim.stress_linearization_plot",
+            "sim.data_at_point_clip_filter",
+            "sim.function_cut_filter",
+            "sim.line_clip_filter",
+            "sim.calculator_filter",
+            "sim.glyph_filter",
+        ],
+    },
+    Section {
+        tab: "SIM PIPELINE",
+        panel: "MANAGE",
+        promoted: 5,
+        ids: &["sim.purge_results", "sim.show_result", "sim.apply_changes_to_pipeline", "sim.post_pipeline_from_result", "sim.pipeline_branch"],
+    },
     Section { tab: "SIM FILTERS", panel: "DEFORM", promoted: 2, ids: &["sim.warp_filter", "sim.stress_linearization_plot"] },
-    Section { tab: "SIM FILTERS", panel: "CLIP", promoted: 4, ids: &["sim.scalar_clip_filter", "sim.function_cut_filter", "sim.region_clip_filter", "sim.line_clip_filter"] },
+    Section {
+        tab: "SIM FILTERS",
+        panel: "CLIP",
+        promoted: 4,
+        ids: &["sim.scalar_clip_filter", "sim.function_cut_filter", "sim.region_clip_filter", "sim.line_clip_filter"],
+    },
     Section { tab: "SIM FILTERS", panel: "CONTOUR", promoted: 2, ids: &["sim.contours_filter", "sim.glyph_filter"] },
     Section { tab: "SIM FILTERS", panel: "DATA", promoted: 2, ids: &["sim.data_at_point_clip_filter", "sim.calculator_filter"] },
     Section { tab: "SIM FILTERS", panel: "FUNCTIONS", promoted: 4, ids: &["sim.func_plane", "sim.func_sphere", "sim.func_cylinder", "sim.func_box"] },

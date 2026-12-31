@@ -137,9 +137,14 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                 return;
             }
             egui::ScrollArea::vertical().max_height(tanit_theme::Tokens::get().form_card_width).auto_shrink([false, true]).show(ui, |ui| {
-                for m in app.messages.iter().rev() {
+                for (idx, m) in app.messages.iter().rev().enumerate() {
                     ui.horizontal_top(|ui| {
                         ui.add_sized(vec2(70.0, 14.0), egui::Label::new(RichText::new(ago(now, m.at)).small().color(t.text_dim)));
+                        let (copy_rect, _) = ui.allocate_exact_size(vec2(16.0, 16.0), egui::Sense::click());
+                        let copy_btn = ui.push_id(idx, |ui| crate::ui_kit::quiet_icon_button_at(ui, copy_rect, "copy", tr!("messages.copy_all")));
+                        if copy_btn.inner.clicked() {
+                            ctx.copy_text(line(m));
+                        }
                         let text = RichText::new(line(m)).color(if m.error { t.error } else { t.text });
                         ui.add(egui::Label::new(text).wrap().selectable(true));
                     });

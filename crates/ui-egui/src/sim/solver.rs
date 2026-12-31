@@ -4,7 +4,7 @@
 //! - Physically grounded beam/stress preview fallback ([`MockPhysicsSolver`]) computed over the actual
 //!   3D mesh node positions, fixed constraint anchors, load vectors, and material properties.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 
 use tanit_engine::doc::sim_study::{ConstraintKind, LoadKind, ResultField, SimGeomKind, SimGeomRef, SimMesh, SimResults, SimulationStudy};
@@ -58,14 +58,7 @@ impl SolverBackend {
             Self::Z88 => &["z88r", "z88"],
             Self::Elmer => &["ElmerSolver", "elmer"],
             Self::Cfd => &["simpleFoam", "pimpleFoam", "icoFoam", "openfoam-cfd"],
-            Self::OpenCourant => &[
-                "opencourant",
-                "opencourant-cli",
-                "openradioss",
-                "starter_linux64_gf",
-                "starter_win64",
-                "starter_macos",
-            ],
+            Self::OpenCourant => &["opencourant", "opencourant-cli", "openradioss", "starter_linux64_gf", "starter_win64", "starter_macos"],
             Self::Su2 => &["SU2_CFD", "su2_cfd", "su2"],
         }
     }
@@ -126,7 +119,7 @@ fn normalize_values(values: &[f64]) -> (f64, f64, Vec<f32>) {
         return (0.0, 0.0, Vec::new());
     }
     let span = (max_v - min_v).max(1e-12);
-    let norm = values.iter().map(|&v| ((v - min_v) / span).clamp(0.0, 1.0) as f32).collect();
+    let norm = values.iter().map(|&v| if v.is_nan() { 0.0 } else { ((v - min_v) / span).clamp(0.0, 1.0) as f32 }).collect();
     (min_v, max_v, norm)
 }
 
@@ -147,11 +140,7 @@ pub fn principal_stresses(sxx: f64, syy: f64, szz: f64, sxy: f64, syz: f64, szx:
                     continue;
                 }
                 let tau = (a[q][q] - a[p][p]) / (2.0 * apq);
-                let t = if tau >= 0.0 {
-                    1.0 / (tau + (1.0 + tau * tau).sqrt())
-                } else {
-                    -1.0 / (-tau + (1.0 + tau * tau).sqrt())
-                };
+                let t = if tau >= 0.0 { 1.0 / (tau + (1.0 + tau * tau).sqrt()) } else { -1.0 / (-tau + (1.0 + tau * tau).sqrt()) };
                 let c = 1.0 / (1.0 + t * t).sqrt();
                 let s = t * c;
                 let app = a[p][p];
@@ -256,9 +245,12 @@ pub(crate) fn select_nodes_for_refs(mesh: &SimMesh, refs: &[SimGeomRef]) -> Vec<
         match r.kind {
             SimGeomKind::Vertex => {
                 let target = [f64::from(r.point[0]), f64::from(r.point[1]), f64::from(r.point[2])];
-                if let Some((idx, _)) = mesh.nodes.iter().enumerate().min_by(|a, b| {
-                    dist3_sq(*a.1, target).partial_cmp(&dist3_sq(*b.1, target)).unwrap_or(std::cmp::Ordering::Equal)
-                }) {
+                if let Some((idx, _)) = mesh
+                    .nodes
+                    .iter()
+                    .enumerate()
+                    .min_by(|a, b| dist3_sq(*a.1, target).partial_cmp(&dist3_sq(*b.1, target)).unwrap_or(std::cmp::Ordering::Equal))
+                {
                     picked.insert(idx + 1);
                 }
             }
@@ -279,9 +271,12 @@ pub(crate) fn select_nodes_for_refs(mesh: &SimMesh, refs: &[SimGeomRef]) -> Vec<
                 if !matched {
                     for s in &r.samples {
                         let target = [f64::from(s[0]), f64::from(s[1]), f64::from(s[2])];
-                        if let Some((idx, _)) = mesh.nodes.iter().enumerate().min_by(|a, b| {
-                            dist3_sq(*a.1, target).partial_cmp(&dist3_sq(*b.1, target)).unwrap_or(std::cmp::Ordering::Equal)
-                        }) {
+                        if let Some((idx, _)) = mesh
+                            .nodes
+                            .iter()
+                            .enumerate()
+                            .min_by(|a, b| dist3_sq(*a.1, target).partial_cmp(&dist3_sq(*b.1, target)).unwrap_or(std::cmp::Ordering::Equal))
+                        {
                             picked.insert(idx + 1);
                         }
                     }
@@ -320,9 +315,12 @@ pub(crate) fn select_nodes_for_refs(mesh: &SimMesh, refs: &[SimGeomRef]) -> Vec<
                 }
                 if !matched {
                     let target = [f64::from(r.point[0]), f64::from(r.point[1]), f64::from(r.point[2])];
-                    if let Some((idx, _)) = mesh.nodes.iter().enumerate().min_by(|a, b| {
-                        dist3_sq(*a.1, target).partial_cmp(&dist3_sq(*b.1, target)).unwrap_or(std::cmp::Ordering::Equal)
-                    }) {
+                    if let Some((idx, _)) = mesh
+                        .nodes
+                        .iter()
+                        .enumerate()
+                        .min_by(|a, b| dist3_sq(*a.1, target).partial_cmp(&dist3_sq(*b.1, target)).unwrap_or(std::cmp::Ordering::Equal))
+                    {
                         picked.insert(idx + 1);
                     }
                 }
@@ -368,7 +366,7 @@ fn select_boundary_node_ids(mesh: &SimMesh) -> (Vec<usize>, Vec<usize>) {
     (fixed, loaded)
 }
 
-fn resolve_constraint_nodes(study: &SimulationStudy, mesh: &SimMesh) -> Vec<(Vec<usize>, ConstraintKind, [f32; 3], Option<[f64; 3]>)> {
+pub(crate) fn resolve_constraint_nodes(study: &SimulationStudy, mesh: &SimMesh) -> Vec<(Vec<usize>, ConstraintKind, [f32; 3], Option<[f64; 3]>)> {
     let (fallback_fix, _) = select_boundary_node_ids(mesh);
     if study.constraints.is_empty() {
         return vec![(fallback_fix, ConstraintKind::Fixed, [0.0, 0.0, -1.0], None)];
@@ -381,9 +379,12 @@ fn resolve_constraint_nodes(study: &SimulationStudy, mesh: &SimMesh) -> Vec<(Vec
             if nids.is_empty() {
                 if let Some(pos) = bc.glyph_pos {
                     let target = [f64::from(pos[0]), f64::from(pos[1]), f64::from(pos[2])];
-                    if let Some((idx, _)) = mesh.nodes.iter().enumerate().min_by(|a, b| {
-                        dist3_sq(*a.1, target).partial_cmp(&dist3_sq(*b.1, target)).unwrap_or(std::cmp::Ordering::Equal)
-                    }) {
+                    if let Some((idx, _)) = mesh
+                        .nodes
+                        .iter()
+                        .enumerate()
+                        .min_by(|a, b| dist3_sq(*a.1, target).partial_cmp(&dist3_sq(*b.1, target)).unwrap_or(std::cmp::Ordering::Equal))
+                    {
                         nids.push(idx + 1);
                     }
                 }
@@ -391,12 +392,7 @@ fn resolve_constraint_nodes(study: &SimulationStudy, mesh: &SimMesh) -> Vec<(Vec
             if nids.is_empty() {
                 nids = fallback_fix.clone();
             }
-            let normal = bc
-                .refs
-                .first()
-                .map(|r| r.normal)
-                .or(bc.glyph_normal)
-                .unwrap_or([0.0, 0.0, 1.0]);
+            let normal = bc.refs.first().map(|r| r.normal).or(bc.glyph_normal).unwrap_or([0.0, 0.0, 1.0]);
             (nids, bc.kind, normal, bc.displacement)
         })
         .collect()
@@ -412,9 +408,12 @@ fn resolve_load_nodes(study: &SimulationStudy, mesh: &SimMesh) -> Vec<(Vec<usize
             if nids.is_empty() {
                 if let Some(pos) = load.glyph_pos {
                     let target = [f64::from(pos[0]), f64::from(pos[1]), f64::from(pos[2])];
-                    if let Some((idx, _)) = mesh.nodes.iter().enumerate().min_by(|a, b| {
-                        dist3_sq(*a.1, target).partial_cmp(&dist3_sq(*b.1, target)).unwrap_or(std::cmp::Ordering::Equal)
-                    }) {
+                    if let Some((idx, _)) = mesh
+                        .nodes
+                        .iter()
+                        .enumerate()
+                        .min_by(|a, b| dist3_sq(*a.1, target).partial_cmp(&dist3_sq(*b.1, target)).unwrap_or(std::cmp::Ordering::Equal))
+                    {
                         nids.push(idx + 1);
                     }
                 }
@@ -445,12 +444,34 @@ pub fn write_calculix_inp(study: &SimulationStudy) -> String {
         }
     }
 
-    let use_shells = mesh.is_some_and(|m| m.tetrahedra.is_empty() && !m.surface_tris.is_empty());
+    let use_quadratic = mesh.is_some_and(|m| !m.tetrahedra_quadratic.is_empty());
+    let use_shells = mesh.is_some_and(|m| m.tetrahedra.is_empty() && m.tetrahedra_quadratic.is_empty() && !m.surface_tris.is_empty());
     if use_shells {
         let _ = writeln!(out, "*ELEMENT, TYPE=S3, ELSET=Eall");
         if let Some(m) = mesh {
             for (i, tri) in m.surface_tris.iter().enumerate() {
                 let _ = writeln!(out, "{}, {}, {}, {}", i + 1, tri[0] + 1, tri[1] + 1, tri[2] + 1);
+            }
+        }
+    } else if use_quadratic {
+        let _ = writeln!(out, "*ELEMENT, TYPE=C3D10, ELSET=Eall");
+        if let Some(m) = mesh {
+            for (i, tet) in m.tetrahedra_quadratic.iter().enumerate() {
+                let _ = writeln!(
+                    out,
+                    "{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}",
+                    i + 1,
+                    tet[0] + 1,
+                    tet[1] + 1,
+                    tet[2] + 1,
+                    tet[3] + 1,
+                    tet[4] + 1,
+                    tet[5] + 1,
+                    tet[6] + 1,
+                    tet[7] + 1,
+                    tet[8] + 1,
+                    tet[9] + 1
+                );
             }
         }
     } else {
@@ -553,17 +574,66 @@ pub fn write_calculix_inp(study: &SimulationStudy) -> String {
             // Prefer free (unconstrained) loaded nodes so shared boundary edges don't swallow force.
             let free_nids: Vec<usize> = nids.iter().copied().filter(|id| !fixed_all.contains(id)).collect();
             let active_nids = if free_nids.is_empty() { nids.as_slice() } else { free_nids.as_slice() };
-            // Convert MPa pressure into equivalent nodal force over estimated loaded area if Pressure.
             let total_force = if *kind == LoadKind::Pressure {
                 let area = (active_nids.len() as f64) * mesh.map(|m| m.element_size * m.element_size * 0.5).unwrap_or(25.0);
                 mag * area
             } else {
                 *mag
             };
-            let per_node = total_force / (active_nids.len() as f64);
-            for &nid in active_nids {
+
+            // Compute nodal force weights so that sum of nodal force magnitudes strictly equals total_force.
+            let mut nodal_weights: HashMap<usize, f64> = HashMap::new();
+            let active_set: HashSet<usize> = active_nids.iter().copied().collect();
+
+            if let Some(m) = mesh {
+                let node_coords = &m.nodes;
+                let calc_tri_area = |n1: usize, n2: usize, n3: usize| -> f64 {
+                    if let (Some(&p1), Some(&p2), Some(&p3)) = (node_coords.get(n1), node_coords.get(n2), node_coords.get(n3)) {
+                        let ab = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]];
+                        let ac = [p3[0] - p1[0], p3[1] - p1[1], p3[2] - p1[2]];
+                        let cr = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]];
+                        0.5 * (cr[0] * cr[0] + cr[1] * cr[1] + cr[2] * cr[2]).sqrt()
+                    } else {
+                        0.0
+                    }
+                };
+
+                if !m.surface_tris_quadratic.is_empty() {
+                    for tri in &m.surface_tris_quadratic {
+                        let ids_1based = [tri[0] + 1, tri[1] + 1, tri[2] + 1, tri[3] + 1, tri[4] + 1, tri[5] + 1];
+                        if ids_1based.iter().all(|id| active_set.contains(id)) {
+                            let area = calc_tri_area(tri[0], tri[1], tri[2]);
+                            // Quadratic triangle (T6) integration weights: 0.0 for corner nodes, area / 3.0 for 3 midside nodes.
+                            for &mid_id in &[ids_1based[3], ids_1based[4], ids_1based[5]] {
+                                *nodal_weights.entry(mid_id).or_default() += area / 3.0;
+                            }
+                        }
+                    }
+                }
+                if nodal_weights.is_empty() && !m.surface_tris.is_empty() {
+                    for tri in &m.surface_tris {
+                        let ids_1based = [tri[0] + 1, tri[1] + 1, tri[2] + 1];
+                        if ids_1based.iter().all(|id| active_set.contains(id)) {
+                            let area = calc_tri_area(tri[0], tri[1], tri[2]);
+                            for &corner_id in &ids_1based {
+                                *nodal_weights.entry(corner_id).or_default() += area / 3.0;
+                            }
+                        }
+                    }
+                }
+            }
+
+            let sum_weight: f64 = nodal_weights.values().sum();
+            let final_forces: Vec<(usize, f64)> = if sum_weight > 1e-12 {
+                nodal_weights.into_iter().map(|(nid, w)| (nid, total_force * (w / sum_weight))).collect()
+            } else {
+                let per_node = total_force / (active_nids.len() as f64);
+                active_nids.iter().map(|&nid| (nid, per_node)).collect()
+            };
+
+            for (nid, f_mag) in final_forces {
                 for dof in 0..3 {
-                    let comp = per_node * dir[dof];
+                    let comp = f_mag * dir[dof];
                     if comp.abs() > 1e-12 {
                         let _ = writeln!(out, "{nid}, {}, {:.6}", dof + 1, comp);
                     }
@@ -785,13 +855,15 @@ fn parse_frd_nodal_values(line: &str) -> Option<(usize, Vec<f64>)> {
 
 /// Parse an ASCII CalculiX `.frd` results file (`DISP`, `STRESS`, and `TOSTRAIN` nodal blocks).
 pub fn parse_calculix_frd(text: &str, step_name: &str) -> Result<SimResults, String> {
-    use std::collections::BTreeMap;
+    parse_calculix_frd_with_mesh(text, step_name, None)
+}
 
-    let mut disp_map: BTreeMap<usize, [f64; 3]> = BTreeMap::new();
-    let mut stress_map: BTreeMap<usize, [f64; 6]> = BTreeMap::new();
-    let mut strain_map: BTreeMap<usize, [f64; 6]> = BTreeMap::new();
-    let mut node_order: Vec<usize> = Vec::new();
-    let mut seen_nodes = std::collections::HashSet::new();
+/// Parse an ASCII CalculiX `.frd` results file using mesh topology to pre-allocate
+/// nodal arrays 1:1 with `mesh.nodes` and interpolate missing midside nodes on C3D10 elements.
+pub fn parse_calculix_frd_with_mesh(text: &str, step_name: &str, mesh: Option<&SimMesh>) -> Result<SimResults, String> {
+    let mut disp_map: HashMap<usize, [f64; 3]> = HashMap::new();
+    let mut stress_map: HashMap<usize, [f64; 6]> = HashMap::new();
+    let mut strain_map: HashMap<usize, [f64; 6]> = HashMap::new();
 
     enum Block {
         None,
@@ -826,9 +898,6 @@ pub fn parse_calculix_frd(text: &str, step_name: &str) -> Result<SimResults, Str
         let Some((nid, vals)) = parse_frd_nodal_values(line) else {
             continue;
         };
-        if seen_nodes.insert(nid) {
-            node_order.push(nid);
-        }
         match block {
             Block::Disp if vals.len() >= 3 => {
                 disp_map.insert(nid, [vals[0], vals[1], vals[2]]);
@@ -847,80 +916,132 @@ pub fn parse_calculix_frd(text: &str, step_name: &str) -> Result<SimResults, Str
         return Err("CalculiX .frd file contained no DISP or STRESS nodal blocks.".to_string());
     }
 
-    // Align node order strictly with sorted 1-based node IDs (`BTreeMap` keys) so nodal
-    // displacement and stress indices always match `mesh.nodes[nid - 1]`.
-    let sorted_ids: BTreeSet<usize> = disp_map
-        .keys()
-        .copied()
-        .chain(stress_map.keys().copied())
-        .chain(strain_map.keys().copied())
-        .collect();
-    if !sorted_ids.is_empty() {
-        node_order = sorted_ids.into_iter().collect();
+    // Perform midside node interpolation for 2nd-order C3D10 elements if mesh topology is available.
+    if let Some(m) = mesh {
+        if !m.tetrahedra_quadratic.is_empty() {
+            // For each C3D10 tetrahedron: [n1..n4, n5..n10] (0-based indices).
+            // CalculiX C3D10 midside pairs (1-based node IDs):
+            // n5 = (n1, n2), n6 = (n2, n3), n7 = (n3, n1), n8 = (n1, n4), n9 = (n2, n4), n10 = (n3, n4)
+            for tet in &m.tetrahedra_quadratic {
+                let id = [tet[0] + 1, tet[1] + 1, tet[2] + 1, tet[3] + 1, tet[4] + 1, tet[5] + 1, tet[6] + 1, tet[7] + 1, tet[8] + 1, tet[9] + 1];
+                let midside_pairs = [
+                    (id[4], id[0], id[1]), // n5 = (n1, n2)
+                    (id[5], id[1], id[2]), // n6 = (n2, n3)
+                    (id[6], id[2], id[0]), // n7 = (n3, n1)
+                    (id[7], id[0], id[3]), // n8 = (n1, n4)
+                    (id[8], id[1], id[3]), // n9 = (n2, n4)
+                    (id[9], id[2], id[3]), // n10 = (n3, n4)
+                ];
+                for (mid, ca, cb) in midside_pairs {
+                    if !disp_map.contains_key(&mid) {
+                        if let (Some(&u_a), Some(&u_b)) = (disp_map.get(&ca), disp_map.get(&cb)) {
+                            disp_map.insert(mid, [0.5 * (u_a[0] + u_b[0]), 0.5 * (u_a[1] + u_b[1]), 0.5 * (u_a[2] + u_b[2])]);
+                        }
+                    }
+                    if !stress_map.contains_key(&mid) {
+                        if let (Some(&s_a), Some(&s_b)) = (stress_map.get(&ca), stress_map.get(&cb)) {
+                            stress_map.insert(
+                                mid,
+                                [
+                                    0.5 * (s_a[0] + s_b[0]),
+                                    0.5 * (s_a[1] + s_b[1]),
+                                    0.5 * (s_a[2] + s_b[2]),
+                                    0.5 * (s_a[3] + s_b[3]),
+                                    0.5 * (s_a[4] + s_b[4]),
+                                    0.5 * (s_a[5] + s_b[5]),
+                                ],
+                            );
+                        }
+                    }
+                    if !strain_map.contains_key(&mid) {
+                        if let (Some(&e_a), Some(&e_b)) = (strain_map.get(&ca), strain_map.get(&cb)) {
+                            strain_map.insert(
+                                mid,
+                                [
+                                    0.5 * (e_a[0] + e_b[0]),
+                                    0.5 * (e_a[1] + e_b[1]),
+                                    0.5 * (e_a[2] + e_b[2]),
+                                    0.5 * (e_a[3] + e_b[3]),
+                                    0.5 * (e_a[4] + e_b[4]),
+                                    0.5 * (e_a[5] + e_b[5]),
+                                ],
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 
-    let mut disp_mags = Vec::with_capacity(node_order.len());
-    let mut disp_x = Vec::with_capacity(node_order.len());
-    let mut disp_y = Vec::with_capacity(node_order.len());
-    let mut disp_z = Vec::with_capacity(node_order.len());
-    let mut deformed_offsets = Vec::with_capacity(node_order.len());
+    // Determine target size for pre-allocated nodal arrays (1:1 mapping with mesh.nodes).
+    let max_nid_in_maps = disp_map.keys().copied().chain(stress_map.keys().copied()).chain(strain_map.keys().copied()).max().unwrap_or(0);
+    let total_nodes = mesh.map(|m| m.nodes.len()).unwrap_or(max_nid_in_maps);
 
-    let mut vm_stresses = Vec::with_capacity(node_order.len());
-    let mut p1_vals = Vec::with_capacity(node_order.len());
-    let mut p3_vals = Vec::with_capacity(node_order.len());
-    let mut tresca_vals = Vec::with_capacity(node_order.len());
-    let mut stress_tensors = Vec::with_capacity(node_order.len());
-    let mut strain_vals = Vec::with_capacity(node_order.len());
+    let mut disp_mags = vec![0.0; total_nodes];
+    let mut disp_x = vec![0.0; total_nodes];
+    let mut disp_y = vec![0.0; total_nodes];
+    let mut disp_z = vec![0.0; total_nodes];
+    let mut deformed_offsets = vec![[0.0f32, 0.0f32, 0.0f32]; total_nodes];
 
-    for &nid in &node_order {
-        if !disp_map.is_empty() {
+    let mut vm_stresses = vec![0.0; total_nodes];
+    let mut p1_vals = vec![0.0; total_nodes];
+    let mut p3_vals = vec![0.0; total_nodes];
+    let mut tresca_vals = vec![0.0; total_nodes];
+    let mut stress_tensors = vec![[0.0f32; 6]; total_nodes];
+    let mut strain_vals = vec![0.0; total_nodes];
+
+    let has_disp = !disp_map.is_empty();
+    let has_stress = !stress_map.is_empty();
+    let has_strain = !strain_map.is_empty();
+
+    for idx in 0..total_nodes {
+        let nid = idx + 1;
+        if has_disp {
             let [ux, uy, uz] = disp_map.get(&nid).copied().unwrap_or([0.0, 0.0, 0.0]);
-            disp_mags.push((ux * ux + uy * uy + uz * uz).sqrt());
-            disp_x.push(ux);
-            disp_y.push(uy);
-            disp_z.push(uz);
-            deformed_offsets.push([ux as f32, uy as f32, uz as f32]);
+            disp_mags[idx] = (ux * ux + uy * uy + uz * uz).sqrt();
+            disp_x[idx] = ux;
+            disp_y[idx] = uy;
+            disp_z[idx] = uz;
+            deformed_offsets[idx] = [ux as f32, uy as f32, uz as f32];
         }
-        if !stress_map.is_empty() {
+        if has_stress {
             let s = stress_map.get(&nid).copied().unwrap_or([0.0; 6]);
-            stress_tensors.push([s[0] as f32, s[1] as f32, s[2] as f32, s[3] as f32, s[4] as f32, s[5] as f32]);
+            stress_tensors[idx] = [s[0] as f32, s[1] as f32, s[2] as f32, s[3] as f32, s[4] as f32, s[5] as f32];
             let vm = von_mises_stress(s[0], s[1], s[2], s[3], s[4], s[5]);
             let p = principal_stresses(s[0], s[1], s[2], s[3], s[4], s[5]);
-            vm_stresses.push(vm);
-            p1_vals.push(p[0]);
-            p3_vals.push(p[2]);
-            tresca_vals.push((p[0] - p[2]) * 0.5);
+            vm_stresses[idx] = vm;
+            p1_vals[idx] = p[0];
+            p3_vals[idx] = p[2];
+            tresca_vals[idx] = (p[0] - p[2]) * 0.5;
         }
-        if !strain_map.is_empty() {
+        if has_strain {
             let e = strain_map.get(&nid).copied().unwrap_or([0.0; 6]);
-            let eq = (2.0 / 3.0 * (e[0] * e[0] + e[1] * e[1] + e[2] * e[2] + 2.0 * (e[3] * e[3] + e[4] * e[4] + e[5] * e[5]))).sqrt();
-            strain_vals.push(eq);
+            let eq = (2.0f64 / 3.0f64 * (e[0] * e[0] + e[1] * e[1] + e[2] * e[2] + 2.0 * (e[3] * e[3] + e[4] * e[4] + e[5] * e[5]))).sqrt();
+            strain_vals[idx] = eq;
         }
     }
 
     let mut fields = Vec::new();
-    if !vm_stresses.is_empty() {
+    if has_stress {
         fields.push(make_result_field("Von Mises Stress", "MPa", vm_stresses));
     }
-    if !disp_mags.is_empty() {
+    if has_disp {
         fields.push(make_result_field("Total Displacement", "mm", disp_mags));
         fields.push(make_result_field("Displacement X", "mm", disp_x));
         fields.push(make_result_field("Displacement Y", "mm", disp_y));
         fields.push(make_result_field("Displacement Z", "mm", disp_z));
     }
-    if !p1_vals.is_empty() {
+    if has_stress {
         fields.push(make_result_field("Max Principal Stress", "MPa", p1_vals));
         fields.push(make_result_field("Min Principal Stress", "MPa", p3_vals));
         fields.push(make_result_field("Max Shear Stress (Tresca)", "MPa", tresca_vals));
     }
-    if !strain_vals.is_empty() {
+    if has_strain {
         fields.push(make_result_field("Total Strain", "mm/mm", strain_vals));
     }
 
-    let (primary_min, primary_max, primary_unit) = fields
-        .first()
-        .map(|f| (f.min_val, f.max_val, f.unit.clone()))
-        .unwrap_or((0.0, 0.0, "MPa".to_string()));
+    let (primary_min, primary_max, primary_unit) =
+        fields.first().map(|f| (f.min_val, f.max_val, f.unit.clone())).unwrap_or((0.0, 0.0, "MPa".to_string()));
 
     Ok(SimResults {
         step_name: step_name.to_string(),
@@ -1098,8 +1219,15 @@ impl PhysicsSolver for MockPhysicsSolver {
             let min_stress = (max_stress * 0.04).max(0.5);
             let max_disp = ((load_sum / modulus) * 42.0).clamp(0.01, 15.0);
             let sample_count = study.mesh_data.as_ref().map(|m| m.node_count.clamp(8, 256)).unwrap_or(32);
-            let s_vals: Vec<f64> = (0..sample_count).map(|i| min_stress + (max_stress - min_stress) * (i as f64 / (sample_count.saturating_sub(1).max(1) as f64))).collect();
-            let u_vals: Vec<f64> = (0..sample_count).map(|i| { let t = i as f64 / (sample_count.saturating_sub(1).max(1) as f64); max_disp * t * t }).collect();
+            let s_vals: Vec<f64> = (0..sample_count)
+                .map(|i| min_stress + (max_stress - min_stress) * (i as f64 / (sample_count.saturating_sub(1).max(1) as f64)))
+                .collect();
+            let u_vals: Vec<f64> = (0..sample_count)
+                .map(|i| {
+                    let t = i as f64 / (sample_count.saturating_sub(1).max(1) as f64);
+                    max_disp * t * t
+                })
+                .collect();
             return Ok(SimResults {
                 step_name,
                 solver_name: "Preview Solver".to_string(),
@@ -1131,10 +1259,8 @@ impl PhysicsSolver for MockPhysicsSolver {
 
         let mesh_ref = study.mesh_data.as_ref().expect("validated");
         let bc_groups = resolve_constraint_nodes(study, mesh_ref);
-        let fixed_pts: Vec<[f64; 3]> = bc_groups
-            .iter()
-            .flat_map(|(nids, _, _, _)| nids.iter().filter_map(|&id| nodes.get(id.saturating_sub(1)).copied()))
-            .collect();
+        let fixed_pts: Vec<[f64; 3]> =
+            bc_groups.iter().flat_map(|(nids, _, _, _)| nids.iter().filter_map(|&id| nodes.get(id.saturating_sub(1)).copied())).collect();
         let load_groups = resolve_load_nodes(study, mesh_ref);
         let load_pts: Vec<([f64; 3], [f64; 3], f64)> = load_groups
             .iter()
@@ -1162,17 +1288,9 @@ impl PhysicsSolver for MockPhysicsSolver {
         let mut stress_tensors = Vec::with_capacity(nodes.len());
 
         for &p in nodes {
-            let min_bc_d = fixed_pts
-                .iter()
-                .map(|&fp| dist3_sq(p, fp))
-                .fold(f64::INFINITY, f64::min)
-                .sqrt();
+            let min_bc_d = fixed_pts.iter().map(|&fp| dist3_sq(p, fp)).fold(f64::INFINITY, f64::min).sqrt();
             let d_bc = (min_bc_d / char_len).clamp(0.0, 1.0);
-            let min_load_d = load_pts
-                .iter()
-                .map(|(lp, _, _)| dist3_sq(p, *lp))
-                .fold(f64::INFINITY, f64::min)
-                .sqrt();
+            let min_load_d = load_pts.iter().map(|(lp, _, _)| dist3_sq(p, *lp)).fold(f64::INFINITY, f64::min).sqrt();
             let d_load = if load_pts.is_empty() { 0.5 } else { (min_load_d / char_len).clamp(0.0, 1.0) };
 
             let s_factor = (1.0 - d_bc).powf(1.5) * 0.78 + (1.0 - d_load).powf(2.4) * 0.35 + 0.06;
@@ -1363,13 +1481,9 @@ impl CliPhysicsSolver {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn opencourant_env_vars(binary: &std::path::Path, num_threads: u32) -> Vec<(String, String)> {
-    let Some(root) = binary.parent().and_then(|dir| {
-        if dir.file_name().is_some_and(|n| n.eq_ignore_ascii_case("exec")) {
-            dir.parent()
-        } else {
-            Some(dir)
-        }
-    }) else {
+    let Some(root) =
+        binary.parent().and_then(|dir| if dir.file_name().is_some_and(|n| n.eq_ignore_ascii_case("exec")) { dir.parent() } else { Some(dir) })
+    else {
         return Vec::new();
     };
     let mut env_vars = vec![
@@ -1401,11 +1515,7 @@ fn opencourant_env_vars(binary: &std::path::Path, num_threads: u32) -> Vec<(Stri
         let hm_dir = root.join("extlib").join("hm_reader").join("win64");
         let oneapi_dir = root.join("extlib").join("intelOneAPI_runtime").join("win64");
         env_vars.push(("RAD_H3D_PATH".to_string(), h3d_dir.display().to_string()));
-        let mut path_parts = vec![
-            h3d_dir.display().to_string(),
-            hm_dir.display().to_string(),
-            oneapi_dir.display().to_string(),
-        ];
+        let mut path_parts = vec![h3d_dir.display().to_string(), hm_dir.display().to_string(), oneapi_dir.display().to_string()];
         if let Ok(existing) = std::env::var("PATH")
             && !existing.is_empty()
         {
@@ -1439,10 +1549,7 @@ fn run_subprocess_with_env(
     on_progress: &(dyn Fn(f32, &str) + Send),
 ) -> Result<(String, String), String> {
     let mut cmd = std::process::Command::new(binary);
-    cmd.args(args)
-        .current_dir(work_dir)
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped());
+    cmd.args(args).current_dir(work_dir).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
     for (k, v) in extra_env {
         cmd.env(k, v);
     }
@@ -1487,22 +1594,9 @@ fn run_subprocess_with_env(
     let stderr_log = stderr_handle.and_then(|h| h.join().ok()).unwrap_or_default();
 
     if !status.success() {
-        let code_text = status
-            .code()
-            .map(|c| format!("exit code {c}"))
-            .unwrap_or_else(|| "terminated by signal".to_string());
-        let detail_src = if !stderr_log.trim().is_empty() {
-            stderr_log.trim()
-        } else {
-            stdout_log.trim()
-        };
-        let tail: Vec<&str> = detail_src
-            .lines()
-            .map(str::trim)
-            .filter(|l| !l.is_empty())
-            .rev()
-            .take(6)
-            .collect();
+        let code_text = status.code().map(|c| format!("exit code {c}")).unwrap_or_else(|| "terminated by signal".to_string());
+        let detail_src = if !stderr_log.trim().is_empty() { stderr_log.trim() } else { stdout_log.trim() };
+        let tail: Vec<&str> = detail_src.lines().map(str::trim).filter(|l| !l.is_empty()).rev().take(6).collect();
         let detail = if tail.is_empty() {
             format!("executable: {}", binary.display())
         } else {
@@ -1539,11 +1633,7 @@ impl PhysicsSolver for CliPhysicsSolver {
             ));
         };
 
-        let bin_name = binary
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or_default()
-            .to_ascii_lowercase();
+        let bin_name = binary.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_ascii_lowercase();
         let deck_path = if self.backend == SolverBackend::OpenCourant && (bin_name.contains("starter") || bin_name.contains("openradioss")) {
             let _ = std::fs::write(work_dir.join("opencourant_0001.rad"), crate::sim::opencourant_solver::write_opencourant_engine_deck(study));
             let starter_path = work_dir.join("opencourant_0000.rad");
@@ -1558,9 +1648,13 @@ impl PhysicsSolver for CliPhysicsSolver {
         on_progress(0.1, &format!("Launching {}...", self.backend.label()));
 
         let exec_res: Result<(String, String), String> = match self.backend {
-            SolverBackend::Calculix => run_subprocess_with_logs(&binary, &["-i", "job"], &work_dir, &self.pid_slot, self.backend.label(), &*on_progress),
+            SolverBackend::Calculix => {
+                run_subprocess_with_logs(&binary, &["-i", "job"], &work_dir, &self.pid_slot, self.backend.label(), &*on_progress)
+            }
             SolverBackend::Mystran => run_subprocess_with_logs(&binary, &["job.bdf"], &work_dir, &self.pid_slot, self.backend.label(), &*on_progress),
-            SolverBackend::Z88 => run_subprocess_with_logs(&binary, &["-t", "-sorcg"], &work_dir, &self.pid_slot, self.backend.label(), &*on_progress),
+            SolverBackend::Z88 => {
+                run_subprocess_with_logs(&binary, &["-t", "-sorcg"], &work_dir, &self.pid_slot, self.backend.label(), &*on_progress)
+            }
             SolverBackend::Elmer => run_subprocess_with_logs(&binary, &["case.sif"], &work_dir, &self.pid_slot, self.backend.label(), &*on_progress),
             SolverBackend::Cfd => run_subprocess_with_logs(&binary, &["-case", "."], &work_dir, &self.pid_slot, self.backend.label(), &*on_progress),
             SolverBackend::Su2 => run_subprocess_with_logs(&binary, &["su2_job.cfg"], &work_dir, &self.pid_slot, self.backend.label(), &*on_progress),
@@ -1629,13 +1723,7 @@ impl PhysicsSolver for CliPhysicsSolver {
                                     "openradioss_engine",
                                 ]
                             } else {
-                                &[
-                                    "engine_linux64_gf",
-                                    "engine_linux64_gf_ompi",
-                                    "engine_win64.exe",
-                                    "engine_macos",
-                                    "openradioss_engine",
-                                ]
+                                &["engine_linux64_gf", "engine_linux64_gf_ompi", "engine_win64.exe", "engine_macos", "openradioss_engine"]
                             };
                             names.iter().map(|name| dir.join(name)).find(|p| p.is_file())
                         })
@@ -1648,32 +1736,23 @@ impl PhysicsSolver for CliPhysicsSolver {
                         if cfg.no_restart_files {
                             eng_args.push("-norst");
                         }
-                        let (out2, err2) = run_subprocess_with_env(
-                            &eng,
-                            &eng_args,
-                            &work_dir,
-                            &extra_env,
-                            &self.pid_slot,
-                            "OpenCourant Engine",
-                            &*on_progress,
-                        )?;
+                        let (out2, err2) =
+                            run_subprocess_with_env(&eng, &eng_args, &work_dir, &extra_env, &self.pid_slot, "OpenCourant Engine", &*on_progress)?;
                         out1.push('\n');
                         out1.push_str(&out2);
                         err1.push('\n');
                         err1.push_str(&err2);
                     }
                     if !cfg.starter_only
-                        && let Some(conv) = binary.parent().and_then(|dir| {
-                            ["anim_to_vtk_linux64_gf", "anim_to_vtk_win64.exe"]
-                                .iter()
-                                .map(|n| dir.join(n))
-                                .find(|p| p.is_file())
-                        })
+                        && let Some(conv) = binary
+                            .parent()
+                            .and_then(|dir| ["anim_to_vtk_linux64_gf", "anim_to_vtk_win64.exe"].iter().map(|n| dir.join(n)).find(|p| p.is_file()))
                         && let Ok(entries) = std::fs::read_dir(&work_dir)
                     {
                         for entry in entries.flatten() {
                             let fname = entry.file_name().to_string_lossy().to_string();
-                            if fname.starts_with("opencourantA") && !fname.ends_with(".vtk")
+                            if fname.starts_with("opencourantA")
+                                && !fname.ends_with(".vtk")
                                 && let Ok((vtk_out, _)) = run_subprocess_with_env(
                                     &conv,
                                     &[&fname],
@@ -1689,12 +1768,9 @@ impl PhysicsSolver for CliPhysicsSolver {
                         }
                     }
                     if !cfg.starter_only
-                        && let Some(conv) = binary.parent().and_then(|dir| {
-                            ["th_to_csv_linux64_gf", "th_to_csv_win64.exe"]
-                                .iter()
-                                .map(|n| dir.join(n))
-                                .find(|p| p.is_file())
-                        })
+                        && let Some(conv) = binary
+                            .parent()
+                            .and_then(|dir| ["th_to_csv_linux64_gf", "th_to_csv_win64.exe"].iter().map(|n| dir.join(n)).find(|p| p.is_file()))
                         && let Ok(entries) = std::fs::read_dir(&work_dir)
                     {
                         for entry in entries.flatten() {
@@ -1755,7 +1831,7 @@ impl PhysicsSolver for CliPhysicsSolver {
                     (false, true) => dat_raw,
                     (false, false) => format!("{dat_raw}\n--- Solver Console ---\n{combined_log}"),
                 };
-                parse_calculix_frd(&text, step_name).map(|mut r| {
+                parse_calculix_frd_with_mesh(&text, step_name, study.mesh_data.as_ref()).map(|mut r| {
                     r.inp_text = inp_text;
                     r.dat_text = dat_text;
                     r
@@ -1787,23 +1863,18 @@ impl PhysicsSolver for CliPhysicsSolver {
                 })
             }
             SolverBackend::Cfd => {
-                let time_dir = crate::sim::cfd_solver::find_latest_openfoam_time_dir(&work_dir)
-                    .unwrap_or_else(|| work_dir.join("0"));
+                let time_dir = crate::sim::cfd_solver::find_latest_openfoam_time_dir(&work_dir).unwrap_or_else(|| work_dir.join("0"));
                 let u_path = time_dir.join("U");
                 let p_path = time_dir.join("p");
                 let u_txt = std::fs::read_to_string(&u_path).map_err(|e| format!("missing OpenFOAM U field in {}: {e}", time_dir.display()))?;
                 let p_txt = std::fs::read_to_string(&p_path).ok();
-                crate::sim::cfd_solver::parse_openfoam_outputs(
-                    &u_txt,
-                    p_txt.as_deref(),
-                    study.cfd_settings.fluid.density_kg_m3,
-                    step_name,
+                crate::sim::cfd_solver::parse_openfoam_outputs(&u_txt, p_txt.as_deref(), study.cfd_settings.fluid.density_kg_m3, step_name).map(
+                    |mut r| {
+                        r.inp_text = inp_text;
+                        r.dat_text = combined_log;
+                        r
+                    },
                 )
-                .map(|mut r| {
-                    r.inp_text = inp_text;
-                    r.dat_text = combined_log;
-                    r
-                })
             }
             SolverBackend::OpenCourant => crate::sim::opencourant_solver::parse_opencourant_work_dir(&work_dir, study, step_name).map(|mut r| {
                 r.inp_text = inp_text;
@@ -1865,14 +1936,22 @@ pub fn write_su2_cfg(study: &SimulationStudy) -> String {
     if is_cfd {
         let cfg = &study.cfd_settings;
         let _ = writeln!(out, "SOLVER= INC_NAVIER_STOKES");
-        let _ = writeln!(out, "KIND_TURB_MODEL= {}", match cfg.turbulence_model {
-            tanit_engine::doc::sim_study::CfdTurbulenceModel::Laminar => "NONE",
-            _ => "SST",
-        });
+        let _ = writeln!(
+            out,
+            "KIND_TURB_MODEL= {}",
+            match cfg.turbulence_model {
+                tanit_engine::doc::sim_study::CfdTurbulenceModel::Laminar => "NONE",
+                _ => "SST",
+            }
+        );
         let _ = writeln!(out, "INC_DENSITY_INIT= {:.6}", cfg.fluid.density_kg_m3.max(0.01));
         let _ = writeln!(out, "VISCOSITY_MODEL= CONSTANT_VISCOSITY");
         let _ = writeln!(out, "MU_CONSTANT= {:.6e}", cfg.fluid.dynamic_viscosity_pa_s.max(1e-7));
-        let _ = writeln!(out, "INC_VELOCITY_INIT= ( {:.4}, {:.4}, {:.4} )", cfg.reference_velocity_ms[0], cfg.reference_velocity_ms[1], cfg.reference_velocity_ms[2]);
+        let _ = writeln!(
+            out,
+            "INC_VELOCITY_INIT= ( {:.4}, {:.4}, {:.4} )",
+            cfg.reference_velocity_ms[0], cfg.reference_velocity_ms[1], cfg.reference_velocity_ms[2]
+        );
         let _ = writeln!(out, "ITER= {}", cfg.max_iterations.max(25));
     } else {
         let mat = study.materials.first();
@@ -1896,11 +1975,7 @@ pub fn write_su2_cfg(study: &SimulationStudy) -> String {
 }
 
 /// Parse SU2 restart/flow CSV output (`su2_restart.csv` or `su2_flow.vtu`) from `work_dir`.
-pub fn parse_su2_work_dir(
-    work_dir: &std::path::Path,
-    study: &SimulationStudy,
-    step_name: &str,
-) -> Result<SimResults, String> {
+pub fn parse_su2_work_dir(work_dir: &std::path::Path, study: &SimulationStudy, step_name: &str) -> Result<SimResults, String> {
     let csv_path = work_dir.join("su2_restart.csv");
     if csv_path.is_file() {
         let text = std::fs::read_to_string(&csv_path).map_err(|e| format!("failed reading {}: {e}", csv_path.display()))?;
@@ -1948,6 +2023,7 @@ pub fn parse_su2_work_dir(
                     stress_tensors: Vec::new(),
                     velocity_vectors: Vec::new(),
                     time_history: Vec::new(),
+                    frames: Vec::new(),
                     inp_text: String::new(),
                     dat_text: String::new(),
                     is_dirty: false,

@@ -1,7 +1,7 @@
 //! SIM (Simulation) command specifications for the six physics workspaces.
 
 use crate::cmd::CommandSpec;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 fn run_sim_placeholder(_s: &mut crate::Session, p: &Value) -> Result<Value, crate::EngineError> {
     Ok(json!({
@@ -12,9 +12,7 @@ fn run_sim_placeholder(_s: &mut crate::Session, p: &Value) -> Result<Value, crat
 
 macro_rules! sim_cmd {
     ($id:expr, $label:expr, $icon:expr, $tab:expr, $panel:expr) => {
-        CommandSpec::new($id, $label, run_sim_placeholder)
-            .at($tab, $panel)
-            .icon($icon)
+        CommandSpec::new($id, $label, run_sim_placeholder).at($tab, $panel).icon($icon)
     };
 }
 
@@ -34,7 +32,6 @@ pub static COMMANDS: &[CommandSpec] = &[
     sim_cmd!("sim.plane_mpc", "Plane Multi-Point Constraint", "plane-multi-point-constraint", "SIM MODEL", "FEATURES"),
     sim_cmd!("sim.section_print_feature", "Section Print Feature", "section-print-feature", "SIM MODEL", "FEATURES"),
     sim_cmd!("sim.local_coordinate_system", "Local Coordinate System", "local-coordinate-system", "SIM MODEL", "FEATURES"),
-
     // Constraints & BCs
     sim_cmd!("sim.fixed_bc", "Fixed BC", "fixed-bc", "SIM CONSTRAINTS", "SUPPORT"),
     sim_cmd!("sim.displacement_bc", "Displacement BC", "displacement-bc", "SIM CONSTRAINTS", "SUPPORT"),
@@ -44,7 +41,6 @@ pub static COMMANDS: &[CommandSpec] = &[
     sim_cmd!("sim.spring_bc", "Spring BC", "spring-bc", "SIM CONSTRAINTS", "CONTACT"),
     sim_cmd!("sim.dynamic_initial_velocity", "Initial Velocity (Impact)", "force-load", "SIM CONSTRAINTS", "DYNAMIC"),
     sim_cmd!("sim.dynamic_rigid_wall", "Rigid Impact Wall", "fixed-bc", "SIM CONSTRAINTS", "DYNAMIC"),
-
     // Flow BCs
     sim_cmd!("sim.initial_flow_velocity", "Initial Flow Velocity Condition", "initial-flow-velocity-condition", "SIM FLOW BCS", "INITIAL"),
     sim_cmd!("sim.initial_pressure", "Initial Pressure Condition", "initial-pressure-condition", "SIM FLOW BCS", "INITIAL"),
@@ -52,22 +48,18 @@ pub static COMMANDS: &[CommandSpec] = &[
     sim_cmd!("sim.flow_inlet_bc", "Flow Inlet BC", "flow-velocity-boundary-condition", "SIM FLOW BCS", "BOUNDARY"),
     sim_cmd!("sim.flow_outlet_bc", "Flow Outlet BC", "initial-pressure-condition", "SIM FLOW BCS", "BOUNDARY"),
     sim_cmd!("sim.flow_wall_bc", "Flow Wall BC", "fixed-bc", "SIM FLOW BCS", "BOUNDARY"),
-
     // Thermal BCs
     sim_cmd!("sim.initial_temperature", "Initial Temperature", "initial-temperature", "SIM THERMAL BCS", "INITIAL"),
     sim_cmd!("sim.temperature_bc", "Temperature Boundary Condition", "temperature-boundary-condition", "SIM THERMAL BCS", "BOUNDARY"),
     sim_cmd!("sim.heat_flux_load", "Heat Flux Load", "heat-flux-load", "SIM THERMAL BCS", "BOUNDARY"),
     sim_cmd!("sim.body_heat_source", "Body Heat Source", "body-heat-source", "SIM THERMAL BCS", "SOURCE"),
-
     // EM BCs
     sim_cmd!("sim.em_bc", "Electromagnetic Boundary Condition", "electromagnetic-boundary-condition", "SIM EM BCS", "FIELD"),
     sim_cmd!("sim.magnetization_bc", "Magnetization Boundary Condition", "magnetization-boundary-condition", "SIM EM BCS", "FIELD"),
     sim_cmd!("sim.current_density_bc", "Current Density Boundary Condition", "current-density-boundary-condition", "SIM EM BCS", "CURRENT"),
     sim_cmd!("sim.electric_charge_density", "Electric Charge Density", "electric-charge-density", "SIM EM BCS", "CURRENT"),
-
     // Constants
     sim_cmd!("sim.constant_vacuum_permittivity", "Constant Vacuum Permittivity", "constant-vacuum-permittivity", "SIM CONSTANTS", "OVERWRITE"),
-
     // Loads
     sim_cmd!("sim.force_load", "Force Load", "force-load", "SIM LOADS", "FORCE"),
     sim_cmd!("sim.pressure_load", "Pressure Load", "pressure-load", "SIM LOADS", "FORCE"),
@@ -75,7 +67,6 @@ pub static COMMANDS: &[CommandSpec] = &[
     sim_cmd!("sim.gravity_load", "Gravity Load", "gravity-load", "SIM LOADS", "BODY"),
     sim_cmd!("sim.dynamic_crash_event", "Crash / Impact Setup", "solver-opencourant", "SIM LOADS", "DYNAMIC"),
     sim_cmd!("sim.dynamic_explosion_load", "Explosion / Blast Wave", "pressure-load", "SIM LOADS", "DYNAMIC"),
-
     // Mesh
     sim_cmd!("sim.mesh_netgen", "Mesh From Shape by Netgen", "mesh-from-shape-by-netgen", "SIM MESH", "GENERATE"),
     sim_cmd!("sim.mesh_gmsh", "Mesh From Shape by Gmsh", "mesh-from-shape-by-gmsh", "SIM MESH", "GENERATE"),
@@ -92,7 +83,6 @@ pub static COMMANDS: &[CommandSpec] = &[
     sim_cmd!("sim.refine_transfinite_volume", "Structured Transfinite Volume", "structured-transfinite-volume", "SIM MESH", "REFINE"),
     sim_cmd!("sim.erase_elements", "Erase Elements", "erase-elements", "SIM MESH", "EDIT"),
     sim_cmd!("sim.fem_mesh_to_mesh", "FEM Mesh to Mesh", "fem-mesh-to-mesh", "SIM MESH", "EDIT"),
-
     // Solve & Equations
     sim_cmd!("sim.elasticity_equation", "Elasticity Equation", "elasticity-equation", "SIM SOLVE", "EQUATIONS"),
     sim_cmd!("sim.deformation_equation", "Deformation Equation", "deformation-equation", "SIM SOLVE", "EQUATIONS"),
@@ -113,7 +103,6 @@ pub static COMMANDS: &[CommandSpec] = &[
     sim_cmd!("sim.solver_opencourant", "Solver OpenCourant", "solver-opencourant", "SIM SOLVE", "SOLVERS"),
     sim_cmd!("sim.solver_job_control", "Solver Job Control", "solver-job-control", "SIM SOLVE", "RUN"),
     sim_cmd!("sim.run_solver", "Run Solver", "run-solver", "SIM SOLVE", "RUN"),
-
     // Results & Pipeline
     sim_cmd!("sim.purge_results", "Purge Results", "purge-results", "SIM RESULTS", "PIPELINE"),
     sim_cmd!("sim.show_result", "Show Result", "show-result", "SIM RESULTS", "PIPELINE"),
@@ -134,7 +123,6 @@ pub static COMMANDS: &[CommandSpec] = &[
     sim_cmd!("sim.func_sphere", "Sphere", "sphere", "SIM FILTERS", "FUNCTIONS"),
     sim_cmd!("sim.func_cylinder", "Cylinder", "cylinder", "SIM FILTERS", "FUNCTIONS"),
     sim_cmd!("sim.func_box", "Box", "box", "SIM FILTERS", "FUNCTIONS"),
-
     // Visualize & Manage
     sim_cmd!("sim.create_lineplot", "Create Lineplot", "create-lineplot", "SIM VISUALIZE", "CHARTS"),
     sim_cmd!("sim.create_histogram", "Create Histogram", "create-histogram", "SIM VISUALIZE", "CHARTS"),
