@@ -1006,11 +1006,7 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
                             .on(model_ws_enabled),
                     );
                 }
-                items.push(
-                    act("ui.workspace.design", "Design", "ws_design")
-                        .with(json!({"workspace":"design"}))
-                        .on(model_ws_enabled),
-                );
+                items.push(act("ui.workspace.design", "Design", "ws_design").with(json!({"workspace":"design"})).on(model_ws_enabled));
                 items
             } else {
                 // In Design/Model module: list Design, Assembly, Drawing, Render, Animation, and SIM.
@@ -1026,20 +1022,19 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
                         .with(json!({"workspace":"drawing"}))
                         .key(if drawing { "current" } else { "" })
                         .on(model_ws_enabled),
-                    act("ui.workspace.render", "Render", "ws_render").with(json!({"workspace":"render"})).key(if rendering { "current" } else { "" }).on(
-                        if app.preferences.workspace_follows_view {
+                    act("ui.workspace.render", "Render", "ws_render")
+                        .with(json!({"workspace":"render"}))
+                        .key(if rendering { "current" } else { "" })
+                        .on(if app.preferences.workspace_follows_view {
                             crate::workspace::switcher_available(app)
                         } else {
                             crate::render_workspace::entry_open(app)
-                        },
-                    ),
+                        }),
                     act("ui.workspace.animation", "Animation", "ws_animation")
                         .with(json!({"workspace":"animation"}))
                         .key(if animation { "current" } else { "" })
                         .on(model_ws_enabled),
-                    act("ui.workspace.sim", "SIM", "sim")
-                        .with(json!({"workspace":"sim"}))
-                        .on(model_ws_enabled),
+                    act("ui.workspace.sim", "SIM", "sim").with(json!({"workspace":"sim"})).on(model_ws_enabled),
                 ];
                 items.extend(crate::plugin_workspaces::switcher_items(app));
                 items
@@ -3249,7 +3244,8 @@ pub fn run_item(app: &mut SolveApp, item: &Item, at: Pos2) {
                 | "ui.workspace.drawing"
                 | "ui.workspace.render"
                 | "ui.workspace.animation"
-        ) || id.starts_with("ui.workspace.plugin:") || id.starts_with("ui.workspace.sim:") =>
+        ) || id.starts_with("ui.workspace.plugin:")
+            || id.starts_with("ui.workspace.sim:") =>
         {
             let result = p.get("workspace").and_then(Value::as_str).map_or(Ok(()), |workspace| crate::workspace::enter(app, workspace));
             if let Err(error) = result {
@@ -3952,9 +3948,7 @@ pub fn check_target(app: &SolveApp, target: &Target) -> Result<(), String> {
         Target::ProjectRoot => true,
         Target::ProjectEnvironment { kind } => tanit_engine::doc::project_model::EnvironmentKind::from_key(kind).is_some(),
         Target::ProjectDocument { doc_id, .. } => app.project.document(doc_id).is_some(),
-        Target::SimStudy { doc_id, .. } | Target::SimFolder { doc_id, .. } | Target::SimItem { doc_id, .. } => {
-            app.project.document(doc_id).is_some()
-        }
+        Target::SimStudy { doc_id, .. } | Target::SimFolder { doc_id, .. } | Target::SimItem { doc_id, .. } => app.project.document(doc_id).is_some(),
     };
     if found {
         return Ok(());
@@ -4263,11 +4257,7 @@ fn workspace_rows(list: Vec<Item>) -> Vec<Item> {
     rows.extend(list.into_iter().map(|mut item| {
         let Some(style) = workspace_style(&item) else { return item };
         item.aliases.push(format!("workspace:menu:{}", style.slug));
-        let description = if let Some(desc) = style.custom_desc {
-            desc.to_string()
-        } else {
-            tanit_ui_text::tr_by_id(style.description).to_string()
-        };
+        let description = if let Some(desc) = style.custom_desc { desc.to_string() } else { tanit_ui_text::tr_by_id(style.description).to_string() };
         let tabs = if let Some(t) = style.custom_tabs {
             t.to_string()
         } else {

@@ -14,8 +14,8 @@ use std::sync::{Arc, Mutex};
 
 use tanit_engine::doc::project_model::{EnvironmentDocumentData, EnvironmentKind};
 use tanit_engine::doc::sim_study::{
-    BoundaryCondition, CadBodyLink, ConstraintKind, ContactPair, LoadCondition, LoadKind, SimGeomKind, SimGeomRef,
-    SimWorkspace as DocSimWorkspace, SimulationStudy, StudyStatus,
+    BoundaryCondition, CadBodyLink, ConstraintKind, ContactPair, LoadCondition, LoadKind, SimGeomKind, SimGeomRef, SimWorkspace as DocSimWorkspace,
+    SimulationStudy, StudyStatus,
 };
 
 use crate::SolveApp;
@@ -34,12 +34,8 @@ pub enum SimJobKind {
 /// Final outcome emitted by a background mesh or solver worker thread.
 #[cfg(not(target_arch = "wasm32"))]
 pub enum SimJobOutcome {
-    MeshDone {
-        mesh: tanit_engine::doc::sim_study::SimMesh,
-    },
-    SolveDone {
-        results: tanit_engine::doc::sim_study::SimResults,
-    },
+    MeshDone { mesh: tanit_engine::doc::sim_study::SimMesh },
+    SolveDone { results: tanit_engine::doc::sim_study::SimResults },
     Failed(String),
 }
 
@@ -307,21 +303,13 @@ impl LoadDraft {
     pub fn resolved_direction(&self) -> [f32; 3] {
         let face_normal = self.refs.first().map(|r| r.normal).unwrap_or([0.0, 0.0, 1.0]);
         let base = self.dir_mode.vector(face_normal, self.custom_dir);
-        if self.reversed {
-            [-base[0], -base[1], -base[2]]
-        } else {
-            base
-        }
+        if self.reversed { [-base[0], -base[1], -base[2]] } else { base }
     }
 }
 
 fn normalize3(v: [f32; 3]) -> [f32; 3] {
     let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-    if len > 1e-6 {
-        [v[0] / len, v[1] / len, v[2] / len]
-    } else {
-        [0.0, 0.0, -1.0]
-    }
+    if len > 1e-6 { [v[0] / len, v[1] / len, v[2] / len] } else { [0.0, 0.0, -1.0] }
 }
 
 /// Display mode for simulation results in the 3D viewport (FreeCAD-style).
@@ -421,6 +409,7 @@ pub struct SimState {
     pub anim_half_cycle: bool,
     pub anim_elapsed: f64,
     pub dynamic_contour_colors: bool,
+    pub active_frame_idx: usize,
     pub user_equation: String,
     pub show_equation_hints: bool,
     pub solver_data_tab: usize,
@@ -483,6 +472,7 @@ impl Default for SimState {
             anim_half_cycle: false,
             anim_elapsed: 0.0,
             dynamic_contour_colors: true,
+            active_frame_idx: 0,
             user_equation: "P1 - P3".to_string(),
             show_equation_hints: false,
             solver_data_tab: 0,
@@ -595,17 +585,9 @@ fn collect_visible_cad_bodies(app: &SolveApp) -> (Vec<CadBodyLink>, Vec<mesher::
                 Some([min[0], min[1], min[2], max[0], max[1], max[2]])
             } else {
                 let b = body.mesh_bounds();
-                if b.min.x.is_finite() && b.max.x.is_finite() {
-                    Some([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z])
-                } else {
-                    None
-                }
+                if b.min.x.is_finite() && b.max.x.is_finite() { Some([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z]) } else { None }
             };
-            let triangles: Vec<[usize; 3]> = mesh
-                .triangles
-                .iter()
-                .map(|t| [t[0] as usize, t[1] as usize, t[2] as usize])
-                .collect();
+            let triangles: Vec<[usize; 3]> = mesh.triangles.iter().map(|t| [t[0] as usize, t[1] as usize, t[2] as usize]).collect();
             let geometry_hash = compute_body_geometry_hash(&positions, triangles.len(), bounds);
 
             links.push(CadBodyLink {
@@ -621,13 +603,7 @@ fn collect_visible_cad_bodies(app: &SolveApp) -> (Vec<CadBodyLink>, Vec<mesher::
                 && !positions.is_empty()
                 && !triangles.is_empty()
             {
-                surfaces.push(mesher::BodySurfaceMesh {
-                    body_id: body.name.clone(),
-                    body_name: body.name.clone(),
-                    bounds: b,
-                    positions,
-                    triangles,
-                });
+                surfaces.push(mesher::BodySurfaceMesh { body_id: body.name.clone(), body_name: body.name.clone(), bounds: b, positions, triangles });
             }
         }
     }
@@ -680,9 +656,7 @@ fn combined_bounds(study: &SimulationStudy) -> Option<[f64; 6]> {
             found = true;
         }
     }
-    if !found
-        && let Some(m) = &study.mesh_data
-    {
+    if !found && let Some(m) = &study.mesh_data {
         for p in &m.nodes {
             min[0] = min[0].min(p[0]);
             min[1] = min[1].min(p[1]);
@@ -781,9 +755,11 @@ pub fn switch_active_study(app: &mut SolveApp, doc_id: &str, study_id: &str) -> 
 }
 
 pub(crate) fn active_study_mut(app: &mut SolveApp) -> Option<&mut SimulationStudy> {
-    let doc_id = app.sim.active_doc_id.clone().or_else(|| {
-        app.project.environment(EnvironmentKind::Sim).and_then(|e| e.documents.first()).map(|d| d.id.clone())
-    })?;
+    let doc_id = app
+        .sim
+        .active_doc_id
+        .clone()
+        .or_else(|| app.project.environment(EnvironmentKind::Sim).and_then(|e| e.documents.first()).map(|d| d.id.clone()))?;
     let proj_doc = app.project.document_mut(&doc_id)?;
     let EnvironmentDocumentData::Sim(sim_doc) = &mut proj_doc.data else {
         return None;
@@ -832,12 +808,7 @@ pub fn assign_material_entry(app: &mut SolveApp, entry: &materials::SimMaterialE
 
 /// List `(body_name, cad_material_name)` pairs already assigned inside the CAD Model module.
 pub fn cad_assigned_materials(app: &SolveApp) -> Vec<(String, String)> {
-    app.session
-        .doc
-        .materials
-        .iter()
-        .map(|(body, mat)| (body.clone(), mat.clone()))
-        .collect()
+    app.session.doc.materials.iter().map(|(body, mat)| (body.clone(), mat.clone())).collect()
 }
 
 /// Assign a material to all linked CAD bodies in the active study (by name, resolving properties from the catalog).
@@ -1111,11 +1082,7 @@ fn distribute_points_on_face(pts: &[[f64; 3]], center: [f32; 3], normal: [f32; 3
         ref_axis[2] * normal[0] - ref_axis[0] * normal[2],
         ref_axis[0] * normal[1] - ref_axis[1] * normal[0],
     ]);
-    let v = normalize3([
-        normal[1] * u[2] - normal[2] * u[1],
-        normal[2] * u[0] - normal[0] * u[2],
-        normal[0] * u[1] - normal[1] * u[0],
-    ]);
+    let v = normalize3([normal[1] * u[2] - normal[2] * u[1], normal[2] * u[0] - normal[0] * u[2], normal[0] * u[1] - normal[1] * u[0]]);
 
     let mut min_u = f32::INFINITY;
     let mut max_u = f32::NEG_INFINITY;
@@ -1227,7 +1194,15 @@ pub fn capture_selection_into_refs(app: &SolveApp, refs: &mut Vec<SimGeomRef>) -
     let mut added = 0;
     for sel in &app.session.selection {
         if let Some(item) = sample_sel_ref(app, sel)
-            && !refs.iter().any(|r| r.kind == item.kind && r.body_name == item.body_name && r.index == item.index && (item.kind != SimGeomKind::Vertex || (r.point[0] - item.point[0]).abs() < 1e-3 && (r.point[1] - item.point[1]).abs() < 1e-3 && (r.point[2] - item.point[2]).abs() < 1e-3))
+            && !refs.iter().any(|r| {
+                r.kind == item.kind
+                    && r.body_name == item.body_name
+                    && r.index == item.index
+                    && (item.kind != SimGeomKind::Vertex
+                        || (r.point[0] - item.point[0]).abs() < 1e-3
+                            && (r.point[1] - item.point[1]).abs() < 1e-3
+                            && (r.point[2] - item.point[2]).abs() < 1e-3)
+            })
         {
             refs.push(item);
             added += 1;
@@ -1302,9 +1277,8 @@ pub fn commit_constraint_draft(app: &mut SolveApp) -> bool {
     let (glyph_pos, glyph_normal, target_ref) = if let Some(first) = draft.refs.first() {
         (Some(first.point), Some(first.normal), Some(first.label.clone()))
     } else {
-        let pos = combined_bounds(study)
-            .map(|b| [((b[0] + b[3]) * 0.5) as f32, ((b[1] + b[4]) * 0.5) as f32, b[2] as f32])
-            .unwrap_or([0.0, 0.0, 0.0]);
+        let pos =
+            combined_bounds(study).map(|b| [((b[0] + b[3]) * 0.5) as f32, ((b[1] + b[4]) * 0.5) as f32, b[2] as f32]).unwrap_or([0.0, 0.0, 0.0]);
         (Some(pos), Some([0.0, 0.0, -1.0]), study.cad_links.first().map(|b| b.body_name.clone()))
     };
     let disp = (draft.kind == ConstraintKind::Displacement).then_some(draft.displacement);
@@ -1390,11 +1364,7 @@ pub fn open_load_panel(app: &mut SolveApp, kind: LoadKind, default_magnitude: f6
         .unwrap_or_else(|| kind.label().to_string());
     let mut refs = Vec::new();
     let _ = capture_selection_into_refs(app, &mut refs);
-    let dir_mode = if refs.iter().any(|r| r.kind == SimGeomKind::Face) {
-        LoadDirMode::NormalToFace
-    } else {
-        LoadDirMode::NegZ
-    };
+    let dir_mode = if refs.iter().any(|r| r.kind == SimGeomKind::Face) { LoadDirMode::NormalToFace } else { LoadDirMode::NegZ };
     app.sim.load_draft = LoadDraft {
         editing_id: None,
         name: next_name,
@@ -1454,9 +1424,8 @@ pub fn commit_load_draft(app: &mut SolveApp) -> bool {
     let (glyph_pos, target_ref) = if let Some(first) = draft.refs.first() {
         (Some(first.point), Some(first.label.clone()))
     } else {
-        let pos = combined_bounds(study)
-            .map(|b| [((b[0] + b[3]) * 0.5) as f32, ((b[1] + b[4]) * 0.5) as f32, b[5] as f32])
-            .unwrap_or([0.0, 0.0, 0.0]);
+        let pos =
+            combined_bounds(study).map(|b| [((b[0] + b[3]) * 0.5) as f32, ((b[1] + b[4]) * 0.5) as f32, b[5] as f32]).unwrap_or([0.0, 0.0, 0.0]);
         (Some(pos), study.cad_links.first().map(|b| b.body_name.clone()))
     };
 
@@ -1537,9 +1506,8 @@ pub fn add_constraint(app: &mut SolveApp, kind: ConstraintKind, label: &str) -> 
     };
     let id = format!("{}_bc_{}", study.id, study.constraints.len() + 1);
     let name = next_unique_name(study.constraints.iter().map(|c| c.name.as_str()), label);
-    let glyph_pos = combined_bounds(study)
-        .map(|b| [((b[0] + b[3]) * 0.5) as f32, ((b[1] + b[4]) * 0.5) as f32, b[2] as f32])
-        .unwrap_or([0.0, 0.0, 0.0]);
+    let glyph_pos =
+        combined_bounds(study).map(|b| [((b[0] + b[3]) * 0.5) as f32, ((b[1] + b[4]) * 0.5) as f32, b[2] as f32]).unwrap_or([0.0, 0.0, 0.0]);
     study.constraints.push(BoundaryCondition {
         id,
         name: name.clone(),
@@ -1567,9 +1535,8 @@ pub fn add_load(app: &mut SolveApp, kind: LoadKind, label: &str, magnitude: f64,
     };
     let id = format!("{}_load_{}", study.id, study.loads.len() + 1);
     let name = next_unique_name(study.loads.iter().map(|l| l.name.as_str()), label);
-    let glyph_pos = combined_bounds(study)
-        .map(|b| [((b[0] + b[3]) * 0.5) as f32, ((b[1] + b[4]) * 0.5) as f32, b[5] as f32])
-        .unwrap_or([0.0, 0.0, 0.0]);
+    let glyph_pos =
+        combined_bounds(study).map(|b| [((b[0] + b[3]) * 0.5) as f32, ((b[1] + b[4]) * 0.5) as f32, b[5] as f32]).unwrap_or([0.0, 0.0, 0.0]);
     study.loads.push(LoadCondition {
         id,
         name: name.clone(),
@@ -1816,12 +1783,7 @@ pub fn start_mesh_job(app: &mut SolveApp, backend: MeshBackend) -> Result<(), St
         let included_surfaces: Vec<mesher::BodySurfaceMesh> = if bodies.is_empty() {
             app.sim.body_surfaces.clone()
         } else {
-            app.sim
-                .body_surfaces
-                .iter()
-                .filter(|s| bodies.iter().any(|b| b.body_id == s.body_id || b.body_name == s.body_name))
-                .cloned()
-                .collect()
+            app.sim.body_surfaces.iter().filter(|s| bodies.iter().any(|b| b.body_id == s.body_id || b.body_name == s.body_name)).cloned().collect()
         };
 
         if matches!(backend, MeshBackend::Netgen | MeshBackend::Gmsh) {
@@ -1834,9 +1796,7 @@ pub fn start_mesh_job(app: &mut SolveApp, backend: MeshBackend) -> Result<(), St
                 if !body_names.is_empty() {
                     export_params["bodies"] = serde_json::json!(body_names);
                 }
-                app.session
-                    .execute("file.export_step", &export_params)
-                    .map_err(|e| format!("STEP export failed before meshing: {e}"))?;
+                app.session.execute("file.export_step", &export_params).map_err(|e| format!("STEP export failed before meshing: {e}"))?;
             }
         }
 
@@ -1859,10 +1819,7 @@ pub fn start_mesh_job(app: &mut SolveApp, backend: MeshBackend) -> Result<(), St
                 MeshBackend::Netgen | MeshBackend::Gmsh => {
                     let cli = mesher::CliMeshEngine { backend, study_id, custom_dir, custom_exe };
                     cli.generate_mesh_streaming(&bodies, &params, &pid_slot, &cancel_flag, &|frac, line| {
-                        let _ = tx.send(SimJobEvent::Progress {
-                            progress: frac,
-                            line: line.to_string(),
-                        });
+                        let _ = tx.send(SimJobEvent::Progress { progress: frac, line: line.to_string() });
                     })
                 }
             };
@@ -1926,10 +1883,7 @@ pub fn start_solver_job(app: &mut SolveApp, backend: SolverBackend) -> Result<()
         std::thread::spawn(move || {
             let tx_prog = tx.clone();
             let on_progress: Box<dyn Fn(f32, &str) + Send> = Box::new(move |frac, msg| {
-                let _ = tx_prog.send(SimJobEvent::Progress {
-                    progress: frac,
-                    line: msg.to_string(),
-                });
+                let _ = tx_prog.send(SimJobEvent::Progress { progress: frac, line: msg.to_string() });
             });
             let res = match backend {
                 SolverBackend::Mock => MockPhysicsSolver.solve(&study_snapshot, on_progress),
@@ -1983,12 +1937,7 @@ pub fn generate_mesh(app: &mut SolveApp, backend: MeshBackend) -> Result<(), Str
     let included_surfaces: Vec<mesher::BodySurfaceMesh> = if bodies.is_empty() {
         app.sim.body_surfaces.clone()
     } else {
-        app.sim
-            .body_surfaces
-            .iter()
-            .filter(|s| bodies.iter().any(|b| b.body_id == s.body_id || b.body_name == s.body_name))
-            .cloned()
-            .collect()
+        app.sim.body_surfaces.iter().filter(|s| bodies.iter().any(|b| b.body_id == s.body_id || b.body_name == s.body_name)).cloned().collect()
     };
 
     let mesh = match backend {
@@ -2004,9 +1953,7 @@ pub fn generate_mesh(app: &mut SolveApp, backend: MeshBackend) -> Result<(), Str
                 if !body_names.is_empty() {
                     export_params["bodies"] = serde_json::json!(body_names);
                 }
-                app.session
-                    .execute("file.export_step", &export_params)
-                    .map_err(|e| format!("STEP export failed before meshing: {e}"))?;
+                app.session.execute("file.export_step", &export_params).map_err(|e| format!("STEP export failed before meshing: {e}"))?;
             }
             let custom_dir = app.preferences.sim_meshers_dir.clone();
             let custom_exe = match backend {
@@ -2018,9 +1965,7 @@ pub fn generate_mesh(app: &mut SolveApp, backend: MeshBackend) -> Result<(), Str
             cli.generate_mesh(&bodies, &params)?
         }
         #[cfg(target_arch = "wasm32")]
-        MeshBackend::Netgen | MeshBackend::Gmsh => {
-            mesher::generate_body_conforming_mesh(&included_surfaces, &bodies, &params, backend.label())?
-        }
+        MeshBackend::Netgen | MeshBackend::Gmsh => mesher::generate_body_conforming_mesh(&included_surfaces, &bodies, &params, backend.label())?,
     };
 
     let (nodes, elems) = (mesh.node_count, mesh.element_count);
@@ -2174,11 +2119,7 @@ fn collect_all_world_body_hashes(app: &SolveApp) -> Vec<(String, u64, Option<[f6
                 }
                 positions.push([wp.x, wp.y, wp.z]);
             }
-            let bounds = if min[0].is_finite() && max[0].is_finite() {
-                Some([min[0], min[1], min[2], max[0], max[1], max[2]])
-            } else {
-                None
-            };
+            let bounds = if min[0].is_finite() && max[0].is_finite() { Some([min[0], min[1], min[2], max[0], max[1], max[2]]) } else { None };
             let h = compute_body_geometry_hash(&positions, mesh.triangles.len(), bounds);
             out.push((body.name.clone(), h, bounds));
         }
@@ -2338,8 +2279,7 @@ pub fn should_show_stale_toast(app: &SolveApp) -> bool {
     if !crate::workspace::sim_active(app) || app.sim.stale_notice_dismissed || app.sim.job.running {
         return false;
     }
-    overlay::active_study(app)
-        .is_some_and(|s| s.status == StudyStatus::DirtyGeometry && (s.results.is_some() || s.mesh_data.is_some()))
+    overlay::active_study(app).is_some_and(|s| s.status == StudyStatus::DirtyGeometry && (s.results.is_some() || s.mesh_data.is_some()))
 }
 
 struct WorldFaceSnap {
@@ -2403,11 +2343,7 @@ fn collect_world_body_snapshots(app: &SolveApp) -> Vec<WorldBodySnap> {
             let wa = tanit_engine::doc::apply_point(&placement, a);
             let wb = tanit_engine::doc::apply_point(&placement, b);
             let wc = tanit_engine::doc::apply_point(&placement, c);
-            let tri_f32 = [
-                [wa.x as f32, wa.y as f32, wa.z as f32],
-                [wb.x as f32, wb.y as f32, wb.z as f32],
-                [wc.x as f32, wc.y as f32, wc.z as f32],
-            ];
+            let tri_f32 = [[wa.x as f32, wa.y as f32, wa.z as f32], [wb.x as f32, wb.y as f32, wb.z as f32], [wc.x as f32, wc.y as f32, wc.z as f32]];
             if all_tris.len() < 4096 {
                 all_tris.push(tri_f32);
             }
@@ -2478,14 +2414,7 @@ fn collect_world_body_snapshots(app: &SolveApp) -> Vec<WorldBodySnap> {
             edges.push(WorldEdgeSnap { index: edge_idx, midpoint, normal, polyline: world_pts });
         }
 
-        out.push(WorldBodySnap {
-            name: body.name.clone(),
-            bounds,
-            positions,
-            faces,
-            edges,
-            all_tris,
-        });
+        out.push(WorldBodySnap { name: body.name.clone(), bounds, positions, faces, edges, all_tris });
     }
     out
 }
@@ -2500,11 +2429,7 @@ fn dist_sq_f32(a: [f32; 3], b: [f32; 3]) -> f32 {
 /// Re-map a [`SimGeomRef`] onto the latest CAD world geometry using normal alignment,
 /// perpendicular plane proximity (handles extruded/pulled faces), and topology index tie-breaking.
 fn remap_geom_ref(snaps: &[WorldBodySnap], old: &SimGeomRef) -> SimGeomRef {
-    let Some(body) = snaps
-        .iter()
-        .find(|b| b.name == old.body_name)
-        .or_else(|| (snaps.len() == 1).then(|| &snaps[0]))
-    else {
+    let Some(body) = snaps.iter().find(|b| b.name == old.body_name).or_else(|| (snaps.len() == 1).then(|| &snaps[0])) else {
         return old.clone();
     };
 
@@ -2568,11 +2493,11 @@ fn remap_geom_ref(snaps: &[WorldBodySnap], old: &SimGeomRef) -> SimGeomRef {
             }
         }
         SimGeomKind::Vertex => {
-            if let Some(&pt) = body.positions.iter().min_by(|a, b| {
-                dist_sq_f32(**a, old.point)
-                    .partial_cmp(&dist_sq_f32(**b, old.point))
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            }) {
+            if let Some(&pt) = body
+                .positions
+                .iter()
+                .min_by(|a, b| dist_sq_f32(**a, old.point).partial_cmp(&dist_sq_f32(**b, old.point)).unwrap_or(std::cmp::Ordering::Equal))
+            {
                 SimGeomRef {
                     kind: SimGeomKind::Vertex,
                     body_name: body.name.clone(),
@@ -2754,9 +2679,7 @@ fn preferred_solver_for_study(study: &SimulationStudy, fallback: SolverBackend) 
 /// remaps topological references, regenerates the mesh, re-runs the solver (CalculiX),
 /// and clears the `Out of Date` status.
 pub fn update_active_study_from_cad(app: &mut SolveApp) -> Result<(), String> {
-    let prev_study = overlay::active_study(app)
-        .cloned()
-        .ok_or_else(|| "No active simulation study to update.".to_string())?;
+    let prev_study = overlay::active_study(app).cloned().ok_or_else(|| "No active simulation study to update.".to_string())?;
     let mesh_backend = preferred_mesher_for_study(&prev_study, app.sim.mesher_backend);
     let solver_backend = preferred_solver_for_study(&prev_study, app.sim.solver_backend);
     if let Some(m) = &prev_study.mesh_data
@@ -2789,9 +2712,7 @@ pub fn clone_and_update_study_from_cad(app: &mut SolveApp) -> Result<String, Str
         .clone()
         .or_else(|| app.project.environment(EnvironmentKind::Sim).and_then(|e| e.documents.first()).map(|d| d.id.clone()))
         .ok_or_else(|| "No SIM document found.".to_string())?;
-    let prev_study = overlay::active_study(app)
-        .cloned()
-        .ok_or_else(|| "No active simulation study to clone.".to_string())?;
+    let prev_study = overlay::active_study(app).cloned().ok_or_else(|| "No active simulation study to clone.".to_string())?;
     let mesh_backend = preferred_mesher_for_study(&prev_study, app.sim.mesher_backend);
     let solver_backend = preferred_solver_for_study(&prev_study, app.sim.solver_backend);
     if let Some(m) = &prev_study.mesh_data
@@ -2871,10 +2792,7 @@ pub fn handle_command(app: &mut SolveApp, cmd_id: &str) -> bool {
             }
             true
         }
-        "sim.solid_material"
-        | "sim.non_linear_mechanical_material"
-        | "sim.reinforced_material"
-        | "sim.material_editor" => {
+        "sim.solid_material" | "sim.non_linear_mechanical_material" | "sim.reinforced_material" | "sim.material_editor" => {
             if active_study_mut(app).is_none() {
                 create_new_analysis(app, to_doc_workspace(app.sim_workspace), None);
             }
@@ -3033,9 +2951,7 @@ pub fn handle_command(app: &mut SolveApp, cmd_id: &str) -> bool {
         }
         "sim.solver_su2" => {
             app.sim.solver_backend = SolverBackend::Su2;
-            if app.sim_workspace == UiSimWorkspace::Cfd
-                || overlay::active_study(app).is_some_and(|s| s.workspace == DocSimWorkspace::CFD)
-            {
+            if app.sim_workspace == UiSimWorkspace::Cfd || overlay::active_study(app).is_some_and(|s| s.workspace == DocSimWorkspace::CFD) {
                 app.sim.open_panel = Some(panels::SimTaskPanel::CfdSolver);
             } else {
                 app.sim.open_panel = Some(panels::SimTaskPanel::Solver);
@@ -3046,9 +2962,7 @@ pub fn handle_command(app: &mut SolveApp, cmd_id: &str) -> bool {
         "sim.run_solver" => {
             let backend = match app.sim.solver_backend {
                 SolverBackend::Mock => {
-                    if app.sim_workspace == UiSimWorkspace::Cfd
-                        || overlay::active_study(app).is_some_and(|s| s.workspace == DocSimWorkspace::CFD)
-                    {
+                    if app.sim_workspace == UiSimWorkspace::Cfd || overlay::active_study(app).is_some_and(|s| s.workspace == DocSimWorkspace::CFD) {
                         SolverBackend::Cfd
                     } else {
                         SolverBackend::Calculix
@@ -3100,7 +3014,8 @@ pub fn handle_command(app: &mut SolveApp, cmd_id: &str) -> bool {
         }
         "sim.display_mesh_info" => {
             if let Some(mesh) = active_study_mut(app).and_then(|s| s.mesh_data.as_ref()) {
-                let info = format!("Mesh ({}): {} nodes, {} elements, size {:.1} mm", mesh.backend, mesh.node_count, mesh.element_count, mesh.element_size);
+                let info =
+                    format!("Mesh ({}): {} nodes, {} elements, size {:.1} mm", mesh.backend, mesh.node_count, mesh.element_count, mesh.element_size);
                 app.set_status(info, false);
             } else {
                 app.set_status("No mesh generated for the active study.", false);
@@ -3247,9 +3162,7 @@ pub fn handle_command(app: &mut SolveApp, cmd_id: &str) -> bool {
                 app.sim.show_bc_glyphs = true;
                 app.sim.show_loads = true;
                 app.sim.show_constraints = true;
-            } else if cmd_id == "sim.calculator_filter"
-                && overlay::active_study(app).is_some_and(|s| s.results.is_some())
-            {
+            } else if cmd_id == "sim.calculator_filter" && overlay::active_study(app).is_some_and(|s| s.results.is_some()) {
                 app.sim.open_panel = Some(panels::SimTaskPanel::ShowResult);
             }
             app.set_status("Applied results filter.", false);
@@ -3397,9 +3310,8 @@ pub fn handle_context_action(app: &mut SolveApp, action_id: &str, params: &serde
             true
         }
         "sim.ctx.toggle_cad_visibility" => {
-            let names: Vec<String> = overlay::active_study(app)
-                .map(|s| s.cad_links.iter().map(|l| l.body_name.clone()).collect())
-                .unwrap_or_default();
+            let names: Vec<String> =
+                overlay::active_study(app).map(|s| s.cad_links.iter().map(|l| l.body_name.clone()).collect()).unwrap_or_default();
             let any_visible = names.iter().any(|n| app.session.body_visible(n));
             for name in names {
                 let _ = app.run("browser.visibility", serde_json::json!({ "body": name, "visible": !any_visible }));
@@ -3522,11 +3434,7 @@ pub fn evaluate_user_equation(app: &mut SolveApp) -> Result<(), String> {
     }
 
     let field_val = |name: &str, idx: usize| -> f64 {
-        res.fields
-            .iter()
-            .find(|f| f.name.eq_ignore_ascii_case(name))
-            .and_then(|f| f.values.get(idx).copied())
-            .unwrap_or(0.0)
+        res.fields.iter().find(|f| f.name.eq_ignore_ascii_case(name)).and_then(|f| f.values.get(idx).copied()).unwrap_or(0.0)
     };
 
     let mut out_vals = Vec::with_capacity(n_nodes);
@@ -3741,9 +3649,7 @@ pub fn build_results_csv(study: &SimulationStudy) -> String {
         return out;
     };
     let nodes = study.mesh_data.as_ref().map(|m| m.nodes.as_slice()).unwrap_or(&[]);
-    let n_rows = nodes
-        .len()
-        .max(res.fields.iter().map(|f| f.values.len().max(f.normalized_values.len())).max().unwrap_or(0));
+    let n_rows = nodes.len().max(res.fields.iter().map(|f| f.values.len().max(f.normalized_values.len())).max().unwrap_or(0));
 
     let _ = write!(out, "Node,X (mm),Y (mm),Z (mm)");
     for field in &res.fields {
@@ -3761,12 +3667,7 @@ pub fn build_results_csv(study: &SimulationStudy) -> String {
                 .values
                 .get(i)
                 .copied()
-                .or_else(|| {
-                    field
-                        .normalized_values
-                        .get(i)
-                        .map(|&n| field.min_val + f64::from(n) * (field.max_val - field.min_val))
-                })
+                .or_else(|| field.normalized_values.get(i).map(|&n| field.min_val + f64::from(n) * (field.max_val - field.min_val)))
                 .unwrap_or(0.0);
             let _ = write!(out, ",{val:.6}");
         }
@@ -3828,12 +3729,7 @@ pub fn build_results_vtk(study: &SimulationStudy) -> String {
                 .values
                 .get(i)
                 .copied()
-                .or_else(|| {
-                    field
-                        .normalized_values
-                        .get(i)
-                        .map(|&n| field.min_val + f64::from(n) * (field.max_val - field.min_val))
-                })
+                .or_else(|| field.normalized_values.get(i).map(|&n| field.min_val + f64::from(n) * (field.max_val - field.min_val)))
                 .unwrap_or(0.0);
             let _ = writeln!(out, "{v:.6e}");
         }
@@ -3847,21 +3743,14 @@ pub fn copy_results_to_data_spreadsheet(app: &mut SolveApp) -> Result<String, St
     use gridcraft_model::Sheet;
     use tanit_engine::doc::project_model::EnvironmentKind;
 
-    let study = overlay::active_study(app)
-        .cloned()
-        .ok_or_else(|| "No active simulation study.".to_string())?;
-    let res = study
-        .results
-        .as_ref()
-        .ok_or_else(|| "Run a solver first before copying results to DATA.".to_string())?;
+    let study = overlay::active_study(app).cloned().ok_or_else(|| "No active simulation study.".to_string())?;
+    let res = study.results.as_ref().ok_or_else(|| "Run a solver first before copying results to DATA.".to_string())?;
 
     let doc_title = format!("{} Results", study.name);
     let doc_id = crate::project_tree::create_document(app, EnvironmentKind::Data, Some(doc_title.clone()));
 
     let nodes = study.mesh_data.as_ref().map(|m| m.nodes.as_slice()).unwrap_or(&[]);
-    let n_rows = nodes
-        .len()
-        .max(res.fields.iter().map(|f| f.values.len().max(f.normalized_values.len())).max().unwrap_or(0));
+    let n_rows = nodes.len().max(res.fields.iter().map(|f| f.values.len().max(f.normalized_values.len())).max().unwrap_or(0));
 
     let mut summary_sheet = Sheet::new("Summary");
     summary_sheet.set_value(CellRef::new(0, 0), Value::Text("Study".into()));
@@ -3904,12 +3793,7 @@ pub fn copy_results_to_data_spreadsheet(app: &mut SolveApp) -> Result<String, St
                 .values
                 .get(i)
                 .copied()
-                .or_else(|| {
-                    field
-                        .normalized_values
-                        .get(i)
-                        .map(|&n| field.min_val + f64::from(n) * (field.max_val - field.min_val))
-                })
+                .or_else(|| field.normalized_values.get(i).map(|&n| field.min_val + f64::from(n) * (field.max_val - field.min_val)))
                 .unwrap_or(0.0);
             nodal_sheet.set_value(CellRef::new(r, (4 + fi) as u32), Value::Number(val));
         }

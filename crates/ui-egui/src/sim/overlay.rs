@@ -35,11 +35,7 @@ pub fn legend_tick_count(bar_h: f32) -> usize {
 /// edited geometry.
 pub fn effective_contour_alpha(in_sim: bool, study_dirty: bool, user_transparency: f32) -> f32 {
     if !in_sim {
-        if study_dirty {
-            0.0
-        } else {
-            (1.0 - user_transparency).clamp(0.15, 1.0).min(0.20)
-        }
+        if study_dirty { 0.0 } else { (1.0 - user_transparency).clamp(0.15, 1.0).min(0.20) }
     } else {
         (1.0 - user_transparency).clamp(0.15, 1.0)
     }
@@ -74,9 +70,7 @@ pub fn paint_legend_bar(
         crate::shell::register_panel(app, "sim:legend", None);
         return;
     };
-    let field = active_field_name
-        .and_then(|name| results.fields.iter().find(|f| f.name == name))
-        .or_else(|| results.fields.first());
+    let field = active_field_name.and_then(|name| results.fields.iter().find(|f| f.name == name)).or_else(|| results.fields.first());
     let Some(field) = field else {
         crate::shell::register_panel(app, "sim:legend", None);
         return;
@@ -120,18 +114,11 @@ pub fn paint_legend_bar(
     // Non-overlapping resize grips (bottom-right corner, bottom edge, left edge) + interior drag handle.
     let grip_m = 14.0;
     let corner_grip = Rect::from_min_max(Pos2::new(box_rect.right() - 18.0, box_rect.bottom() - 18.0), box_rect.max);
-    let bottom_grip = Rect::from_min_max(
-        Pos2::new(box_rect.left() + grip_m, box_rect.bottom() - 10.0),
-        Pos2::new(box_rect.right() - 18.0, box_rect.bottom()),
-    );
-    let left_grip = Rect::from_min_max(
-        Pos2::new(box_rect.left(), box_rect.top() + grip_m),
-        Pos2::new(box_rect.left() + 8.0, box_rect.bottom() - grip_m),
-    );
-    let drag_rect = Rect::from_min_max(
-        Pos2::new(box_rect.left() + 8.0, box_rect.top()),
-        Pos2::new(box_rect.right(), box_rect.bottom() - 18.0),
-    );
+    let bottom_grip =
+        Rect::from_min_max(Pos2::new(box_rect.left() + grip_m, box_rect.bottom() - 10.0), Pos2::new(box_rect.right() - 18.0, box_rect.bottom()));
+    let left_grip =
+        Rect::from_min_max(Pos2::new(box_rect.left(), box_rect.top() + grip_m), Pos2::new(box_rect.left() + 8.0, box_rect.bottom() - grip_m));
+    let drag_rect = Rect::from_min_max(Pos2::new(box_rect.left() + 8.0, box_rect.top()), Pos2::new(box_rect.right(), box_rect.bottom() - 18.0));
 
     let corner_resp = ui.interact(corner_grip, egui::Id::unique("sim_legend_resize_corner"), Sense::drag());
     let bottom_resp = ui.interact(bottom_grip, egui::Id::unique("sim_legend_resize_bottom"), Sense::drag());
@@ -379,11 +366,7 @@ fn draw_3d_constraint_block(
 ) {
     let (u, v, w) = basis_for_normal(normal);
     let pt = |su: f32, sv: f32, sw: f32| -> [f32; 3] {
-        [
-            origin[0] + u[0] * su + v[0] * sv + w[0] * sw,
-            origin[1] + u[1] * su + v[1] * sv + w[1] * sw,
-            origin[2] + u[2] * su + v[2] * sv + w[2] * sw,
-        ]
+        [origin[0] + u[0] * su + v[0] * sv + w[0] * sw, origin[1] + u[1] * su + v[1] * sv + w[1] * sw, origin[2] + u[2] * su + v[2] * sv + w[2] * sw]
     };
     let corners_3d = [
         pt(-half_w, -half_h, 0.0),
@@ -402,18 +385,10 @@ fn draw_3d_constraint_block(
         c2[i] = p;
         cz[i] = z;
     }
-    let faces: [([usize; 4], f32); 6] = [
-        ([0, 1, 2, 3], 0.60),
-        ([4, 5, 6, 7], 1.12),
-        ([0, 1, 5, 4], 0.72),
-        ([2, 3, 7, 6], 0.96),
-        ([1, 2, 6, 5], 0.85),
-        ([3, 0, 4, 7], 0.68),
-    ];
-    let mut order: Vec<(f32, [usize; 4], f32)> = faces
-        .into_iter()
-        .map(|(idx, shade)| ((cz[idx[0]] + cz[idx[1]] + cz[idx[2]] + cz[idx[3]]) * 0.25, idx, shade))
-        .collect();
+    let faces: [([usize; 4], f32); 6] =
+        [([0, 1, 2, 3], 0.60), ([4, 5, 6, 7], 1.12), ([0, 1, 5, 4], 0.72), ([2, 3, 7, 6], 0.96), ([1, 2, 6, 5], 0.85), ([3, 0, 4, 7], 0.68)];
+    let mut order: Vec<(f32, [usize; 4], f32)> =
+        faces.into_iter().map(|(idx, shade)| ((cz[idx[0]] + cz[idx[1]] + cz[idx[2]] + cz[idx[3]]) * 0.25, idx, shade)).collect();
     order.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
     let outline = Stroke::new(0.8, shade_color(base_color, 0.35));
     for (_, idx, shade) in order {
@@ -542,12 +517,30 @@ fn draw_constraint_glyphs(
             ConstraintKind::FlowInlet | ConstraintKind::FlowVelocity => {
                 let n = norm3(normal);
                 let arrow_len = (body_scale * 0.12).max(1.2);
-                draw_3d_arrow(painter, pos, [-n[0], -n[1], -n[2]], arrow_len, (body_scale * 0.006).max(0.08), (body_scale * 0.015).max(0.2), color, project);
+                draw_3d_arrow(
+                    painter,
+                    pos,
+                    [-n[0], -n[1], -n[2]],
+                    arrow_len,
+                    (body_scale * 0.006).max(0.08),
+                    (body_scale * 0.015).max(0.2),
+                    color,
+                    project,
+                );
             }
             ConstraintKind::FlowOutlet => {
                 let n = norm3(normal);
                 let arrow_len = (body_scale * 0.12).max(1.2);
-                draw_3d_arrow(painter, [pos[0] + n[0] * arrow_len, pos[1] + n[1] * arrow_len, pos[2] + n[2] * arrow_len], n, arrow_len, (body_scale * 0.006).max(0.08), (body_scale * 0.015).max(0.2), color, project);
+                draw_3d_arrow(
+                    painter,
+                    [pos[0] + n[0] * arrow_len, pos[1] + n[1] * arrow_len, pos[2] + n[2] * arrow_len],
+                    n,
+                    arrow_len,
+                    (body_scale * 0.006).max(0.08),
+                    (body_scale * 0.015).max(0.2),
+                    color,
+                    project,
+                );
             }
             ConstraintKind::InitialVelocity => {
                 let n = norm3(normal);
@@ -573,9 +566,7 @@ fn draw_constraint_glyphs(
 }
 
 fn face_boundary_edges(tris: &[[[f32; 3]; 3]]) -> Vec<([f32; 3], [f32; 3], [f32; 3])> {
-    let key = |p: [f32; 3]| -> (i64, i64, i64) {
-        ((p[0] * 1000.0).round() as i64, (p[1] * 1000.0).round() as i64, (p[2] * 1000.0).round() as i64)
-    };
+    let key = |p: [f32; 3]| -> (i64, i64, i64) { ((p[0] * 1000.0).round() as i64, (p[1] * 1000.0).round() as i64, (p[2] * 1000.0).round() as i64) };
     let mut map: HashMap<((i64, i64, i64), (i64, i64, i64)), (usize, [f32; 3], [f32; 3], [f32; 3])> = HashMap::new();
     for &[a, b, c] in tris {
         let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
@@ -585,15 +576,10 @@ fn face_boundary_edges(tris: &[[[f32; 3]; 3]]) -> Vec<([f32; 3], [f32; 3], [f32;
             let k0 = key(p0);
             let k1 = key(p1);
             let ek = if k0 <= k1 { (k0, k1) } else { (k1, k0) };
-            map.entry(ek)
-                .and_modify(|e| e.0 += 1)
-                .or_insert((1, p0, p1, tn));
+            map.entry(ek).and_modify(|e| e.0 += 1).or_insert((1, p0, p1, tn));
         }
     }
-    map.into_values()
-        .filter(|e| e.0 == 1)
-        .map(|(_, p0, p1, tn)| (p0, p1, tn))
-        .collect()
+    map.into_values().filter(|e| e.0 == 1).map(|(_, p0, p1, tn)| (p0, p1, tn)).collect()
 }
 
 fn tri_light_factor(normal: [f32; 3]) -> f32 {
@@ -719,18 +705,15 @@ fn draw_continuous_edge_pad(
         let top_b0 = [off_b0[0] + n[0] * pad_thick, off_b0[1] + n[1] * pad_thick, off_b0[2] + n[2] * pad_thick];
         let top_b1 = [off_b1[0] + n[0] * pad_thick, off_b1[1] + n[1] * pad_thick, off_b1[2] + n[2] * pad_thick];
 
-        if let (Some((p0, z0)), Some((p1, z1)), Some((p2, z2)), Some((p3, z3))) =
-            (project(top_a0), project(top_a1), project(top_b1), project(top_b0))
+        if let (Some((p0, z0)), Some((p1, z1)), Some((p2, z2)), Some((p3, z3))) = (project(top_a0), project(top_a1), project(top_b1), project(top_b0))
         {
             polys.push(((z0 + z1 + z2 + z3) * 0.25, vec![p0, p1, p2, p3], shade_color(base_color, 1.08), outline));
         }
-        if let (Some((p0, z0)), Some((p1, z1)), Some((p2, z2)), Some((p3, z3))) =
-            (project(off_a0), project(off_b0), project(top_b0), project(top_a0))
+        if let (Some((p0, z0)), Some((p1, z1)), Some((p2, z2)), Some((p3, z3))) = (project(off_a0), project(off_b0), project(top_b0), project(top_a0))
         {
             polys.push(((z0 + z1 + z2 + z3) * 0.25, vec![p0, p1, p2, p3], shade_color(base_color, 0.72), outline));
         }
-        if let (Some((p0, z0)), Some((p1, z1)), Some((p2, z2)), Some((p3, z3))) =
-            (project(off_a1), project(off_b1), project(top_b1), project(top_a1))
+        if let (Some((p0, z0)), Some((p1, z1)), Some((p2, z2)), Some((p3, z3))) = (project(off_a1), project(off_b1), project(top_b1), project(top_a1))
         {
             polys.push(((z0 + z1 + z2 + z3) * 0.25, vec![p0, p1, p2, p3], shade_color(base_color, 0.88), outline));
         }
@@ -753,11 +736,7 @@ fn body_surface_tris(body_surfaces: &[crate::sim::mesher::BodySurfaceMesh], body
             let pa = surf.positions.get(a)?;
             let pb = surf.positions.get(b)?;
             let pc = surf.positions.get(c)?;
-            Some([
-                [pa[0] as f32, pa[1] as f32, pa[2] as f32],
-                [pb[0] as f32, pb[1] as f32, pb[2] as f32],
-                [pc[0] as f32, pc[1] as f32, pc[2] as f32],
-            ])
+            Some([[pa[0] as f32, pa[1] as f32, pa[2] as f32], [pb[0] as f32, pb[1] as f32, pb[2] as f32], [pc[0] as f32, pc[1] as f32, pc[2] as f32]])
         })
         .collect()
 }
@@ -947,11 +926,7 @@ fn build_dense_load_candidates(refs: &[SimGeomRef]) -> Vec<([f32; 3], [f32; 3])>
                             let v = (iv as f32 + 0.35) / (sub as f32 + 1.0);
                             let w = 1.0 - u - v;
                             if w >= 0.0 {
-                                let p = [
-                                    a[0] * w + b[0] * u + c[0] * v,
-                                    a[1] * w + b[1] * u + c[1] * v,
-                                    a[2] * w + b[2] * u + c[2] * v,
-                                ];
+                                let p = [a[0] * w + b[0] * u + c[0] * v, a[1] * w + b[1] * u + c[1] * v, a[2] * w + b[2] * u + c[2] * v];
                                 raw.push((p, r.normal));
                             }
                         }
@@ -1124,26 +1099,36 @@ pub fn paint_sim_overlay(
     let any_body_hidden = !study.cad_links.is_empty() && study.cad_links.iter().any(|l| l.included && !app.session.body_visible(&l.body_name));
     let show_solid_yellow = in_sim && app.sim.show_mesh_wireframe && (any_body_hidden || app.sim.solid_mesh_display);
 
+    let has_multi_frames = study.results.as_ref().is_some_and(|r| r.frames.len() > 1);
+
     // Advance live deformation animation if playing.
     let (anim_scale, raw_phase_scale) = if in_sim && app.sim.anim_playing {
         let dt = ui.ctx().input(|i| f64::from(i.stable_dt.min(0.1)));
         app.sim.anim_elapsed += dt;
         let fps = f64::from(app.sim.anim_fps.max(1.0));
-        let steps = app.sim.anim_steps.max(2) as f64;
-        let period = steps / fps;
-        let total_dur = period * (app.sim.anim_cycles.max(1) as f64);
-        if app.sim.anim_elapsed >= total_dur {
-            app.sim.anim_elapsed = 0.0;
-        }
-        let phase = ((app.sim.anim_elapsed % period) / period) * std::f64::consts::TAU;
-        let raw_phase = if app.sim.anim_half_cycle {
-            phase.sin().abs() as f32
+
+        if has_multi_frames {
+            if let Some(r) = &study.results
+                && !r.frames.is_empty()
+            {
+                let num_frames = r.frames.len();
+                app.sim.active_frame_idx = ((app.sim.anim_elapsed * fps) as usize) % num_frames;
+            }
+            ui.ctx().request_repaint();
+            (1.0f32, 1.0f32)
         } else {
-            phase.sin() as f32
-        };
-        let s = raw_phase;
-        ui.ctx().request_repaint();
-        (s, raw_phase)
+            let steps = app.sim.anim_steps.max(2) as f64;
+            let period = steps / fps;
+            let total_dur = period * (app.sim.anim_cycles.max(1) as f64);
+            if app.sim.anim_elapsed >= total_dur {
+                app.sim.anim_elapsed = 0.0;
+            }
+            let phase = ((app.sim.anim_elapsed % period) / period) * std::f64::consts::TAU;
+            let raw_phase = if app.sim.anim_half_cycle { phase.sin().abs() as f32 } else { phase.sin() as f32 };
+            let s = raw_phase;
+            ui.ctx().request_repaint();
+            (s, raw_phase)
+        }
     } else {
         (1.0f32, 1.0f32)
     };
@@ -1151,15 +1136,29 @@ pub fn paint_sim_overlay(
     let alpha_mult = effective_contour_alpha(in_sim, study_dirty, app.sim.result_transparency);
 
     if let Some(mesh) = &study.mesh_data {
-        let active_field = study.results.as_ref().and_then(|r| {
-            app.sim
-                .active_result_field
-                .as_deref()
-                .and_then(|name| r.fields.iter().find(|f| f.name == name))
-                .or_else(|| r.fields.first())
+        let active_frame_idx = if has_multi_frames {
+            let max_idx = study.results.as_ref().map(|r| r.frames.len().saturating_sub(1)).unwrap_or(0);
+            app.sim.active_frame_idx.min(max_idx)
+        } else {
+            0
+        };
+
+        let frame_fields = study.results.as_ref().and_then(|r| {
+            if has_multi_frames && let Some(fr) = r.frames.get(active_frame_idx) {
+                Some(&fr.fields)
+            } else {
+                Some(&r.fields)
+            }
         });
 
-        let dynamic_contour_vec: Option<Vec<f32>> = if app.sim.show_results_contour && alpha_mult > 0.0 && let Some(field) = active_field {
+        let active_field = frame_fields.and_then(|fields| {
+            app.sim.active_result_field.as_deref().and_then(|name| fields.iter().find(|f| f.name == name)).or_else(|| fields.first())
+        });
+
+        let dynamic_contour_vec: Option<Vec<f32>> = if app.sim.show_results_contour
+            && alpha_mult > 0.0
+            && let Some(field) = active_field
+        {
             let name = &field.name;
             let is_signed = name.contains("Displacement X")
                 || name.contains("Displacement Y")
@@ -1167,12 +1166,8 @@ pub fn paint_sim_overlay(
                 || name.contains("Principal")
                 || (field.min_val < 0.0 && field.max_val > 0.0);
 
-            let color_factor = if in_sim && app.sim.anim_playing && app.sim.dynamic_contour_colors {
-                if is_signed {
-                    raw_phase_scale
-                } else {
-                    raw_phase_scale.abs()
-                }
+            let color_factor = if in_sim && app.sim.anim_playing && app.sim.dynamic_contour_colors && !has_multi_frames {
+                if is_signed { raw_phase_scale } else { raw_phase_scale.abs() }
             } else {
                 1.0
             };
@@ -1188,12 +1183,9 @@ pub fn paint_sim_overlay(
                     .values
                     .iter()
                     .map(|&v| {
-                        let inst = v * factor;
-                        if span > 1e-12 {
-                            ((inst - min_val) / span).clamp(0.0, 1.0) as f32
-                        } else {
-                            0.0
-                        }
+                        let safe_v = if v.is_nan() { 0.0 } else { v };
+                        let inst = safe_v * factor;
+                        if span > 1e-12 { ((inst - min_val) / span).clamp(0.0, 1.0) as f32 } else { 0.0 }
                     })
                     .collect();
                 Some(vec)
@@ -1205,7 +1197,14 @@ pub fn paint_sim_overlay(
 
         let warp_active = in_sim && contour_values.is_some() && (app.sim.warp_enabled || app.sim.anim_playing);
         let warp_mult = if warp_active { app.sim.warp_factor * anim_scale } else { 0.0 };
-        let offsets = study.results.as_ref().map(|r| r.deformed_offsets.as_slice()).unwrap_or(&[]);
+        let frame_offsets = study.results.as_ref().and_then(|r| {
+            if has_multi_frames && let Some(fr) = r.frames.get(active_frame_idx) {
+                Some(fr.deformed_offsets.as_slice())
+            } else {
+                Some(r.deformed_offsets.as_slice())
+            }
+        });
+        let offsets = frame_offsets.unwrap_or(&[]);
         let displaced_pos = |idx: usize, base: [f64; 3]| -> [f64; 3] {
             if warp_active && let Some(off) = offsets.get(idx) {
                 [
@@ -1221,9 +1220,8 @@ pub fn paint_sim_overlay(
         let display_mode = app.sim.result_display_mode;
         let draw_contour_faces = contour_values.is_some()
             && matches!(display_mode, crate::sim::ResultDisplayMode::Surface | crate::sim::ResultDisplayMode::SurfaceWithEdges);
-        let draw_solid_mesh = (draw_contour_faces || (contour_values.is_none() && show_solid_yellow))
-            && !mesh.nodes.is_empty()
-            && !mesh.surface_tris.is_empty();
+        let draw_solid_mesh =
+            (draw_contour_faces || (contour_values.is_none() && show_solid_yellow)) && !mesh.nodes.is_empty() && !mesh.surface_tris.is_empty();
 
         // 1. Opaque/translucent, backface-culled, depth-sorted triangles.
         if draw_solid_mesh {
@@ -1360,9 +1358,7 @@ pub fn paint_sim_overlay(
         }
 
         // Live preview while the Constraint task panel is open.
-        if app.sim.open_panel == Some(crate::sim::panels::SimTaskPanel::Constraint)
-            && !app.sim.constraint_draft.refs.is_empty()
-        {
+        if app.sim.open_panel == Some(crate::sim::panels::SimTaskPanel::Constraint) && !app.sim.constraint_draft.refs.is_empty() {
             let draft_col = constraint_color.gamma_multiply(0.88);
             for r in &app.sim.constraint_draft.refs {
                 draw_constraint_ref_pad(painter, app.sim.constraint_draft.kind, r, &app.sim.body_surfaces, draft_col, scale, &project);
@@ -1370,7 +1366,13 @@ pub fn paint_sim_overlay(
             if let Some(first) = app.sim.constraint_draft.refs.first()
                 && let Some((p, _)) = project(first.point)
             {
-                painter.text(Pos2::new(p.x, p.y + 14.0), egui::Align2::CENTER_TOP, &app.sim.constraint_draft.name, egui::FontId::proportional(10.0), draft_col);
+                painter.text(
+                    Pos2::new(p.x, p.y + 14.0),
+                    egui::Align2::CENTER_TOP,
+                    &app.sim.constraint_draft.name,
+                    egui::FontId::proportional(10.0),
+                    draft_col,
+                );
             }
         }
     }
@@ -1392,9 +1394,7 @@ pub fn paint_sim_overlay(
         }
 
         // Live preview while the Load task panel is open.
-        if app.sim.open_panel == Some(crate::sim::panels::SimTaskPanel::Load)
-            && !app.sim.load_draft.refs.is_empty()
-        {
+        if app.sim.open_panel == Some(crate::sim::panels::SimTaskPanel::Load) && !app.sim.load_draft.refs.is_empty() {
             let draft_col = load_color.gamma_multiply(0.88);
             for r in &app.sim.load_draft.refs {
                 draw_load_ref_highlight(painter, r, &app.sim.body_surfaces, draft_col, &project);
@@ -1409,8 +1409,7 @@ pub fn paint_sim_overlay(
             let oc = &study.explicit_settings;
             let is_blast = matches!(
                 oc.event_kind,
-                tanit_engine::doc::sim_study::DynamicEventKind::ExplosionBlast
-                    | tanit_engine::doc::sim_study::DynamicEventKind::ShockBlastImpulse
+                tanit_engine::doc::sim_study::DynamicEventKind::ExplosionBlast | tanit_engine::doc::sim_study::DynamicEventKind::ShockBlastImpulse
             );
             if is_blast {
                 if let Some((p, _)) = project(oc.blast_origin_mm) {
@@ -1427,18 +1426,10 @@ pub fn paint_sim_overlay(
                     );
                 }
             } else {
-                let v = [
-                    oc.initial_velocity_ms[0] as f32,
-                    oc.initial_velocity_ms[1] as f32,
-                    oc.initial_velocity_ms[2] as f32,
-                ];
+                let v = [oc.initial_velocity_ms[0] as f32, oc.initial_velocity_ms[1] as f32, oc.initial_velocity_ms[2] as f32];
                 let v_dir = norm3(v);
                 if let Some(b) = study.cad_links.iter().find_map(|l| l.bounds) {
-                    let center = [
-                        ((b[0] + b[3]) * 0.5) as f32,
-                        ((b[1] + b[4]) * 0.5) as f32,
-                        ((b[2] + b[5]) * 0.5) as f32,
-                    ];
+                    let center = [((b[0] + b[3]) * 0.5) as f32, ((b[1] + b[4]) * 0.5) as f32, ((b[2] + b[5]) * 0.5) as f32];
                     draw_3d_arrow(
                         painter,
                         [center[0] + v_dir[0] * scale * 0.25, center[1] + v_dir[1] * scale * 0.25, center[2] + v_dir[2] * scale * 0.25],
@@ -1450,6 +1441,86 @@ pub fn paint_sim_overlay(
                         &project,
                     );
                 }
+            }
+        }
+
+        // Live visual indicator for Rigid Wall / Floor plane.
+        let show_rwall = (app.sim.open_panel == Some(crate::sim::panels::SimTaskPanel::OpenCourant)
+            || app.sim.solver_backend == crate::sim::SolverBackend::OpenCourant)
+            && matches!(
+                study.explicit_settings.event_kind,
+                tanit_engine::doc::sim_study::DynamicEventKind::CrashImpact
+                    | tanit_engine::doc::sim_study::DynamicEventKind::ProjectileImpact
+                    | tanit_engine::doc::sim_study::DynamicEventKind::CrushBuckling
+            );
+        if show_rwall {
+            let oc = &study.explicit_settings;
+            let mut nx = f64::from(oc.rigid_wall_normal[0]);
+            let mut ny = f64::from(oc.rigid_wall_normal[1]);
+            let mut nz = f64::from(oc.rigid_wall_normal[2]);
+            let nlen = (nx * nx + ny * ny + nz * nz).sqrt();
+            if nlen > 1e-6 { nx /= nlen; ny /= nlen; nz /= nlen; } else { nx = 0.0; ny = 0.0; nz = 1.0; }
+            let m_center = [nx * oc.rigid_wall_offset_mm, ny * oc.rigid_wall_offset_mm, nz * oc.rigid_wall_offset_mm];
+
+            let u_dir = if nx.abs() < 0.9 {
+                let u_raw = [0.0, nz, -ny];
+                let u_len = (u_raw[1] * u_raw[1] + u_raw[2] * u_raw[2]).sqrt().max(1e-6);
+                [u_raw[0] / u_len, u_raw[1] / u_len, u_raw[2] / u_len]
+            } else {
+                let u_raw = [-nz, 0.0, nx];
+                let u_len = (u_raw[0] * u_raw[0] + u_raw[2] * u_raw[2]).sqrt().max(1e-6);
+                [u_raw[0] / u_len, u_raw[1] / u_len, u_raw[2] / u_len]
+            };
+            let v_dir = [
+                ny * u_dir[2] - nz * u_dir[1],
+                nz * u_dir[0] - nx * u_dir[2],
+                nx * u_dir[1] - ny * u_dir[0],
+            ];
+
+            let wall_size = (scale * 0.8).max(30.0);
+            let steps = 6usize;
+            let wall_stroke = Stroke::new(1.2, t.warning.gamma_multiply(0.75));
+            for i in 0..=steps {
+                let fi = (i as f64 / steps as f64 - 0.5) * 2.0 * f64::from(wall_size);
+                for j in 0..=steps {
+                    let fj = (j as f64 / steps as f64 - 0.5) * 2.0 * f64::from(wall_size);
+                    let p_pt = [
+                        (m_center[0] + fi * u_dir[0] + fj * v_dir[0]) as f32,
+                        (m_center[1] + fi * u_dir[1] + fj * v_dir[1]) as f32,
+                        (m_center[2] + fi * u_dir[2] + fj * v_dir[2]) as f32,
+                    ];
+                    if i < steps {
+                        let fi_next = ((i + 1) as f64 / steps as f64 - 0.5) * 2.0 * f64::from(wall_size);
+                        let p_next = [
+                            (m_center[0] + fi_next * u_dir[0] + fj * v_dir[0]) as f32,
+                            (m_center[1] + fi_next * u_dir[1] + fj * v_dir[1]) as f32,
+                            (m_center[2] + fi_next * u_dir[2] + fj * v_dir[2]) as f32,
+                        ];
+                        if let (Some((p0, _)), Some((p1, _))) = (project(p_pt), project(p_next)) {
+                            painter.line_segment([p0, p1], wall_stroke);
+                        }
+                    }
+                    if j < steps {
+                        let fj_next = ((j + 1) as f64 / steps as f64 - 0.5) * 2.0 * f64::from(wall_size);
+                        let p_next = [
+                            (m_center[0] + fi * u_dir[0] + fj_next * v_dir[0]) as f32,
+                            (m_center[1] + fi * u_dir[1] + fj_next * v_dir[1]) as f32,
+                            (m_center[2] + fi * u_dir[2] + fj_next * v_dir[2]) as f32,
+                        ];
+                        if let (Some((p0, _)), Some((p1, _))) = (project(p_pt), project(p_next)) {
+                            painter.line_segment([p0, p1], wall_stroke);
+                        }
+                    }
+                }
+            }
+            if let Some((p_center, _)) = project([m_center[0] as f32, m_center[1] as f32, m_center[2] as f32]) {
+                painter.text(
+                    Pos2::new(p_center.x, p_center.y - 12.0),
+                    egui::Align2::CENTER_BOTTOM,
+                    format!("Rigid Wall (Offset {:.1} mm)", oc.rigid_wall_offset_mm),
+                    egui::FontId::proportional(11.0),
+                    t.warning,
+                );
             }
         }
     }
@@ -1469,14 +1540,16 @@ pub fn paint_sim_overlay(
                 draw_dashed_line(painter, p0, p1, 6.0, 4.0, contact_stroke);
                 let mid = Pos2::new(0.5 * (p0.x + p1.x), 0.5 * (p0.y + p1.y));
                 let r = 6.0;
-                let diamond = vec![
-                    Pos2::new(mid.x, mid.y - r),
-                    Pos2::new(mid.x + r, mid.y),
-                    Pos2::new(mid.x, mid.y + r),
-                    Pos2::new(mid.x - r, mid.y),
-                ];
+                let diamond =
+                    vec![Pos2::new(mid.x, mid.y - r), Pos2::new(mid.x + r, mid.y), Pos2::new(mid.x, mid.y + r), Pos2::new(mid.x - r, mid.y)];
                 painter.add(egui::Shape::convex_polygon(diamond, t.warning, Stroke::new(1.2, t.on_accent)));
-                painter.text(Pos2::new(mid.x, mid.y - 10.0), egui::Align2::CENTER_BOTTOM, &pair.contact_type, egui::FontId::proportional(10.0), t.warning);
+                painter.text(
+                    Pos2::new(mid.x, mid.y - 10.0),
+                    egui::Align2::CENTER_BOTTOM,
+                    &pair.contact_type,
+                    egui::FontId::proportional(10.0),
+                    t.warning,
+                );
             }
         }
     }

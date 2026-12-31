@@ -305,28 +305,9 @@ pub enum ProjectNodeKind {
     Category { doc_id: String, environment: EnvironmentKind, category_key: String },
     Sheet { doc_id: String, sheet_index: usize, active: bool },
     Item { doc_id: String, environment: EnvironmentKind, category_key: String, item_name: String },
-    SimStudy {
-        doc_id: String,
-        study_id: String,
-        workspace: crate::sim_study::SimWorkspace,
-        active: bool,
-        status: crate::sim_study::StudyStatus,
-    },
-    SimFolder {
-        doc_id: String,
-        study_id: String,
-        folder_key: String,
-        badge: Option<String>,
-        locked: bool,
-        dirty: bool,
-    },
-    SimItem {
-        doc_id: String,
-        study_id: String,
-        folder_key: String,
-        item_name: String,
-        badge: Option<String>,
-    },
+    SimStudy { doc_id: String, study_id: String, workspace: crate::sim_study::SimWorkspace, active: bool, status: crate::sim_study::StudyStatus },
+    SimFolder { doc_id: String, study_id: String, folder_key: String, badge: Option<String>, locked: bool, dirty: bool },
+    SimItem { doc_id: String, study_id: String, folder_key: String, item_name: String, badge: Option<String> },
 }
 
 /// A rendered tree node derived from [`Project`].

@@ -47,9 +47,8 @@ impl OpenFoamCase {
         for dir in [&sys, &cst, &poly, &zero] {
             std::fs::create_dir_all(dir).map_err(|e| format!("failed to create {}: {e}", dir.display()))?;
         }
-        let write = |path: std::path::PathBuf, body: &str| {
-            std::fs::write(&path, body).map_err(|e| format!("failed to write {}: {e}", path.display()))
-        };
+        let write =
+            |path: std::path::PathBuf, body: &str| std::fs::write(&path, body).map_err(|e| format!("failed to write {}: {e}", path.display()));
         write(sys.join("controlDict"), &self.control_dict)?;
         write(sys.join("fvSchemes"), &self.fv_schemes)?;
         write(sys.join("fvSolution"), &self.fv_solution)?;
@@ -98,12 +97,7 @@ pub fn write_openfoam_case(study: &SimulationStudy) -> OpenFoamCase {
         .find(|c| matches!(c.kind, ConstraintKind::FlowInlet | ConstraintKind::FlowVelocity))
         .and_then(|c| c.flow_velocity)
         .unwrap_or(cfg.reference_velocity_ms);
-    let outlet_p = study
-        .constraints
-        .iter()
-        .find(|c| c.kind == ConstraintKind::FlowOutlet)
-        .and_then(|c| c.pressure_pa)
-        .unwrap_or(0.0);
+    let outlet_p = study.constraints.iter().find(|c| c.kind == ConstraintKind::FlowOutlet).and_then(|c| c.pressure_pa).unwrap_or(0.0);
 
     let control_dict = format!(
         "FoamFile\n{{\n    version     2.0;\n    format      ascii;\n    class       dictionary;\n    object      controlDict;\n}}\n\napplication     {solver_app};\nstartFrom       startTime;\nstartTime       0;\nstopAt          endTime;\nendTime         {end_time:.6};\ndeltaT          {delta_t:.6};\nwriteControl    timeStep;\nwriteInterval   {write_interval:.6};\npurgeWrite      2;\nwriteFormat     ascii;\nwritePrecision  6;\nmaxCo           {:.3};\n",
@@ -134,7 +128,9 @@ pub fn write_openfoam_case(study: &SimulationStudy) -> OpenFoamCase {
     };
     let turb_block = match cfg.turbulence_model {
         CfdTurbulenceModel::Laminar => String::new(),
-        CfdTurbulenceModel::LesSmagorinsky => "\nLES\n{\n    LESModel        Smagorinsky;\n    turbulence      on;\n    printCoeffs     on;\n}\n".to_string(),
+        CfdTurbulenceModel::LesSmagorinsky => {
+            "\nLES\n{\n    LESModel        Smagorinsky;\n    turbulence      on;\n    printCoeffs     on;\n}\n".to_string()
+        }
         other => format!("\nRAS\n{{\n    RASModel        {};\n    turbulence      on;\n    printCoeffs     on;\n}}\n", other.openfoam_name()),
     };
     let turbulence_properties = format!(
@@ -151,15 +147,8 @@ pub fn write_openfoam_case(study: &SimulationStudy) -> OpenFoamCase {
         "FoamFile\n{{\n    version     2.0;\n    format      volScalarField;\n    object      p;\n}}\n\ndimensions      [0 2 -2 0 0 0 0];\ninternalField   uniform {p_kinematic:.4};\n\nboundaryField\n{{\n    inlet\n    {{\n        type            zeroGradient;\n    }}\n    outlet\n    {{\n        type            fixedValue;\n        value           uniform {p_kinematic:.4};\n    }}\n    walls\n    {{\n        type            zeroGradient;\n    }}\n}}\n"
     );
 
-    let u_mag = (inlet_vel[0] * inlet_vel[0] + inlet_vel[1] * inlet_vel[1] + inlet_vel[2] * inlet_vel[2])
-        .sqrt()
-        .max(0.1);
-    let turb_intensity = study
-        .constraints
-        .iter()
-        .find_map(|c| c.turbulence_intensity)
-        .unwrap_or(0.05)
-        .clamp(0.005, 0.25);
+    let u_mag = (inlet_vel[0] * inlet_vel[0] + inlet_vel[1] * inlet_vel[1] + inlet_vel[2] * inlet_vel[2]).sqrt().max(0.1);
+    let turb_intensity = study.constraints.iter().find_map(|c| c.turbulence_intensity).unwrap_or(0.05).clamp(0.005, 0.25);
     let k_val = 1.5 * (u_mag * turb_intensity).powi(2);
     let length_scale_m = 0.01;
     let c_mu: f64 = 0.09;
@@ -178,8 +167,7 @@ pub fn write_openfoam_case(study: &SimulationStudy) -> OpenFoamCase {
     let nut_field = "FoamFile\n{\n    version     2.0;\n    format      ascii;\n    class       volScalarField;\n    object      nut;\n}\n\ndimensions      [0 2 -1 0 0 0 0];\ninternalField   uniform 0;\n\nboundaryField\n{\n    inlet\n    {\n        type            calculated;\n        value           uniform 0;\n    }\n    outlet\n    {\n        type            calculated;\n        value           uniform 0;\n    }\n    walls\n    {\n        type            nutkWallFunction;\n        value           uniform 0;\n    }\n}\n".to_string();
 
     let mesh = study.mesh_data.as_ref();
-    let (polymesh_points, polymesh_faces, polymesh_owner, polymesh_neighbour, polymesh_boundary, n_cells) =
-        build_valid_hex_polymesh(mesh, study);
+    let (polymesh_points, polymesh_faces, polymesh_owner, polymesh_neighbour, polymesh_boundary, n_cells) = build_valid_hex_polymesh(mesh, study);
 
     let polymesh_summary = format!(
         "TANIT OpenFOAM Case Export\nStudy: {}\nRegime: {}\nTurbulence: {}\nCAD Nodes: {}\nHex FVM Cells: {}\nSurface Triangles: {}\n",
@@ -278,34 +266,19 @@ fn build_valid_hex_polymesh(mesh: Option<&SimMesh>, study: &SimulationStudy) -> 
                 let o = cell_idx(ix, iy, iz);
                 if ix + 1 < nx {
                     let n = cell_idx(ix + 1, iy, iz);
-                    faces.push([
-                        pt_idx(ix + 1, iy, iz),
-                        pt_idx(ix + 1, iy + 1, iz),
-                        pt_idx(ix + 1, iy + 1, iz + 1),
-                        pt_idx(ix + 1, iy, iz + 1),
-                    ]);
+                    faces.push([pt_idx(ix + 1, iy, iz), pt_idx(ix + 1, iy + 1, iz), pt_idx(ix + 1, iy + 1, iz + 1), pt_idx(ix + 1, iy, iz + 1)]);
                     owners.push(o);
                     neighbours.push(n);
                 }
                 if iy + 1 < ny {
                     let n = cell_idx(ix, iy + 1, iz);
-                    faces.push([
-                        pt_idx(ix, iy + 1, iz),
-                        pt_idx(ix, iy + 1, iz + 1),
-                        pt_idx(ix + 1, iy + 1, iz + 1),
-                        pt_idx(ix + 1, iy + 1, iz),
-                    ]);
+                    faces.push([pt_idx(ix, iy + 1, iz), pt_idx(ix, iy + 1, iz + 1), pt_idx(ix + 1, iy + 1, iz + 1), pt_idx(ix + 1, iy + 1, iz)]);
                     owners.push(o);
                     neighbours.push(n);
                 }
                 if iz + 1 < nz {
                     let n = cell_idx(ix, iy, iz + 1);
-                    faces.push([
-                        pt_idx(ix, iy, iz + 1),
-                        pt_idx(ix + 1, iy, iz + 1),
-                        pt_idx(ix + 1, iy + 1, iz + 1),
-                        pt_idx(ix, iy + 1, iz + 1),
-                    ]);
+                    faces.push([pt_idx(ix, iy, iz + 1), pt_idx(ix + 1, iy, iz + 1), pt_idx(ix + 1, iy + 1, iz + 1), pt_idx(ix, iy + 1, iz + 1)]);
                     owners.push(o);
                     neighbours.push(n);
                 }
@@ -519,6 +492,7 @@ pub fn parse_openfoam_outputs(u_text: &str, p_text: Option<&str>, density_kg_m3:
         stress_tensors: Vec::new(),
         velocity_vectors: velocities,
         time_history: Vec::new(),
+        frames: Vec::new(),
         inp_text: String::new(),
         dat_text: String::new(),
         is_dirty: false,

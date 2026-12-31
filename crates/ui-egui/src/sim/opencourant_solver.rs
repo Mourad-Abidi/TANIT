@@ -66,20 +66,10 @@ pub fn courant_stability_estimate(study: &SimulationStudy) -> CourantEstimate {
     let cfl = cfg.cfl_safety_factor.clamp(0.1, 0.99);
     let min_elem_m = min_edge_mm * 0.001;
     let critical_dt_us = cfl * (min_elem_m / wave_speed_ms) * 1.0e6;
-    let effective_dt_us = if cfg.mass_scaling_enabled {
-        critical_dt_us.max(cfg.min_time_step_us.max(0.01))
-    } else {
-        critical_dt_us.max(1e-4)
-    };
+    let effective_dt_us = if cfg.mass_scaling_enabled { critical_dt_us.max(cfg.min_time_step_us.max(0.01)) } else { critical_dt_us.max(1e-4) };
     let estimated_cycles = ((cfg.end_time_ms.max(0.01) * 1000.0) / effective_dt_us).ceil().max(1.0) as u64;
 
-    CourantEstimate {
-        wave_speed_ms,
-        min_elem_size_mm: min_edge_mm,
-        critical_dt_us,
-        effective_dt_us,
-        estimated_cycles,
-    }
+    CourantEstimate { wave_speed_ms, min_elem_size_mm: min_edge_mm, critical_dt_us, effective_dt_us, estimated_cycles }
 }
 
 /// Validate prerequisites for an OpenCourant explicit dynamic run.
@@ -100,9 +90,7 @@ fn conwep_overpressure_kpa(standoff_m: f64, tnt_kg: f64, model: BlastEquationMod
     let z = (standoff_m.max(0.05) / w_cbrt).clamp(0.15, 40.0);
     // Standard scaled-distance blast correlation (Kinney & Graham / Kingery-Bulmash curve fit).
     let p_inc_kpa = 101.325 * (808.0 * (1.0 + (z / 4.5).powi(2)))
-        / ((1.0 + (z / 0.048).powi(2)).sqrt()
-            * (1.0 + (z / 0.32).powi(2)).sqrt()
-            * (1.0 + (z / 1.35).powi(2)).sqrt());
+        / ((1.0 + (z / 0.048).powi(2)).sqrt() * (1.0 + (z / 0.32).powi(2)).sqrt() * (1.0 + (z / 1.35).powi(2)).sqrt());
     // Reflected shock amplification factor for normal impingement.
     let refl = 2.0 + (6.0 * p_inc_kpa) / (p_inc_kpa + 709.0);
     let base_kpa = p_inc_kpa * refl;
@@ -130,7 +118,11 @@ pub fn write_opencourant_deck(study: &SimulationStudy) -> String {
     let _ = writeln!(out, "      2026         0");
     let _ = writeln!(out, "                  kg                  mm                  ms");
     let _ = writeln!(out, "# Event: {}", cfg.event_kind.label());
-    let _ = writeln!(out, "# Courant Estimate: c={:.1} m/s, L_min={:.3} mm, dt_crit={:.4} us", est.wave_speed_ms, est.min_elem_size_mm, est.critical_dt_us);
+    let _ = writeln!(
+        out,
+        "# Courant Estimate: c={:.1} m/s, L_min={:.3} mm, dt_crit={:.4} us",
+        est.wave_speed_ms, est.min_elem_size_mm, est.critical_dt_us
+    );
     let _ = writeln!(out, "/UNIT/1\nSI_MM_MS\n                  kg                  mm                  ms");
 
     let _ = writeln!(out, "/MAT/PLAS_JOHNS/1\n{}", mat.map(|m| m.name.as_str()).unwrap_or("Structural_Steel"));
@@ -141,41 +133,6 @@ pub fn write_opencourant_deck(study: &SimulationStudy) -> String {
     let _ = writeln!(out, "/DT/NODA/CST\n{:.4} {:.6e}", cfg.cfl_safety_factor, est.effective_dt_us * 1.0e-3);
     let _ = writeln!(out, "/RUN/{}/1/\n{:.4}", study.name, cfg.end_time_ms);
     let _ = writeln!(out, "/ANIM/DT\n0.0 {:.4}", (cfg.end_time_ms / f64::from(cfg.output_frames.max(1))).max(1e-4));
-
-    if matches!(cfg.event_kind, DynamicEventKind::CrashImpact | DynamicEventKind::ProjectileImpact | DynamicEventKind::CrushBuckling) {
-        let _ = writeln!(
-            out,
-            "/IMPVEL/1\n{:.3} {:.3} {:.3}",
-            cfg.initial_velocity_ms[0], cfg.initial_velocity_ms[1], cfg.initial_velocity_ms[2]
-        );
-        let _ = writeln!(
-            out,
-            "/RWALL/PLANE/1\n0.0 0.0 {:.3} {:.3} {:.3} {:.3} {:.3}",
-            cfg.rigid_wall_offset_mm, cfg.rigid_wall_normal[0], cfg.rigid_wall_normal[1], cfg.rigid_wall_normal[2], cfg.contact_friction
-        );
-    } else {
-        let standoff_m = ((cfg.blast_origin_mm[0] * cfg.blast_origin_mm[0]
-            + cfg.blast_origin_mm[1] * cfg.blast_origin_mm[1]
-            + cfg.blast_origin_mm[2] * cfg.blast_origin_mm[2])
-            .sqrt()
-            * 0.001)
-        .max(0.25);
-        let peak_kpa = conwep_overpressure_kpa(f64::from(standoff_m), cfg.blast_tnt_kg, cfg.blast_model);
-        let _ = writeln!(out, "# CONWEP/JWL Reference Peak Overpressure: {:.2} kPa", peak_kpa);
-        let _ = writeln!(
-            out,
-            "/BLAST/{}/1\n{:.3} {:.3} {:.3} {:.4}",
-            match cfg.blast_model {
-                BlastEquationModel::ConwepAirBlast => "CONWEP",
-                BlastEquationModel::JwlDetonation => "JWL",
-                BlastEquationModel::LoadCurvePulse => "PULSE",
-            },
-            cfg.blast_origin_mm[0],
-            cfg.blast_origin_mm[1],
-            cfg.blast_origin_mm[2],
-            cfg.blast_tnt_kg
-        );
-    }
 
     if let Some(m) = &study.mesh_data {
         let _ = writeln!(out, "/NODE");
@@ -193,6 +150,71 @@ pub fn write_opencourant_deck(study: &SimulationStudy) -> String {
                 let _ = writeln!(out, "{:10}{:10}{:10}{:10}", i + 1, t[0] + 1, t[1] + 1, t[2] + 1);
             }
         }
+    }
+
+    if matches!(
+        cfg.event_kind,
+        DynamicEventKind::CrashImpact | DynamicEventKind::ProjectileImpact | DynamicEventKind::CrushBuckling
+    ) {
+        let mut nx = f64::from(cfg.rigid_wall_normal[0]);
+        let mut ny = f64::from(cfg.rigid_wall_normal[1]);
+        let mut nz = f64::from(cfg.rigid_wall_normal[2]);
+        let nlen = (nx * nx + ny * ny + nz * nz).sqrt();
+        if nlen > 1e-6 {
+            nx /= nlen;
+            ny /= nlen;
+            nz /= nlen;
+        } else {
+            nx = 0.0;
+            ny = 0.0;
+            nz = 1.0;
+        }
+        let off = cfg.rigid_wall_offset_mm;
+        let m_pt = [nx * off, ny * off, nz * off];
+        let m1_pt = [m_pt[0] + nx, m_pt[1] + ny, m_pt[2] + nz];
+
+        let _ = writeln!(out, "/IMPVEL/1\n{:.3} {:.3} {:.3}", cfg.initial_velocity_ms[0], cfg.initial_velocity_ms[1], cfg.initial_velocity_ms[2]);
+        let _ = writeln!(out, "/GRNOD/NODE/1\nALL_NODES");
+        if let Some(m) = &study.mesh_data {
+            let mut col = 0usize;
+            for i in 0..m.nodes.len() {
+                let _ = write!(out, "{:10}", i + 1);
+                col += 1;
+                if col == 10 {
+                    let _ = writeln!(out);
+                    col = 0;
+                }
+            }
+            if col > 0 {
+                let _ = writeln!(out);
+            }
+        }
+        let _ = writeln!(out, "/RWALL/PLANE/1\nRigidWall");
+        let _ = writeln!(out, "{:10}{:10}{:10}{:10}{:20.6}{:20.6}", 1, 0, 0, 1, cfg.contact_friction, 2.0);
+        let _ = writeln!(out, "{:20.6}{:20.6}{:20.6}", m_pt[0], m_pt[1], m_pt[2]);
+        let _ = writeln!(out, "{:20.6}{:20.6}{:20.6}", m1_pt[0], m1_pt[1], m1_pt[2]);
+    } else {
+        let standoff_m = ((cfg.blast_origin_mm[0] * cfg.blast_origin_mm[0]
+            + cfg.blast_origin_mm[1] * cfg.blast_origin_mm[1]
+            + cfg.blast_origin_mm[2] * cfg.blast_origin_mm[2])
+            .sqrt()
+            * 0.001)
+            .max(0.25);
+        let peak_kpa = conwep_overpressure_kpa(f64::from(standoff_m), cfg.blast_tnt_kg, cfg.blast_model);
+        let _ = writeln!(out, "# CONWEP/JWL Reference Peak Overpressure: {:.2} kPa", peak_kpa);
+        let _ = writeln!(
+            out,
+            "/BLAST/{}/1\n{:.3} {:.3} {:.3} {:.4}",
+            match cfg.blast_model {
+                BlastEquationModel::ConwepAirBlast => "CONWEP",
+                BlastEquationModel::JwlDetonation => "JWL",
+                BlastEquationModel::LoadCurvePulse => "PULSE",
+            },
+            cfg.blast_origin_mm[0],
+            cfg.blast_origin_mm[1],
+            cfg.blast_origin_mm[2],
+            cfg.blast_tnt_kg
+        );
     }
     let _ = writeln!(out, "/END");
     out
@@ -239,10 +261,8 @@ pub fn write_openradioss_starter_deck(study: &SimulationStudy) -> String {
             }
         }
 
-        // Apply initial velocity to all mesh nodes for impact/crash events.
-        let v = cfg.initial_velocity_ms;
-        let v_mag_sq = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
-        if v_mag_sq > 1e-8 && !m.nodes.is_empty() {
+        // 1. Emit node group 1 (/GRNOD/NODE/1) for all mesh nodes (ALL_NODES).
+        if !m.nodes.is_empty() {
             let _ = writeln!(out, "/GRNOD/NODE/1\nALL_NODES");
             let mut col = 0usize;
             for i in 0..m.nodes.len() {
@@ -256,12 +276,31 @@ pub fn write_openradioss_starter_deck(study: &SimulationStudy) -> String {
             if col > 0 {
                 let _ = writeln!(out);
             }
-            // /INIVEL/TRA format: vx(20) vy(20) vz(20) grnod_id(10) skew_id(10)
+        }
+
+        // 2. Emit surface segment group 1 (/SURF/SEG/1) if surface triangles exist.
+        if !m.surface_tris.is_empty() {
+            let _ = writeln!(out, "/SURF/SEG/1\nEXT_SURFACE");
+            for tri in &m.surface_tris {
+                let _ = writeln!(out, "{:10}{:10}{:10}", tri[0] + 1, tri[1] + 1, tri[2] + 1);
+            }
+        }
+
+        // 3. Apply initial velocity to all mesh nodes for velocity-based event types.
+        let v = cfg.initial_velocity_ms;
+        let v_mag_sq = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+        let needs_inivel = matches!(
+            cfg.event_kind,
+            DynamicEventKind::CrashImpact | DynamicEventKind::ProjectileImpact | DynamicEventKind::ShockBlastImpulse | DynamicEventKind::CrushBuckling
+        ) && (v_mag_sq > 1e-8 || matches!(cfg.event_kind, DynamicEventKind::CrashImpact | DynamicEventKind::ProjectileImpact));
+
+        if needs_inivel && !m.nodes.is_empty() {
+            // /INIVEL/TRA format: vx(20) vy(20) vz(20) grnod_id(10) skew_id(10) (1 m/s = 1.0 mm/ms)
             let _ = writeln!(out, "/INIVEL/TRA/1\nImpactVel");
             let _ = writeln!(out, "{:20.6}{:20.6}{:20.6}{:10}{:10}", v[0], v[1], v[2], 1, 0);
         }
 
-        // Add rigid wall impact plane for crash/impact/crush events.
+        // 4. Add rigid wall impact plane for crash/impact/crush events.
         if matches!(
             cfg.event_kind,
             DynamicEventKind::CrashImpact | DynamicEventKind::ProjectileImpact | DynamicEventKind::CrushBuckling
@@ -279,10 +318,66 @@ pub fn write_openradioss_starter_deck(study: &SimulationStudy) -> String {
                 ny = 0.0;
                 nz = 1.0;
             }
+            let off = cfg.rigid_wall_offset_mm;
+            let m_pt = [nx * off, ny * off, nz * off];
+            let m1_pt = [m_pt[0] + nx, m_pt[1] + ny, m_pt[2] + nz];
+
             let _ = writeln!(out, "/RWALL/PLANE/1\nRigidWall");
-            let _ = writeln!(out, "{:10}{:10}{:10}{:10}{:10}{:10}{:10}{:10}", 0, 0, 0, 0, 0, 0, 0, 0);
-            let _ = writeln!(out, "{:20.6}{:20.6}{:20.6}", 0.0, 0.0, cfg.rigid_wall_offset_mm);
-            let _ = writeln!(out, "{:20.6}{:20.6}{:20.6}", nx, ny, nz);
+            // Line 3: grnod_id(10) surf_id(10) skew_id(10) ifric(10) fric(20.6) dsearch(20.6)
+            let _ = writeln!(out, "{:10}{:10}{:10}{:10}{:20.6}{:20.6}", 1, 0, 0, 1, cfg.contact_friction, 2.0);
+            // Line 4: M base point (M = wall_normal * wall_offset)
+            let _ = writeln!(out, "{:20.6}{:20.6}{:20.6}", m_pt[0], m_pt[1], m_pt[2]);
+            // Line 5: M1 point (M1 = M + wall_normal)
+            let _ = writeln!(out, "{:20.6}{:20.6}{:20.6}", m1_pt[0], m1_pt[1], m1_pt[2]);
+        }
+
+        // 5. Add Blast / Pressure load cards for Explosion/Blast & Shock Impulse events.
+        if matches!(cfg.event_kind, DynamicEventKind::ExplosionBlast | DynamicEventKind::ShockBlastImpulse) {
+            let standoff_m = ((cfg.blast_origin_mm[0] * cfg.blast_origin_mm[0]
+                + cfg.blast_origin_mm[1] * cfg.blast_origin_mm[1]
+                + cfg.blast_origin_mm[2] * cfg.blast_origin_mm[2])
+                .sqrt()
+                * 0.001)
+                .max(0.25);
+            let peak_kpa = conwep_overpressure_kpa(f64::from(standoff_m), cfg.blast_tnt_kg, cfg.blast_model);
+            let peak_gpa = peak_kpa * 1.0e-6; // GPa in kg-mm-ms system
+
+            let _ = writeln!(out, "# CONWEP Blast Peak Overpressure: {:.2} kPa ({:.6e} GPa)", peak_kpa, peak_gpa);
+            let _ = writeln!(out, "/FUNCT/1\nBlastPulseCurve\n                 0.0                 1.0\n                 1.0                 0.0");
+            let _ = writeln!(out, "/PLOAD/1\nBlastPressure\n{:10}{:10}{:20.6e}", 1, 1, peak_gpa);
+        }
+
+        // 6. Add Fixed boundary conditions (/BCS/1) if fixed constraints exist.
+        let bc_groups = crate::sim::solver::resolve_constraint_nodes(study, m);
+        let mut fixed_nodes = std::collections::BTreeSet::new();
+        for (nids, kind, _, _) in &bc_groups {
+            if matches!(kind, tanit_engine::doc::sim_study::ConstraintKind::Fixed | tanit_engine::doc::sim_study::ConstraintKind::Pin | tanit_engine::doc::sim_study::ConstraintKind::Displacement) {
+                for &nid in nids {
+                    fixed_nodes.insert(nid);
+                }
+            }
+        }
+        if !fixed_nodes.is_empty() {
+            let _ = writeln!(out, "/GRNOD/NODE/2\nFIXED_NODES");
+            let mut col = 0usize;
+            for nid in &fixed_nodes {
+                let _ = write!(out, "{:10}", nid);
+                col += 1;
+                if col == 10 {
+                    let _ = writeln!(out);
+                    col = 0;
+                }
+            }
+            if col > 0 {
+                let _ = writeln!(out);
+            }
+            let _ = writeln!(out, "/BCS/1\nFixedBC\n111111{:10}", 2);
+        }
+
+        // 7. Add self-contact interface (/INTER/TYPE7/1) when enabled.
+        if cfg.self_contact || matches!(cfg.event_kind, DynamicEventKind::CrashImpact | DynamicEventKind::CrushBuckling) {
+            let _ = writeln!(out, "/INTER/TYPE7/1\nSelfContact");
+            let _ = writeln!(out, "{:10}{:10}{:10}{:10}{:20.6}{:20.6}", 1, 1, 2, 2, cfg.contact_friction, 0.5);
         }
     }
     let _ = writeln!(out, "/END");
@@ -443,7 +538,8 @@ pub fn parse_vtk_legacy_ascii(text: &str, step_name: &str) -> Result<SimResults,
         if !disp_raw.is_empty() {
             let mut ordered = vec![[0.0_f64; 3]; max_node_id];
             for (i, &nid) in node_ids.iter().enumerate() {
-                if nid > 0 && nid <= max_node_id
+                if nid > 0
+                    && nid <= max_node_id
                     && let Some(&v) = disp_raw.get(i)
                 {
                     ordered[nid - 1] = v;
@@ -456,7 +552,8 @@ pub fn parse_vtk_legacy_ascii(text: &str, step_name: &str) -> Result<SimResults,
         if !vel_raw.is_empty() {
             let mut ordered = vec![[0.0_f64; 3]; max_node_id];
             for (i, &nid) in node_ids.iter().enumerate() {
-                if nid > 0 && nid <= max_node_id
+                if nid > 0
+                    && nid <= max_node_id
                     && let Some(&v) = vel_raw.get(i)
                 {
                     ordered[nid - 1] = v;
@@ -469,7 +566,8 @@ pub fn parse_vtk_legacy_ascii(text: &str, step_name: &str) -> Result<SimResults,
         for (name, unit, raw) in scalar_point_fields {
             let mut ordered = vec![0.0_f64; max_node_id];
             for (i, &nid) in node_ids.iter().enumerate() {
-                if nid > 0 && nid <= max_node_id
+                if nid > 0
+                    && nid <= max_node_id
                     && let Some(&v) = raw.get(i)
                 {
                     ordered[nid - 1] = v;
@@ -496,11 +594,7 @@ pub fn parse_vtk_legacy_ascii(text: &str, step_name: &str) -> Result<SimResults,
     // Include cell-centered Von Mises stress & plastic strain (converting GPa -> MPa for kg/mm/ms).
     let filter_cell = |vals: &[f64], scale: f64| -> Vec<f64> {
         if elem_ids.len() == vals.len() {
-            vals.iter()
-                .zip(elem_ids.iter())
-                .filter(|&(_, &eid)| eid > 0)
-                .map(|(&v, _)| v * scale)
-                .collect()
+            vals.iter().zip(elem_ids.iter()).filter(|&(_, &eid)| eid > 0).map(|(&v, _)| v * scale).collect()
         } else {
             vals.iter().map(|&v| v * scale).collect()
         }
@@ -533,6 +627,7 @@ pub fn parse_vtk_legacy_ascii(text: &str, step_name: &str) -> Result<SimResults,
         stress_tensors: Vec::new(),
         velocity_vectors,
         time_history: Vec::new(),
+        frames: Vec::new(),
         inp_text: String::new(),
         dat_text: String::new(),
         is_dirty: false,
@@ -540,37 +635,104 @@ pub fn parse_vtk_legacy_ascii(text: &str, step_name: &str) -> Result<SimResults,
 }
 
 /// Parse external OpenCourant / OpenRadioss output files from `work_dir` (no built-in fallback).
-pub fn parse_opencourant_work_dir(
-    work_dir: &std::path::Path,
-    study: &SimulationStudy,
-    step_name: &str,
-) -> Result<SimResults, String> {
+pub fn parse_opencourant_work_dir(work_dir: &std::path::Path, study: &SimulationStudy, step_name: &str) -> Result<SimResults, String> {
     let out_file = work_dir.join("opencourant_results.out");
     if out_file.is_file() {
         let text = std::fs::read_to_string(&out_file).map_err(|e| format!("failed reading {}: {e}", out_file.display()))?;
         return parse_opencourant_output(&text, step_name);
     }
 
-    // Prefer the latest converted VTK animation frame written by `anim_to_vtk`.
+    // Parse all converted VTK animation frames (A001..A040) written by `anim_to_vtk`.
     if let Ok(entries) = std::fs::read_dir(work_dir) {
-        let mut vtk_files: Vec<std::path::PathBuf> = entries
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("vtk")))
-            .collect();
+        let mut vtk_files: Vec<std::path::PathBuf> =
+            entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("vtk"))).collect();
         vtk_files.sort();
-        if let Some(latest_vtk) = vtk_files.last()
-            && let Ok(text) = std::fs::read_to_string(latest_vtk)
-            && let Ok(res) = parse_vtk_legacy_ascii(&text, step_name)
-        {
-            return Ok(res);
+        if !vtk_files.is_empty() {
+            let num_frames = vtk_files.len();
+            let dt_frame = (study.explicit_settings.end_time_ms / (num_frames as f64).max(1.0)).max(1e-4);
+            let mut frames = Vec::with_capacity(num_frames);
+
+            for (i, vtk_path) in vtk_files.iter().enumerate() {
+                if let Ok(text) = std::fs::read_to_string(vtk_path)
+                    && let Ok(r) = parse_vtk_legacy_ascii(&text, step_name)
+                {
+                    let time_ms = (i as f64) * dt_frame;
+                    frames.push(tanit_engine::doc::sim_study::SimTransientFrame {
+                        time_ms,
+                        fields: r.fields,
+                        deformed_offsets: r.deformed_offsets,
+                        velocity_vectors: r.velocity_vectors,
+                    });
+                }
+            }
+
+            if !frames.is_empty() {
+                // Compute global min & max for each field across all transient frames 0..N
+                // so the colorbar legend reflects the true peak impact stress across collision.
+                if let Some(first_frame) = frames.first() {
+                    let field_names: Vec<String> = first_frame.fields.iter().map(|f| f.name.clone()).collect();
+                    for field_name in &field_names {
+                        let mut global_min = f64::INFINITY;
+                        let mut global_max = f64::NEG_INFINITY;
+                        for fr in &frames {
+                            if let Some(f) = fr.fields.iter().find(|f| f.name == *field_name) {
+                                for &v in &f.values {
+                                    if v.is_finite() {
+                                        global_min = global_min.min(v);
+                                        global_max = global_max.max(v);
+                                    }
+                                }
+                            }
+                        }
+                        if global_min.is_finite() && global_max.is_finite() {
+                            let span = (global_max - global_min).max(1e-12);
+                            for fr in &mut frames {
+                                if let Some(f) = fr.fields.iter_mut().find(|f| f.name == *field_name) {
+                                    f.min_val = global_min;
+                                    f.max_val = global_max;
+                                    f.normalized_values = f
+                                        .values
+                                        .iter()
+                                        .map(|&v| {
+                                            let safe_v = if v.is_nan() { 0.0 } else { v };
+                                            ((safe_v - global_min) / span).clamp(0.0, 1.0) as f32
+                                        })
+                                        .collect();
+                                }
+                            }
+                        }
+                    }
+
+                    let last_idx = frames.len() - 1;
+                    let main_fields = frames[last_idx].fields.clone();
+                    let main_offsets = frames[last_idx].deformed_offsets.clone();
+                    let main_vels = frames[last_idx].velocity_vectors.clone();
+                    let primary_min = main_fields.first().map(|f| f.min_val).unwrap_or(0.0);
+                    let primary_max = main_fields.first().map(|f| f.max_val).unwrap_or(0.0);
+                    let primary_unit = main_fields.first().map(|f| f.unit.clone()).unwrap_or_else(|| "mm".into());
+
+                    return Ok(SimResults {
+                        step_name: step_name.to_string(),
+                        solver_name: "OpenCourant".to_string(),
+                        fields: main_fields,
+                        min_val: primary_min,
+                        max_val: primary_max,
+                        unit: primary_unit,
+                        deformed_offsets: main_offsets,
+                        stress_tensors: Vec::new(),
+                        velocity_vectors: main_vels,
+                        time_history: Vec::new(),
+                        frames,
+                        inp_text: String::new(),
+                        dat_text: String::new(),
+                        is_dirty: false,
+                    });
+                }
+            }
         }
     }
 
-    let engine_out = ["opencourant_0001.out", "opencourant_0000.out"]
-        .iter()
-        .map(|name| work_dir.join(name))
-        .find(|p| p.is_file());
+    let engine_out = ["opencourant_0001.out", "opencourant_0000.out"].iter().map(|name| work_dir.join(name)).find(|p| p.is_file());
     if let Some(log_path) = engine_out {
         let log_txt = std::fs::read_to_string(&log_path).unwrap_or_default();
         if log_txt.contains("ERROR") && !log_txt.contains("NORMAL TERMINATION") {
@@ -593,6 +755,7 @@ pub fn parse_opencourant_work_dir(
             stress_tensors: Vec::new(),
             velocity_vectors: Vec::new(),
             time_history: Vec::new(),
+            frames: Vec::new(),
             inp_text: String::new(),
             dat_text: log_txt,
             is_dirty: false,
@@ -696,6 +859,7 @@ pub fn parse_opencourant_output(text: &str, step_name: &str) -> Result<SimResult
         stress_tensors: Vec::new(),
         velocity_vectors: Vec::new(),
         time_history,
+        frames: Vec::new(),
         inp_text: String::new(),
         dat_text: String::new(),
         is_dirty: false,

@@ -35,22 +35,8 @@ pub enum NetgenGranularity {
 }
 
 impl NetgenGranularity {
-    pub const ALL: [Self; 6] = [
-        Self::VeryCoarse,
-        Self::Coarse,
-        Self::Moderate,
-        Self::Fine,
-        Self::VeryFine,
-        Self::UserDefined,
-    ];
-    pub const LABELS: [&'static str; 6] = [
-        "Very Coarse",
-        "Coarse",
-        "Moderate",
-        "Fine",
-        "Very Fine",
-        "User Defined",
-    ];
+    pub const ALL: [Self; 6] = [Self::VeryCoarse, Self::Coarse, Self::Moderate, Self::Fine, Self::VeryFine, Self::UserDefined];
+    pub const LABELS: [&'static str; 6] = ["Very Coarse", "Coarse", "Moderate", "Fine", "Very Fine", "User Defined"];
 
     pub fn index(self) -> usize {
         Self::ALL.iter().position(|&g| g == self).unwrap_or(2)
@@ -86,22 +72,9 @@ pub enum NetgenStep {
 }
 
 impl NetgenStep {
-    pub const ALL: [Self; 6] = [
-        Self::AnalyzeGeometry,
-        Self::MeshEdges,
-        Self::MeshSurface,
-        Self::OptimizeSurface,
-        Self::MeshVolume,
-        Self::OptimizeVolume,
-    ];
-    pub const LABELS: [&'static str; 6] = [
-        "Analyze Geometry",
-        "Mesh Edges",
-        "Mesh Surface",
-        "Optimize Surface",
-        "Mesh Volume",
-        "Optimize Volume",
-    ];
+    pub const ALL: [Self; 6] =
+        [Self::AnalyzeGeometry, Self::MeshEdges, Self::MeshSurface, Self::OptimizeSurface, Self::MeshVolume, Self::OptimizeVolume];
+    pub const LABELS: [&'static str; 6] = ["Analyze Geometry", "Mesh Edges", "Mesh Surface", "Optimize Surface", "Mesh Volume", "Optimize Volume"];
 
     pub fn index(self) -> usize {
         Self::ALL.iter().position(|&s| s == self).unwrap_or(0)
@@ -348,26 +321,8 @@ impl Default for GmshOptions {
 }
 
 impl GmshOptions {
-    pub const ALGO_2D: [&'static str; 8] = [
-        "auto",
-        "meshadapt",
-        "del2d",
-        "front2d",
-        "bamg",
-        "delquad",
-        "pack",
-        "initial2d",
-    ];
-    pub const ALGO_3D: [&'static str; 8] = [
-        "auto",
-        "del3d",
-        "pdel3d",
-        "front3d",
-        "hxt",
-        "mmg3d",
-        "initial3d",
-        "rtree3d",
-    ];
+    pub const ALGO_2D: [&'static str; 8] = ["auto", "meshadapt", "del2d", "front2d", "bamg", "delquad", "pack", "initial2d"];
+    pub const ALGO_3D: [&'static str; 8] = ["auto", "del3d", "pdel3d", "front3d", "hxt", "mmg3d", "initial3d", "rtree3d"];
     pub const FORMATS: [&'static str; 6] = ["msh2", "msh22", "msh4", "msh40", "msh41", "msh42"];
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -486,13 +441,7 @@ pub struct MeshParams {
 
 impl Default for MeshParams {
     fn default() -> Self {
-        Self {
-            global_size: 5.0,
-            element_order: 1,
-            local_refinements: Vec::new(),
-            netgen: NetgenOptions::default(),
-            gmsh: GmshOptions::default(),
-        }
+        Self { global_size: 5.0, element_order: 1, local_refinements: Vec::new(), netgen: NetgenOptions::default(), gmsh: GmshOptions::default() }
     }
 }
 
@@ -622,10 +571,8 @@ pub fn generate_body_conforming_mesh(
     let active_surfaces: Vec<&BodySurfaceMesh> = if bodies.is_empty() {
         surfaces.iter().collect()
     } else {
-        let matched: Vec<&BodySurfaceMesh> = surfaces
-            .iter()
-            .filter(|s| bodies.iter().any(|b| b.included && (b.body_id == s.body_id || b.body_name == s.body_name)))
-            .collect();
+        let matched: Vec<&BodySurfaceMesh> =
+            surfaces.iter().filter(|s| bodies.iter().any(|b| b.included && (b.body_id == s.body_id || b.body_name == s.body_name))).collect();
         matched
     };
     let has_tris = active_surfaces.iter().any(|s| !s.positions.is_empty() && !s.triangles.is_empty());
@@ -646,12 +593,7 @@ pub fn generate_body_conforming_mesh(
 
     let mut nodes: Vec<[f64; 3]> = Vec::new();
     let mut node_map: HashMap<(i64, i64, i64), usize> = HashMap::new();
-    fn get_or_insert(
-        nodes: &mut Vec<[f64; 3]>,
-        node_map: &mut HashMap<(i64, i64, i64), usize>,
-        inv_tol: f64,
-        p: [f64; 3],
-    ) -> usize {
+    fn get_or_insert(nodes: &mut Vec<[f64; 3]>, node_map: &mut HashMap<(i64, i64, i64), usize>, inv_tol: f64, p: [f64; 3]) -> usize {
         if !p[0].is_finite() || !p[1].is_finite() || !p[2].is_finite() {
             return 0;
         }
@@ -777,11 +719,8 @@ impl MeshEngine for MockMeshEngine {
     fn generate_mesh(&self, bodies: &[CadBodyLink], params: &MeshParams) -> Result<SimMesh, String> {
         let size = params.global_size.max(0.5);
         let default_bounds = [-25.0, -25.0, -25.0, 25.0, 25.0, 25.0];
-        let body_bounds: Vec<[f64; 6]> = if bodies.is_empty() {
-            vec![default_bounds]
-        } else {
-            bodies.iter().map(|b| b.bounds.unwrap_or(default_bounds)).collect()
-        };
+        let body_bounds: Vec<[f64; 6]> =
+            if bodies.is_empty() { vec![default_bounds] } else { bodies.iter().map(|b| b.bounds.unwrap_or(default_bounds)).collect() };
 
         let mut nodes: Vec<[f64; 3]> = Vec::new();
         let mut tetrahedra: Vec<[usize; 4]> = Vec::new();
@@ -934,12 +873,8 @@ pub fn parse_gmsh_msh(text: &str, element_size: f64, backend_label: &str) -> Res
                         let Some(row) = lines.next() else { break };
                         let vals: Vec<&str> = row.split_whitespace().collect();
                         if vals.len() >= 4
-                            && let (Ok(id), Ok(x), Ok(y), Ok(z)) = (
-                                vals[0].parse::<usize>(),
-                                vals[1].parse::<f64>(),
-                                vals[2].parse::<f64>(),
-                                vals[3].parse::<f64>(),
-                            )
+                            && let (Ok(id), Ok(x), Ok(y), Ok(z)) =
+                                (vals[0].parse::<usize>(), vals[1].parse::<f64>(), vals[2].parse::<f64>(), vals[3].parse::<f64>())
                         {
                             let idx = nodes.len();
                             nodes.push([x, y, z]);
@@ -988,11 +923,9 @@ pub fn parse_gmsh_msh(text: &str, element_size: f64, backend_label: &str) -> Res
                                     surface_tris.push([m[0], m[1], m[2]]);
                                 }
                             } else if elem_type == 2 && vals.len() >= 4 {
-                                if let (Some(&a), Some(&b), Some(&c)) = (
-                                    node_id_to_idx.get(&vals[1]),
-                                    node_id_to_idx.get(&vals[2]),
-                                    node_id_to_idx.get(&vals[3]),
-                                ) {
+                                if let (Some(&a), Some(&b), Some(&c)) =
+                                    (node_id_to_idx.get(&vals[1]), node_id_to_idx.get(&vals[2]), node_id_to_idx.get(&vals[3]))
+                                {
                                     surface_tris.push([a, b, c]);
                                 }
                             }
@@ -1278,17 +1211,11 @@ impl CliMeshEngine {
         let output_msh = work_dir.join("mesh.msh");
         let output_vol = work_dir.join("mesh.vol");
         if !input_step.is_file() {
-            return Err(format!(
-                "{} waiting for STEP export ({} linked bodies).",
-                self.backend.label(),
-                bodies.len()
-            ));
+            return Err(format!("{} waiting for STEP export ({} linked bodies).", self.backend.label(), bodies.len()));
         }
 
         let mut cmd = std::process::Command::new(&binary);
-        cmd.current_dir(&work_dir)
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped());
+        cmd.current_dir(&work_dir).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -1306,9 +1233,7 @@ impl CliMeshEngine {
                 let ng_opt_path = work_dir.join("ng.opt");
                 let ng_opt_text = params.netgen.write_ng_opt(params.global_size, params.element_order);
                 let _ = std::fs::write(&ng_opt_path, ng_opt_text);
-                cmd.arg(format!("-geofile={}", input_step.display()))
-                    .arg(format!("-meshfile={}", output_vol.display()))
-                    .arg("-batchmode");
+                cmd.arg(format!("-geofile={}", input_step.display())).arg(format!("-meshfile={}", output_vol.display())).arg("-batchmode");
             }
             MeshBackend::Mock => return MockMeshEngine.generate_mesh(bodies, params),
         }

@@ -64,11 +64,7 @@ struct MaterialLibraryFile {
 /// Return the embedded engineering material catalog (parsed once per process).
 pub fn catalog() -> &'static [SimMaterialEntry] {
     static LIB: OnceLock<Vec<SimMaterialEntry>> = OnceLock::new();
-    LIB.get_or_init(|| {
-        serde_json::from_str::<MaterialLibraryFile>(MATERIALS_JSON)
-            .map(|f| f.materials)
-            .unwrap_or_default()
-    })
+    LIB.get_or_init(|| serde_json::from_str::<MaterialLibraryFile>(MATERIALS_JSON).map(|f| f.materials).unwrap_or_default())
 }
 
 /// Return distinct sorted material categories in catalog order.

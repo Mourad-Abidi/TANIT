@@ -2021,9 +2021,7 @@ impl<'n> RibbonPanels<'n> {
                         continue;
                     }
                     let Some((action, selected)) = command_action(node) else { continue };
-                    if action.availability == Availability::Hidden
-                        || crate::workspace::sim_command_hidden_for_workspace(app, selected.id)
-                    {
+                    if action.availability == Availability::Hidden || crate::workspace::sim_command_hidden_for_workspace(app, selected.id) {
                         continue;
                     }
                     let split = matches!(purpose, ActionSetPurpose::Split { default } if default == &node.id).then_some(set);
@@ -2418,8 +2416,7 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
             && (is_animation
                 || matches!(
                     active_env,
-                    tanit_engine::doc::project_model::EnvironmentKind::Pcb
-                        | tanit_engine::doc::project_model::EnvironmentKind::Cam
+                    tanit_engine::doc::project_model::EnvironmentKind::Pcb | tanit_engine::doc::project_model::EnvironmentKind::Cam
                 ));
         let plugin_workspace = app.plugin_workspaces.active_label();
         let switcher = app_bar::Switcher {
@@ -9787,10 +9784,18 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
                         let (paste_r, paste_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
-                        if paste_resp.hovered() { ui.painter().rect_filled(paste_r, 4.0, t.hover); }
+                        if paste_resp.hovered() {
+                            ui.painter().rect_filled(paste_r, 4.0, t.hover);
+                        }
                         let icon_rect = Rect::from_center_size(egui::pos2(paste_r.center().x, paste_r.top() + 18.0), vec2(26.0, 26.0));
                         crate::ui_kit::icons::paint_on(ui.painter(), icon_rect, "paste", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(paste_r.center().x, paste_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Paste ▾", egui::FontId::proportional(10.5), t.text);
+                        ui.painter().text(
+                            egui::pos2(paste_r.center().x, paste_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Paste ▾",
+                            egui::FontId::proportional(10.5),
+                            t.text,
+                        );
                         if paste_resp.clicked() {
                             crate::data_workspace::paste_from_clipboard(app, false, false, false);
                         }
@@ -9838,7 +9843,9 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                             ui.horizontal(|ui| {
                                 let font_name = active_st.font.name.clone();
                                 egui::ComboBox::from_id_salt("data_font_family").selected_text(&font_name).width(90.0).show_ui(ui, |ui| {
-                                    for f in ["Calibri", "Aptos", "Arial", "Segoe UI", "Times New Roman", "Verdana", "Georgia", "Courier New", "Consolas"] {
+                                    for f in
+                                        ["Calibri", "Aptos", "Arial", "Segoe UI", "Times New Roman", "Verdana", "Georgia", "Courier New", "Consolas"]
+                                    {
                                         if ui.selectable_label(font_name == f, f).clicked() {
                                             crate::data_workspace::set_font_family(app, f);
                                         }
@@ -9879,8 +9886,16 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
 
                                 // Borders Dropdown
                                 let (border_r, border_resp) = ui.allocate_exact_size(vec2(24.0, 22.0), Sense::click());
-                                if border_resp.hovered() { ui.painter().rect_filled(border_r, 4.0, t.hover); }
-                                crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(border_r.center(), vec2(16.0, 16.0)), "borders", Some(dark), 1.0);
+                                if border_resp.hovered() {
+                                    ui.painter().rect_filled(border_r, 4.0, t.hover);
+                                }
+                                crate::ui_kit::icons::paint_on(
+                                    ui.painter(),
+                                    Rect::from_center_size(border_r.center(), vec2(16.0, 16.0)),
+                                    "borders",
+                                    Some(dark),
+                                    1.0,
+                                );
                                 if border_resp.clicked() {
                                     let preset = app.data_workspace_state.as_ref().map(|s| s.last_border.clone()).unwrap_or_else(|| "bottom".into());
                                     crate::data_workspace::apply_border_preset(app, &preset);
@@ -9911,14 +9926,27 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
 
                                 // Fill Color Palette Dropdown
                                 let (fill_r, fill_resp) = ui.allocate_exact_size(vec2(24.0, 22.0), Sense::click());
-                                if fill_resp.hovered() { ui.painter().rect_filled(fill_r, 4.0, t.hover); }
-                                crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(pos2(fill_r.center().x, fill_r.top() + 9.0), vec2(14.0, 14.0)), "fill", Some(dark), 1.0);
-                                let last_fill_hex = app.data_workspace_state.as_ref().map(|s| s.last_fill.clone()).unwrap_or_else(|| "#FFFF00".into());
+                                if fill_resp.hovered() {
+                                    ui.painter().rect_filled(fill_r, 4.0, t.hover);
+                                }
+                                crate::ui_kit::icons::paint_on(
+                                    ui.painter(),
+                                    Rect::from_center_size(pos2(fill_r.center().x, fill_r.top() + 9.0), vec2(14.0, 14.0)),
+                                    "fill",
+                                    Some(dark),
+                                    1.0,
+                                );
+                                let last_fill_hex =
+                                    app.data_workspace_state.as_ref().map(|s| s.last_fill.clone()).unwrap_or_else(|| "#FFFF00".into());
                                 let bar_color = gridcraft_model::Color::from_hex(&last_fill_hex)
                                     .and_then(|c| c.resolve(&Default::default()))
                                     .map(|[r, g, b]| egui::Color32::from_rgb(r, g, b))
                                     .unwrap_or(egui::Color32::YELLOW);
-                                ui.painter().rect_filled(Rect::from_min_size(pos2(fill_r.left() + 4.0, fill_r.bottom() - 4.0), vec2(16.0, 3.0)), 0.0, bar_color);
+                                ui.painter().rect_filled(
+                                    Rect::from_min_size(pos2(fill_r.left() + 4.0, fill_r.bottom() - 4.0), vec2(16.0, 3.0)),
+                                    0.0,
+                                    bar_color,
+                                );
                                 if fill_resp.clicked() {
                                     crate::data_workspace::set_fill_color_hex(app, &last_fill_hex);
                                 }
@@ -9930,7 +9958,10 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                                     ui.separator();
                                     ui.horizontal_wrapped(|ui| {
                                         ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
-                                        for hex in ["#FFFF00", "#FF0000", "#00FF00", "#0000FF", "#FFA500", "#800080", "#D3D3D3", "#808080", "#FFF2CC", "#FCE4D6", "#E2EFDA", "#D9E1F2", "#000000"] {
+                                        for hex in [
+                                            "#FFFF00", "#FF0000", "#00FF00", "#0000FF", "#FFA500", "#800080", "#D3D3D3", "#808080", "#FFF2CC",
+                                            "#FCE4D6", "#E2EFDA", "#D9E1F2", "#000000",
+                                        ] {
                                             let color = gridcraft_model::Color::from_hex(hex)
                                                 .and_then(|c| c.resolve(&Default::default()))
                                                 .map(|[r, g, b]| egui::Color32::from_rgb(r, g, b))
@@ -9948,14 +9979,27 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
 
                                 // Font Color Palette Dropdown
                                 let (fc_r, fc_resp) = ui.allocate_exact_size(vec2(24.0, 22.0), Sense::click());
-                                if fc_resp.hovered() { ui.painter().rect_filled(fc_r, 4.0, t.hover); }
-                                crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(pos2(fc_r.center().x, fc_r.top() + 9.0), vec2(14.0, 14.0)), "font_color", Some(dark), 1.0);
-                                let last_fc_hex = app.data_workspace_state.as_ref().map(|s| s.last_font_color.clone()).unwrap_or_else(|| "#C00000".into());
+                                if fc_resp.hovered() {
+                                    ui.painter().rect_filled(fc_r, 4.0, t.hover);
+                                }
+                                crate::ui_kit::icons::paint_on(
+                                    ui.painter(),
+                                    Rect::from_center_size(pos2(fc_r.center().x, fc_r.top() + 9.0), vec2(14.0, 14.0)),
+                                    "font_color",
+                                    Some(dark),
+                                    1.0,
+                                );
+                                let last_fc_hex =
+                                    app.data_workspace_state.as_ref().map(|s| s.last_font_color.clone()).unwrap_or_else(|| "#C00000".into());
                                 let font_bar_color = gridcraft_model::Color::from_hex(&last_fc_hex)
                                     .and_then(|c| c.resolve(&Default::default()))
                                     .map(|[r, g, b]| egui::Color32::from_rgb(r, g, b))
                                     .unwrap_or(egui::Color32::RED);
-                                ui.painter().rect_filled(Rect::from_min_size(pos2(fc_r.left() + 4.0, fc_r.bottom() - 4.0), vec2(16.0, 3.0)), 0.0, font_bar_color);
+                                ui.painter().rect_filled(
+                                    Rect::from_min_size(pos2(fc_r.left() + 4.0, fc_r.bottom() - 4.0), vec2(16.0, 3.0)),
+                                    0.0,
+                                    font_bar_color,
+                                );
                                 if fc_resp.clicked() {
                                     crate::data_workspace::set_font_color_hex(app, &last_fc_hex);
                                 }
@@ -9967,7 +10011,8 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                                     ui.separator();
                                     ui.horizontal_wrapped(|ui| {
                                         ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
-                                        for hex in ["#C00000", "#FF0000", "#375623", "#00B050", "#1F4E79", "#0070C0", "#C65911", "#595959", "#000000"] {
+                                        for hex in ["#C00000", "#FF0000", "#375623", "#00B050", "#1F4E79", "#0070C0", "#C65911", "#595959", "#000000"]
+                                        {
                                             let color = gridcraft_model::Color::from_hex(hex)
                                                 .and_then(|c| c.resolve(&Default::default()))
                                                 .map(|[r, g, b]| egui::Color32::from_rgb(r, g, b))
@@ -10022,9 +10067,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
 
                                 // Merge & Center
                                 let (merge_r, merge_resp) = ui.allocate_exact_size(vec2(48.0, 22.0), Sense::click());
-                                if merge_resp.hovered() { ui.painter().rect_filled(merge_r, 4.0, t.hover); }
-                                crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(pos2(merge_r.left() + 10.0, merge_r.center().y), vec2(14.0, 14.0)), "merge", Some(dark), 1.0);
-                                ui.painter().text(pos2(merge_r.left() + 20.0, merge_r.center().y), egui::Align2::LEFT_CENTER, "Merge", egui::FontId::proportional(11.0), t.text);
+                                if merge_resp.hovered() {
+                                    ui.painter().rect_filled(merge_r, 4.0, t.hover);
+                                }
+                                crate::ui_kit::icons::paint_on(
+                                    ui.painter(),
+                                    Rect::from_center_size(pos2(merge_r.left() + 10.0, merge_r.center().y), vec2(14.0, 14.0)),
+                                    "merge",
+                                    Some(dark),
+                                    1.0,
+                                );
+                                ui.painter().text(
+                                    pos2(merge_r.left() + 20.0, merge_r.center().y),
+                                    egui::Align2::LEFT_CENTER,
+                                    "Merge",
+                                    egui::FontId::proportional(11.0),
+                                    t.text,
+                                );
                                 if merge_resp.clicked() {
                                     crate::data_workspace::set_align_h(app, gridcraft_model::HAlign::Center);
                                 }
@@ -10091,8 +10150,16 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                             ui.add_space(2.0);
                             ui.horizontal(|ui| {
                                 let (curr_r, curr_resp) = ui.allocate_exact_size(vec2(24.0, 22.0), Sense::click());
-                                if curr_resp.hovered() { ui.painter().rect_filled(curr_r, 4.0, t.hover); }
-                                crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(curr_r.center(), vec2(16.0, 16.0)), "currency", Some(dark), 1.0);
+                                if curr_resp.hovered() {
+                                    ui.painter().rect_filled(curr_r, 4.0, t.hover);
+                                }
+                                crate::ui_kit::icons::paint_on(
+                                    ui.painter(),
+                                    Rect::from_center_size(curr_r.center(), vec2(16.0, 16.0)),
+                                    "currency",
+                                    Some(dark),
+                                    1.0,
+                                );
                                 if curr_resp.clicked() {
                                     crate::data_workspace::set_number_format(app, "$#,##0.00");
                                 }
@@ -10135,9 +10202,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
                         let (cf_r, cf_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
-                        if cf_resp.hovered() { ui.painter().rect_filled(cf_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(cf_r.center().x, cf_r.top() + 18.0), vec2(26.0, 26.0)), "cond_format", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(cf_r.center().x, cf_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Cond. Fmt ▾", egui::FontId::proportional(10.0), t.text);
+                        if cf_resp.hovered() {
+                            ui.painter().rect_filled(cf_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(cf_r.center().x, cf_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "cond_format",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(cf_r.center().x, cf_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Cond. Fmt ▾",
+                            egui::FontId::proportional(10.0),
+                            t.text,
+                        );
                         egui::Popup::menu(&cf_resp).show(|ui| {
                             if ui.button("Highlight Greater Than…").clicked() {
                                 crate::data_workspace::modify_selection_style(app, |st| {
@@ -10163,9 +10244,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                         });
 
                         let (ft_r, ft_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
-                        if ft_resp.hovered() { ui.painter().rect_filled(ft_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(ft_r.center().x, ft_r.top() + 18.0), vec2(26.0, 26.0)), "format_table", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(ft_r.center().x, ft_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Table Style ▾", egui::FontId::proportional(10.0), t.text);
+                        if ft_resp.hovered() {
+                            ui.painter().rect_filled(ft_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(ft_r.center().x, ft_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "format_table",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(ft_r.center().x, ft_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Table Style ▾",
+                            egui::FontId::proportional(10.0),
+                            t.text,
+                        );
                         egui::Popup::menu(&ft_resp).show(|ui| {
                             for (name, color_hex) in [("Light Table", 0xD9E1F2), ("Medium Table", 0xBDD7EE), ("Dark Table", 0x2F5597)] {
                                 if ui.button(name).clicked() {
@@ -10179,9 +10274,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                         });
 
                         let (cs_r, cs_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
-                        if cs_resp.hovered() { ui.painter().rect_filled(cs_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(cs_r.center().x, cs_r.top() + 18.0), vec2(26.0, 26.0)), "cell_styles", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(cs_r.center().x, cs_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Cell Style ▾", egui::FontId::proportional(10.0), t.text);
+                        if cs_resp.hovered() {
+                            ui.painter().rect_filled(cs_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(cs_r.center().x, cs_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "cell_styles",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(cs_r.center().x, cs_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Cell Style ▾",
+                            egui::FontId::proportional(10.0),
+                            t.text,
+                        );
                         egui::Popup::menu(&cs_resp).show(|ui| {
                             for (label, bg_hex, text_hex, is_bold) in [
                                 ("Good", 0xC6EFCE, 0x006100, false),
@@ -10218,9 +10327,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
                         let (ins_r, ins_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
-                        if ins_resp.hovered() { ui.painter().rect_filled(ins_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(ins_r.center().x, ins_r.top() + 18.0), vec2(26.0, 26.0)), "insert", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(ins_r.center().x, ins_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Insert ▾", egui::FontId::proportional(10.5), t.text);
+                        if ins_resp.hovered() {
+                            ui.painter().rect_filled(ins_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(ins_r.center().x, ins_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "insert",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(ins_r.center().x, ins_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Insert ▾",
+                            egui::FontId::proportional(10.5),
+                            t.text,
+                        );
                         egui::Popup::menu(&ins_resp).show(|ui| {
                             if ui.button("Insert Sheet Rows").clicked() {
                                 crate::data_workspace::insert_sheet_row(app);
@@ -10237,9 +10360,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                         });
 
                         let (del_r, del_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
-                        if del_resp.hovered() { ui.painter().rect_filled(del_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(del_r.center().x, del_r.top() + 18.0), vec2(26.0, 26.0)), "delete", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(del_r.center().x, del_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Delete ▾", egui::FontId::proportional(10.5), t.text);
+                        if del_resp.hovered() {
+                            ui.painter().rect_filled(del_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(del_r.center().x, del_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "delete",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(del_r.center().x, del_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Delete ▾",
+                            egui::FontId::proportional(10.5),
+                            t.text,
+                        );
                         egui::Popup::menu(&del_resp).show(|ui| {
                             if ui.button("Delete Sheet Rows").clicked() {
                                 crate::data_workspace::delete_sheet_row(app);
@@ -10256,9 +10393,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                         });
 
                         let (fmt_r, fmt_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
-                        if fmt_resp.hovered() { ui.painter().rect_filled(fmt_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(fmt_r.center().x, fmt_r.top() + 18.0), vec2(26.0, 26.0)), "format", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(fmt_r.center().x, fmt_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Format ▾", egui::FontId::proportional(10.5), t.text);
+                        if fmt_resp.hovered() {
+                            ui.painter().rect_filled(fmt_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(fmt_r.center().x, fmt_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "format",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(fmt_r.center().x, fmt_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Format ▾",
+                            egui::FontId::proportional(10.5),
+                            t.text,
+                        );
                         egui::Popup::menu(&fmt_resp).show(|ui| {
                             if ui.button("Lock Cell").clicked() {
                                 crate::data_workspace::modify_selection_style(app, |st| {
@@ -10277,9 +10428,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
                         let (sum_r, sum_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
-                        if sum_resp.hovered() { ui.painter().rect_filled(sum_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(sum_r.center().x, sum_r.top() + 18.0), vec2(26.0, 26.0)), "sum", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(sum_r.center().x, sum_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "AutoSum ▾", egui::FontId::proportional(10.5), t.text);
+                        if sum_resp.hovered() {
+                            ui.painter().rect_filled(sum_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(sum_r.center().x, sum_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "sum",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(sum_r.center().x, sum_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "AutoSum ▾",
+                            egui::FontId::proportional(10.5),
+                            t.text,
+                        );
                         if sum_resp.clicked() {
                             crate::data_workspace::auto_sum(app, "SUM");
                         }
@@ -10293,9 +10458,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                         });
 
                         let (sort_r, sort_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
-                        if sort_resp.hovered() { ui.painter().rect_filled(sort_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(sort_r.center().x, sort_r.top() + 18.0), vec2(26.0, 26.0)), "sort_filter", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(sort_r.center().x, sort_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Sort ▾", egui::FontId::proportional(10.5), t.text);
+                        if sort_resp.hovered() {
+                            ui.painter().rect_filled(sort_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(sort_r.center().x, sort_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "sort_filter",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(sort_r.center().x, sort_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Sort ▾",
+                            egui::FontId::proportional(10.5),
+                            t.text,
+                        );
                         egui::Popup::menu(&sort_resp).show(|ui| {
                             if ui.button("Sort A to Z").clicked() {
                                 crate::data_workspace::sort_selection(app, true);
@@ -10308,9 +10487,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                         });
 
                         let (clr_r, clr_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
-                        if clr_resp.hovered() { ui.painter().rect_filled(clr_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(clr_r.center().x, clr_r.top() + 18.0), vec2(26.0, 26.0)), "eraser", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(clr_r.center().x, clr_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Clear ▾", egui::FontId::proportional(10.5), t.text);
+                        if clr_resp.hovered() {
+                            ui.painter().rect_filled(clr_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(clr_r.center().x, clr_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "eraser",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(clr_r.center().x, clr_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Clear ▾",
+                            egui::FontId::proportional(10.5),
+                            t.text,
+                        );
                         egui::Popup::menu(&clr_resp).show(|ui| {
                             if ui.button("Clear All").clicked() {
                                 crate::data_workspace::clear_selection(app, true, true);
@@ -10341,9 +10534,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
                         let (pt_r, pt_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
-                        if pt_resp.hovered() { ui.painter().rect_filled(pt_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(pt_r.center().x, pt_r.top() + 18.0), vec2(26.0, 26.0)), "pivot_table", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(pt_r.center().x, pt_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "PivotTable ▾", egui::FontId::proportional(10.0), t.text);
+                        if pt_resp.hovered() {
+                            ui.painter().rect_filled(pt_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(pt_r.center().x, pt_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "pivot_table",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(pt_r.center().x, pt_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "PivotTable ▾",
+                            egui::FontId::proportional(10.0),
+                            t.text,
+                        );
                         if pt_resp.clicked() {
                             crate::data_workspace::insert_pivottable_summary(app);
                         }
@@ -10375,9 +10582,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
                         let (pic_r, pic_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
-                        if pic_resp.hovered() { ui.painter().rect_filled(pic_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(pic_r.center().x, pic_r.top() + 18.0), vec2(26.0, 26.0)), "picture", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(pic_r.center().x, pic_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Pictures ▾", egui::FontId::proportional(10.0), t.text);
+                        if pic_resp.hovered() {
+                            ui.painter().rect_filled(pic_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(pic_r.center().x, pic_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "picture",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(pic_r.center().x, pic_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Pictures ▾",
+                            egui::FontId::proportional(10.0),
+                            t.text,
+                        );
                         egui::Popup::menu(&pic_resp).show(|ui| {
                             if ui.button("Place in Cell").clicked() {
                                 crate::data_workspace::insert_image_object(app);
@@ -10390,9 +10611,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                         });
 
                         let (shp_r, shp_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
-                        if shp_resp.hovered() { ui.painter().rect_filled(shp_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(shp_r.center().x, shp_r.top() + 18.0), vec2(26.0, 26.0)), "shapes", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(shp_r.center().x, shp_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Shapes ▾", egui::FontId::proportional(10.0), t.text);
+                        if shp_resp.hovered() {
+                            ui.painter().rect_filled(shp_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(shp_r.center().x, shp_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "shapes",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(shp_r.center().x, shp_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Shapes ▾",
+                            egui::FontId::proportional(10.0),
+                            t.text,
+                        );
                         egui::Popup::menu(&shp_resp).show(|ui| {
                             for (label, kind) in [
                                 ("Rectangle", "rectangle"),
@@ -10411,9 +10646,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                         });
 
                         let (icn_r, icn_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
-                        if icn_resp.hovered() { ui.painter().rect_filled(icn_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(icn_r.center().x, icn_r.top() + 18.0), vec2(26.0, 26.0)), "shapes", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(icn_r.center().x, icn_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Icons ▾", egui::FontId::proportional(10.0), t.text);
+                        if icn_resp.hovered() {
+                            ui.painter().rect_filled(icn_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(icn_r.center().x, icn_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "shapes",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(icn_r.center().x, icn_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Icons ▾",
+                            egui::FontId::proportional(10.0),
+                            t.text,
+                        );
                         egui::Popup::menu(&icn_resp).show(|ui| {
                             ui.set_width(220.0);
                             ui.horizontal_wrapped(|ui| {
@@ -10439,9 +10688,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
                         let (col_c_r, col_c_resp) = ui.allocate_exact_size(vec2(54.0, 56.0), Sense::click());
-                        if col_c_resp.hovered() { ui.painter().rect_filled(col_c_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(col_c_r.center().x, col_c_r.top() + 18.0), vec2(26.0, 26.0)), "chart_bar", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(col_c_r.center().x, col_c_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Column ▾", egui::FontId::proportional(10.0), t.text);
+                        if col_c_resp.hovered() {
+                            ui.painter().rect_filled(col_c_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(col_c_r.center().x, col_c_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "chart_bar",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(col_c_r.center().x, col_c_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Column ▾",
+                            egui::FontId::proportional(10.0),
+                            t.text,
+                        );
                         egui::Popup::menu(&col_c_resp).show(|ui| {
                             for sub in ["2D Clustered Column", "2D Stacked Column", "2D 100% Stacked Column", "3D Column"] {
                                 if ui.button(sub).clicked() {
@@ -10452,9 +10715,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                         });
 
                         let (line_c_r, line_c_resp) = ui.allocate_exact_size(vec2(54.0, 56.0), Sense::click());
-                        if line_c_resp.hovered() { ui.painter().rect_filled(line_c_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(line_c_r.center().x, line_c_r.top() + 18.0), vec2(26.0, 26.0)), "chart_line", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(line_c_r.center().x, line_c_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Line ▾", egui::FontId::proportional(10.0), t.text);
+                        if line_c_resp.hovered() {
+                            ui.painter().rect_filled(line_c_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(line_c_r.center().x, line_c_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "chart_line",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(line_c_r.center().x, line_c_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Line ▾",
+                            egui::FontId::proportional(10.0),
+                            t.text,
+                        );
                         egui::Popup::menu(&line_c_resp).show(|ui| {
                             for sub in ["Line", "Line with Markers", "Stacked Line", "3D Line"] {
                                 if ui.button(sub).clicked() {
@@ -10465,9 +10742,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                         });
 
                         let (pie_c_r, pie_c_resp) = ui.allocate_exact_size(vec2(54.0, 56.0), Sense::click());
-                        if pie_c_resp.hovered() { ui.painter().rect_filled(pie_c_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(pie_c_r.center().x, pie_c_r.top() + 18.0), vec2(26.0, 26.0)), "chart_pie", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(pie_c_r.center().x, pie_c_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Pie ▾", egui::FontId::proportional(10.0), t.text);
+                        if pie_c_resp.hovered() {
+                            ui.painter().rect_filled(pie_c_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(pie_c_r.center().x, pie_c_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "chart_pie",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(pie_c_r.center().x, pie_c_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Pie ▾",
+                            egui::FontId::proportional(10.0),
+                            t.text,
+                        );
                         egui::Popup::menu(&pie_c_resp).show(|ui| {
                             for sub in ["2D Pie", "3D Pie", "Doughnut"] {
                                 if ui.button(sub).clicked() {
@@ -10478,9 +10769,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                         });
 
                         let (area_c_r, area_c_resp) = ui.allocate_exact_size(vec2(54.0, 56.0), Sense::click());
-                        if area_c_resp.hovered() { ui.painter().rect_filled(area_c_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(area_c_r.center().x, area_c_r.top() + 18.0), vec2(26.0, 26.0)), "chart_line", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(area_c_r.center().x, area_c_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Area ▾", egui::FontId::proportional(10.0), t.text);
+                        if area_c_resp.hovered() {
+                            ui.painter().rect_filled(area_c_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(area_c_r.center().x, area_c_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "chart_line",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(area_c_r.center().x, area_c_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Area ▾",
+                            egui::FontId::proportional(10.0),
+                            t.text,
+                        );
                         egui::Popup::menu(&area_c_resp).show(|ui| {
                             for sub in ["2D Area", "Stacked Area", "3D Area"] {
                                 if ui.button(sub).clicked() {
@@ -10491,9 +10796,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                         });
 
                         let (scat_c_r, scat_c_resp) = ui.allocate_exact_size(vec2(54.0, 56.0), Sense::click());
-                        if scat_c_resp.hovered() { ui.painter().rect_filled(scat_c_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(scat_c_r.center().x, scat_c_r.top() + 18.0), vec2(26.0, 26.0)), "chart_scatter", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(scat_c_r.center().x, scat_c_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Scatter ▾", egui::FontId::proportional(10.0), t.text);
+                        if scat_c_resp.hovered() {
+                            ui.painter().rect_filled(scat_c_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(scat_c_r.center().x, scat_c_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "chart_scatter",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(scat_c_r.center().x, scat_c_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Scatter ▾",
+                            egui::FontId::proportional(10.0),
+                            t.text,
+                        );
                         egui::Popup::menu(&scat_c_resp).show(|ui| {
                             for sub in ["Scatter", "Scatter with Lines", "Bubble"] {
                                 if ui.button(sub).clicked() {
@@ -10516,9 +10835,23 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                         });
 
                         let (link_r, link_resp) = ui.allocate_exact_size(vec2(52.0, 56.0), Sense::click());
-                        if link_resp.hovered() { ui.painter().rect_filled(link_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(link_r.center().x, link_r.top() + 18.0), vec2(26.0, 26.0)), "link", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(link_r.center().x, link_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Link ▾", egui::FontId::proportional(10.5), t.text);
+                        if link_resp.hovered() {
+                            ui.painter().rect_filled(link_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(link_r.center().x, link_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "link",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(link_r.center().x, link_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Link ▾",
+                            egui::FontId::proportional(10.5),
+                            t.text,
+                        );
                         egui::Popup::menu(&link_resp).show(|ui| {
                             if ui.button("Insert Web Link").clicked() {
                                 crate::data_workspace::insert_hyperlink_object(app, "https://");
@@ -10539,15 +10872,29 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                         });
 
                         let (sym_r, sym_resp) = ui.allocate_exact_size(vec2(58.0, 56.0), Sense::click());
-                        if sym_resp.hovered() { ui.painter().rect_filled(sym_r, 4.0, t.hover); }
-                        crate::ui_kit::icons::paint_on(ui.painter(), Rect::from_center_size(egui::pos2(sym_r.center().x, sym_r.top() + 18.0), vec2(26.0, 26.0)), "symbol", Some(dark), 1.0);
-                        ui.painter().text(egui::pos2(sym_r.center().x, sym_r.bottom() - 10.0), egui::Align2::CENTER_CENTER, "Symbol ▾", egui::FontId::proportional(10.5), t.text);
+                        if sym_resp.hovered() {
+                            ui.painter().rect_filled(sym_r, 4.0, t.hover);
+                        }
+                        crate::ui_kit::icons::paint_on(
+                            ui.painter(),
+                            Rect::from_center_size(egui::pos2(sym_r.center().x, sym_r.top() + 18.0), vec2(26.0, 26.0)),
+                            "symbol",
+                            Some(dark),
+                            1.0,
+                        );
+                        ui.painter().text(
+                            egui::pos2(sym_r.center().x, sym_r.bottom() - 10.0),
+                            egui::Align2::CENTER_CENTER,
+                            "Symbol ▾",
+                            egui::FontId::proportional(10.5),
+                            t.text,
+                        );
                         egui::Popup::menu(&sym_resp).show(|ui| {
                             ui.set_width(260.0);
                             ui.horizontal_wrapped(|ui| {
                                 for ch in [
-                                    "€", "£", "¥", "©", "®", "™", "±", "≠", "≤", "≥", "÷", "×", "∞", "µ", "α", "β", "π", "Σ", "Ω", "°", "•", "…", "→", "←", "↑", "↓",
-                                    "✓", "★", "½", "¼",
+                                    "€", "£", "¥", "©", "®", "™", "±", "≠", "≤", "≥", "÷", "×", "∞", "µ", "α", "β", "π", "Σ", "Ω", "°", "•", "…",
+                                    "→", "←", "↑", "↓", "✓", "★", "½", "¼",
                                 ] {
                                     if ui.button(ch).clicked() {
                                         crate::data_workspace::insert_symbol_char(app, ch);
@@ -10565,8 +10912,14 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
                         big_ribbon_button(ui, "select_objects", "Select", &t, || {});
-                        big_ribbon_button(ui, "pen", "Draw with
-Touch", &t, || {});
+                        big_ribbon_button(
+                            ui,
+                            "pen",
+                            "Draw with
+Touch",
+                            &t,
+                            || {},
+                        );
                         big_ribbon_button(ui, "eraser", "Eraser", &t, || {});
                     });
                     ui.add_space(4.0);
@@ -10576,13 +10929,31 @@ Touch", &t, || {});
 
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        big_ribbon_button(ui, "pen_black", "Black Pen
-(0.5mm)", &t, || {});
-                        big_ribbon_button(ui, "pen_red", "Red Pen
-(0.5mm)", &t, || {});
+                        big_ribbon_button(
+                            ui,
+                            "pen_black",
+                            "Black Pen
+(0.5mm)",
+                            &t,
+                            || {},
+                        );
+                        big_ribbon_button(
+                            ui,
+                            "pen_red",
+                            "Red Pen
+(0.5mm)",
+                            &t,
+                            || {},
+                        );
                         big_ribbon_button(ui, "pen", "Pencil", &t, || {});
-                        big_ribbon_button(ui, "highlighter", "Yellow
-Highlighter", &t, || {});
+                        big_ribbon_button(
+                            ui,
+                            "highlighter",
+                            "Yellow
+Highlighter",
+                            &t,
+                            || {},
+                        );
                     });
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("Pens").small().color(t.text_dim));
@@ -10591,10 +10962,22 @@ Highlighter", &t, || {});
 
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        big_ribbon_button(ui, "ink_to_shape", "Ink to
-Shape", &t, || {});
-                        big_ribbon_button(ui, "equation", "Ink to
-Math", &t, || {});
+                        big_ribbon_button(
+                            ui,
+                            "ink_to_shape",
+                            "Ink to
+Shape",
+                            &t,
+                            || {},
+                        );
+                        big_ribbon_button(
+                            ui,
+                            "equation",
+                            "Ink to
+Math",
+                            &t,
+                            || {},
+                        );
                     });
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("Convert").small().color(t.text_dim));
@@ -10635,11 +11018,23 @@ Math", &t, || {});
             "FORMULAS" => {
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        big_ribbon_button(ui, "function", "Insert
-Function", &t, || {});
+                        big_ribbon_button(
+                            ui,
+                            "function",
+                            "Insert
+Function",
+                            &t,
+                            || {},
+                        );
                         big_ribbon_button(ui, "sum", "AutoSum", &t, || {});
-                        big_ribbon_button(ui, "fn_book_star", "Recently
-Used", &t, || {});
+                        big_ribbon_button(
+                            ui,
+                            "fn_book_star",
+                            "Recently
+Used",
+                            &t,
+                            || {},
+                        );
                         big_ribbon_button(ui, "fn_book_coins", "Financial", &t, || {});
                         big_ribbon_button(ui, "fn_book_question", "Logical", &t, || {});
                         big_ribbon_button(ui, "fn_book_letter", "Text", &t, || {});
@@ -10653,10 +11048,22 @@ Used", &t, || {});
 
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        big_ribbon_button(ui, "name", "Name
-Manager", &t, || {});
-                        big_ribbon_button(ui, "define_name", "Define
-Name", &t, || {});
+                        big_ribbon_button(
+                            ui,
+                            "name",
+                            "Name
+Manager",
+                            &t,
+                            || {},
+                        );
+                        big_ribbon_button(
+                            ui,
+                            "define_name",
+                            "Define
+Name",
+                            &t,
+                            || {},
+                        );
                     });
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("Defined Names").small().color(t.text_dim));
@@ -10665,14 +11072,38 @@ Name", &t, || {});
 
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        big_ribbon_button(ui, "trace", "Trace
-Precedents", &t, || {});
-                        big_ribbon_button(ui, "trace_dependents", "Trace
-Dependents", &t, || {});
-                        big_ribbon_button(ui, "show_formulas", "Show
-Formulas", &t, || {});
-                        big_ribbon_button(ui, "evaluate_formula", "Evaluate
-Formula", &t, || {});
+                        big_ribbon_button(
+                            ui,
+                            "trace",
+                            "Trace
+Precedents",
+                            &t,
+                            || {},
+                        );
+                        big_ribbon_button(
+                            ui,
+                            "trace_dependents",
+                            "Trace
+Dependents",
+                            &t,
+                            || {},
+                        );
+                        big_ribbon_button(
+                            ui,
+                            "show_formulas",
+                            "Show
+Formulas",
+                            &t,
+                            || {},
+                        );
+                        big_ribbon_button(
+                            ui,
+                            "evaluate_formula",
+                            "Evaluate
+Formula",
+                            &t,
+                            || {},
+                        );
                     });
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("Formula Auditing").small().color(t.text_dim));
@@ -10681,12 +11112,24 @@ Formula", &t, || {});
             "DATA" => {
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        big_ribbon_button(ui, "calc", "Sync CAD
-Parameters", &t, || {
-                            crate::data_workspace::sync_cad_parameters_to_sheet(app);
-                        });
-                        big_ribbon_button(ui, "calc", "Live CAD
-Link", &t, || {});
+                        big_ribbon_button(
+                            ui,
+                            "calc",
+                            "Sync CAD
+Parameters",
+                            &t,
+                            || {
+                                crate::data_workspace::sync_cad_parameters_to_sheet(app);
+                            },
+                        );
+                        big_ribbon_button(
+                            ui,
+                            "calc",
+                            "Live CAD
+Link",
+                            &t,
+                            || {},
+                        );
                     });
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("CAD Integration").small().color(t.text_dim));
@@ -10718,13 +11161,31 @@ Link", &t, || {});
 
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        big_ribbon_button(ui, "text_columns", "Text to
-Columns", &t, || {});
+                        big_ribbon_button(
+                            ui,
+                            "text_columns",
+                            "Text to
+Columns",
+                            &t,
+                            || {},
+                        );
                         big_ribbon_button(ui, "flash_fill", "Flash Fill", &t, || {});
-                        big_ribbon_button(ui, "duplicates", "Remove
-Duplicates", &t, || {});
-                        big_ribbon_button(ui, "validation", "Data
-Validation", &t, || {});
+                        big_ribbon_button(
+                            ui,
+                            "duplicates",
+                            "Remove
+Duplicates",
+                            &t,
+                            || {},
+                        );
+                        big_ribbon_button(
+                            ui,
+                            "validation",
+                            "Data
+Validation",
+                            &t,
+                            || {},
+                        );
                     });
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("Data Tools").small().color(t.text_dim));
@@ -10735,8 +11196,14 @@ Validation", &t, || {});
                     ui.horizontal(|ui| {
                         big_ribbon_button(ui, "spell", "Spelling", &t, || {});
                         big_ribbon_button(ui, "book", "Thesaurus", &t, || {});
-                        big_ribbon_button(ui, "workbook_statistics", "Workbook
-Statistics", &t, || {});
+                        big_ribbon_button(
+                            ui,
+                            "workbook_statistics",
+                            "Workbook
+Statistics",
+                            &t,
+                            || {},
+                        );
                     });
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("Proofing").small().color(t.text_dim));
@@ -10745,12 +11212,30 @@ Statistics", &t, || {});
 
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        big_ribbon_button(ui, "new_comment", "New
-Comment", &t, || {});
-                        big_ribbon_button(ui, "delete_comment", "Delete
-Comment", &t, || {});
-                        big_ribbon_button(ui, "show_comments", "Show
-Comments", &t, || {});
+                        big_ribbon_button(
+                            ui,
+                            "new_comment",
+                            "New
+Comment",
+                            &t,
+                            || {},
+                        );
+                        big_ribbon_button(
+                            ui,
+                            "delete_comment",
+                            "Delete
+Comment",
+                            &t,
+                            || {},
+                        );
+                        big_ribbon_button(
+                            ui,
+                            "show_comments",
+                            "Show
+Comments",
+                            &t,
+                            || {},
+                        );
                     });
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("Comments").small().color(t.text_dim));
@@ -10759,10 +11244,22 @@ Comments", &t, || {});
 
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        big_ribbon_button(ui, "lock", "Protect
-Sheet", &t, || {});
-                        big_ribbon_button(ui, "protect_workbook", "Protect
-Workbook", &t, || {});
+                        big_ribbon_button(
+                            ui,
+                            "lock",
+                            "Protect
+Sheet",
+                            &t,
+                            || {},
+                        );
+                        big_ribbon_button(
+                            ui,
+                            "protect_workbook",
+                            "Protect
+Workbook",
+                            &t,
+                            || {},
+                        );
                     });
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("Protect").small().color(t.text_dim));
@@ -10772,10 +11269,22 @@ Workbook", &t, || {});
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
                         big_ribbon_button(ui, "normal", "Normal", &t, || {});
-                        big_ribbon_button(ui, "page_breaks", "Page Break
-Preview", &t, || {});
-                        big_ribbon_button(ui, "page_layout", "Page
-Layout", &t, || {});
+                        big_ribbon_button(
+                            ui,
+                            "page_breaks",
+                            "Page Break
+Preview",
+                            &t,
+                            || {},
+                        );
+                        big_ribbon_button(
+                            ui,
+                            "page_layout",
+                            "Page
+Layout",
+                            &t,
+                            || {},
+                        );
                     });
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("Views").small().color(t.text_dim));
@@ -10814,8 +11323,14 @@ Layout", &t, || {});
                                 st.zoom_level = 1.0;
                             }
                         });
-                        big_ribbon_button(ui, "zoom_to_selection", "Zoom to
-Selection", &t, || {});
+                        big_ribbon_button(
+                            ui,
+                            "zoom_to_selection",
+                            "Zoom to
+Selection",
+                            &t,
+                            || {},
+                        );
                     });
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("Zoom").small().color(t.text_dim));
@@ -10824,12 +11339,30 @@ Selection", &t, || {});
             "AUTOMATE" => {
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        big_ribbon_button(ui, "script", "New
-Script", &t, || {});
-                        big_ribbon_button(ui, "record", "Record
-Actions", &t, || {});
-                        big_ribbon_button(ui, "new_macro", "Code
-Editor", &t, || {});
+                        big_ribbon_button(
+                            ui,
+                            "script",
+                            "New
+Script",
+                            &t,
+                            || {},
+                        );
+                        big_ribbon_button(
+                            ui,
+                            "record",
+                            "Record
+Actions",
+                            &t,
+                            || {},
+                        );
+                        big_ribbon_button(
+                            ui,
+                            "new_macro",
+                            "Code
+Editor",
+                            &t,
+                            || {},
+                        );
                     });
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("Scripting").small().color(t.text_dim));
@@ -10839,8 +11372,14 @@ Editor", &t, || {});
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
                         big_ribbon_button(ui, "action_journal", "AI Formulas", &t, || {});
-                        big_ribbon_button(ui, "action_journal", "Agent
-Automation", &t, || {});
+                        big_ribbon_button(
+                            ui,
+                            "action_journal",
+                            "Agent
+Automation",
+                            &t,
+                            || {},
+                        );
                     });
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("Automation").small().color(t.text_dim));

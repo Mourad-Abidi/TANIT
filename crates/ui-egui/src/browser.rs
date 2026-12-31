@@ -2225,9 +2225,7 @@ fn project_node_rows(
         ProjectNodeKind::SimItem { folder_key, item_name, .. } if folder_key == "results" && item_name == "__result_mesh__" => {
             Some(app.sim.result_display_mode == crate::sim::ResultDisplayMode::SurfaceWithEdges)
         }
-        ProjectNodeKind::SimItem { folder_key, item_name, .. } if folder_key == "results" && item_name == "__warp__" => {
-            Some(app.sim.warp_enabled)
-        }
+        ProjectNodeKind::SimItem { folder_key, item_name, .. } if folder_key == "results" && item_name == "__warp__" => Some(app.sim.warp_enabled),
         _ => None,
     };
 
@@ -2298,36 +2296,34 @@ fn project_node_rows(
             ProjectNodeKind::SimStudy { doc_id, study_id, .. } => {
                 crate::sim::switch_active_study(app, doc_id, study_id);
             }
-            ProjectNodeKind::SimItem { folder_key, item_name, .. } if folder_key == "results" && !item_name.is_empty() => {
-                match item_name.as_str() {
-                    "__pipeline__" => {
-                        app.sim.show_results_contour = true;
-                        app.sim.open_panel = Some(crate::sim::panels::SimTaskPanel::ResultPipeline);
-                    }
-                    "__warp__" => {
-                        app.sim.warp_enabled = true;
-                        app.sim.show_results_contour = true;
-                        app.sim.open_panel = Some(crate::sim::panels::SimTaskPanel::ResultPipeline);
-                    }
-                    "__show_result__" => {
-                        app.sim.show_results_contour = true;
-                        app.sim.open_panel = Some(crate::sim::panels::SimTaskPanel::ShowResult);
-                    }
-                    "__result_mesh__" => {
-                        app.sim.show_results_contour = true;
-                        app.sim.result_display_mode = crate::sim::ResultDisplayMode::SurfaceWithEdges;
-                        app.sim.open_panel = Some(crate::sim::panels::SimTaskPanel::ResultPipeline);
-                    }
-                    "__dat_file__" => {
-                        app.sim.open_panel = Some(crate::sim::panels::SimTaskPanel::SolverData);
-                    }
-                    field_name => {
-                        app.sim.active_result_field = Some(field_name.to_string());
-                        app.sim.show_results_contour = true;
-                        app.sim.open_panel = Some(crate::sim::panels::SimTaskPanel::ShowResult);
-                    }
+            ProjectNodeKind::SimItem { folder_key, item_name, .. } if folder_key == "results" && !item_name.is_empty() => match item_name.as_str() {
+                "__pipeline__" => {
+                    app.sim.show_results_contour = true;
+                    app.sim.open_panel = Some(crate::sim::panels::SimTaskPanel::ResultPipeline);
                 }
-            }
+                "__warp__" => {
+                    app.sim.warp_enabled = true;
+                    app.sim.show_results_contour = true;
+                    app.sim.open_panel = Some(crate::sim::panels::SimTaskPanel::ResultPipeline);
+                }
+                "__show_result__" => {
+                    app.sim.show_results_contour = true;
+                    app.sim.open_panel = Some(crate::sim::panels::SimTaskPanel::ShowResult);
+                }
+                "__result_mesh__" => {
+                    app.sim.show_results_contour = true;
+                    app.sim.result_display_mode = crate::sim::ResultDisplayMode::SurfaceWithEdges;
+                    app.sim.open_panel = Some(crate::sim::panels::SimTaskPanel::ResultPipeline);
+                }
+                "__dat_file__" => {
+                    app.sim.open_panel = Some(crate::sim::panels::SimTaskPanel::SolverData);
+                }
+                field_name => {
+                    app.sim.active_result_field = Some(field_name.to_string());
+                    app.sim.show_results_contour = true;
+                    app.sim.open_panel = Some(crate::sim::panels::SimTaskPanel::ShowResult);
+                }
+            },
             ProjectNodeKind::SimItem { folder_key, item_name, .. } if folder_key == "constraints" && !item_name.is_empty() => {
                 crate::sim::edit_constraint(app, item_name);
             }
@@ -2361,7 +2357,12 @@ fn project_node_rows(
             ProjectNodeKind::SimItem { doc_id, study_id, folder_key, item_name, .. } => {
                 acts.menu = Some((
                     at,
-                    Target::SimItem { doc_id: doc_id.clone(), study_id: study_id.clone(), folder_key: folder_key.clone(), item_name: item_name.clone() },
+                    Target::SimItem {
+                        doc_id: doc_id.clone(),
+                        study_id: study_id.clone(),
+                        folder_key: folder_key.clone(),
+                        item_name: item_name.clone(),
+                    },
                 ));
             }
             _ => {}

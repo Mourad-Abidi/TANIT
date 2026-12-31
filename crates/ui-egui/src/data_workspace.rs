@@ -519,12 +519,7 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
                 state.selected_cell.col.min(end.col),
                 state.selected_cell.col.max(end.col),
             ),
-            None => (
-                state.selected_cell.row,
-                state.selected_cell.row,
-                state.selected_cell.col,
-                state.selected_cell.col,
-            ),
+            None => (state.selected_cell.row, state.selected_cell.row, state.selected_cell.col, state.selected_cell.col),
         };
 
         let is_primary_down = ui.input(|i| i.pointer.button_down(egui::PointerButton::Primary));
@@ -537,7 +532,9 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
         let grid_top_left = pos2(rect.min.x + header_w, rect.min.y + header_h);
         if let Some(pos) = pointer_pos {
             if rect.contains(pos) && pos.x >= grid_top_left.x && pos.y >= grid_top_left.y {
-                if let Some(hovered_cell) = pos_to_cell(pos, grid_top_left, scroll_offset, &state.col_widths, &state.row_heights, default_col_w, default_row_h) {
+                if let Some(hovered_cell) =
+                    pos_to_cell(pos, grid_top_left, scroll_offset, &state.col_widths, &state.row_heights, default_col_w, default_row_h)
+                {
                     let shift_held = ui.input(|i| i.modifiers.shift);
                     if primary_pressed {
                         if shift_held {
@@ -552,8 +549,10 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
                             state.formula_text = sheet.input_text(hovered_cell);
                         }
                     } else if secondary_pressed {
-                        let is_in_sel = hovered_cell.row >= sel_min_r && hovered_cell.row <= sel_max_r
-                            && hovered_cell.col >= sel_min_c && hovered_cell.col <= sel_max_c;
+                        let is_in_sel = hovered_cell.row >= sel_min_r
+                            && hovered_cell.row <= sel_max_r
+                            && hovered_cell.col >= sel_min_c
+                            && hovered_cell.col <= sel_max_c;
                         if !is_in_sel {
                             if state.is_editing {
                                 pending_commit = Some((state.selected_cell, state.formula_text.clone()));
@@ -664,9 +663,7 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
                             let b = (rgb & 0xFF) as u8;
                             Some(egui::Color32::from_rgb(r, g, b))
                         }
-                        gridcraft_model::Color::Theme(_, _) => {
-                            style.fill.fg.resolve(&wb.theme).map(|[r, g, b]| egui::Color32::from_rgb(r, g, b))
-                        }
+                        gridcraft_model::Color::Theme(_, _) => style.fill.fg.resolve(&wb.theme).map(|[r, g, b]| egui::Color32::from_rgb(r, g, b)),
                         gridcraft_model::Color::Auto => None,
                     };
 
@@ -745,12 +742,10 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
                             gridcraft_model::HAlign::Left => Align2::LEFT_CENTER,
                             gridcraft_model::HAlign::Center => Align2::CENTER_CENTER,
                             gridcraft_model::HAlign::Right => Align2::RIGHT_CENTER,
-                            gridcraft_model::HAlign::General => {
-                                match val {
-                                    Value::Number(_) => Align2::RIGHT_CENTER,
-                                    _ => Align2::LEFT_CENTER,
-                                }
-                            }
+                            gridcraft_model::HAlign::General => match val {
+                                Value::Number(_) => Align2::RIGHT_CENTER,
+                                _ => Align2::LEFT_CENTER,
+                            },
                             _ => Align2::LEFT_CENTER,
                         };
 
@@ -857,7 +852,8 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
                     painter.rect_filled(title_rect, 4.0, tk.panel_header);
                     painter.text(title_rect.center(), Align2::CENTER_CENTER, title_text, egui::FontId::proportional(12.0), tk.text);
 
-                    let body_rect = Rect::from_min_max(pos2(crect.left() + 10.0, crect.top() + 30.0), pos2(crect.right() - 10.0, crect.bottom() - 10.0));
+                    let body_rect =
+                        Rect::from_min_max(pos2(crect.left() + 10.0, crect.top() + 30.0), pos2(crect.right() - 10.0, crect.bottom() - 10.0));
                     painter.rect_filled(body_rect, 2.0, tk.panel_header);
 
                     let bar_w = (body_rect.width() / 6.0).max(8.0);
@@ -1053,13 +1049,7 @@ fn render_context_menu(app: &mut SolveApp, ui: &mut egui::Ui, state: &mut DataWo
 
     let id = egui::Id::unique("data_cell_context_menu");
     let just_opened = state.context_menu_frame == ui.ctx().cumulative_frame_nr();
-    let output = crate::ui_kit::Menu::popup(
-        ui.ctx(),
-        id,
-        crate::ui_kit::MenuAnchor::Point(at),
-        &items,
-        just_opened,
-    );
+    let output = crate::ui_kit::Menu::popup(ui.ctx(), id, crate::ui_kit::MenuAnchor::Point(at), &items, just_opened);
 
     if output.close {
         state.context_menu_pos = None;
@@ -1090,14 +1080,16 @@ fn render_context_menu(app: &mut SolveApp, ui: &mut egui::Ui, state: &mut DataWo
             "data.sortDescending" => sort_selection(app, false),
             "ui:newComment" => state.active_dialog = Some(DataDialog::NewComment { text: String::new(), is_note: false }),
             "ui:newNote" => state.active_dialog = Some(DataDialog::NewComment { text: String::new(), is_note: true }),
-            "ui:formatCells" => state.active_dialog = Some(DataDialog::FormatCells {
-                tab: 0,
-                num_fmt: "0.00".into(),
-                align_h: 0,
-                bold: false,
-                italic: false,
-                fill_hex: "#FFFF00".into(),
-            }),
+            "ui:formatCells" => {
+                state.active_dialog = Some(DataDialog::FormatCells {
+                    tab: 0,
+                    num_fmt: "0.00".into(),
+                    align_h: 0,
+                    bold: false,
+                    italic: false,
+                    fill_hex: "#FFFF00".into(),
+                })
+            }
             "ui:pickList" => {
                 let col_vals = get_column_unique_values(app, state.selected_cell.col);
                 state.active_dialog = Some(DataDialog::PickList { options: col_vals });
@@ -1136,11 +1128,9 @@ fn render_dialogs(app: &mut SolveApp, ui: &mut egui::Ui, state: &mut DataWorkspa
 
     match dialog {
         DataDialog::PasteSpecial { mut option } => {
-            egui::Window::new("Paste Special")
-                .collapsible(false)
-                .resizable(false)
-                .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
-                .show(ui.ctx(), |ui| {
+            egui::Window::new("Paste Special").collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(
+                ui.ctx(),
+                |ui| {
                     ui.radio_value(&mut option, 0, "All");
                     ui.radio_value(&mut option, 1, "Formulas");
                     ui.radio_value(&mut option, 2, "Values");
@@ -1160,90 +1150,77 @@ fn render_dialogs(app: &mut SolveApp, ui: &mut egui::Ui, state: &mut DataWorkspa
                             close_dialog = true;
                         }
                     });
-                });
+                },
+            );
         }
         DataDialog::InsertCells { mut option } => {
-            egui::Window::new("Insert")
-                .collapsible(false)
-                .resizable(false)
-                .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
-                .show(ui.ctx(), |ui| {
-                    ui.radio_value(&mut option, 0, "Shift cells right");
-                    ui.radio_value(&mut option, 1, "Shift cells down");
-                    ui.radio_value(&mut option, 2, "Entire row");
-                    ui.radio_value(&mut option, 3, "Entire column");
-                    ui.add_space(8.0);
-                    ui.horizontal(|ui| {
-                        if ui.button("OK").clicked() {
-                            match option {
-                                2 => insert_sheet_row(app),
-                                3 => insert_sheet_col(app),
-                                _ => insert_sheet_row(app),
-                            }
-                            close_dialog = true;
+            egui::Window::new("Insert").collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ui.ctx(), |ui| {
+                ui.radio_value(&mut option, 0, "Shift cells right");
+                ui.radio_value(&mut option, 1, "Shift cells down");
+                ui.radio_value(&mut option, 2, "Entire row");
+                ui.radio_value(&mut option, 3, "Entire column");
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui.button("OK").clicked() {
+                        match option {
+                            2 => insert_sheet_row(app),
+                            3 => insert_sheet_col(app),
+                            _ => insert_sheet_row(app),
                         }
-                        if ui.button("Cancel").clicked() {
-                            close_dialog = true;
-                        }
-                    });
+                        close_dialog = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        close_dialog = true;
+                    }
                 });
+            });
         }
         DataDialog::DeleteCells { mut option } => {
-            egui::Window::new("Delete")
-                .collapsible(false)
-                .resizable(false)
-                .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
-                .show(ui.ctx(), |ui| {
-                    ui.radio_value(&mut option, 0, "Shift cells left");
-                    ui.radio_value(&mut option, 1, "Shift cells up");
-                    ui.radio_value(&mut option, 2, "Entire row");
-                    ui.radio_value(&mut option, 3, "Entire column");
-                    ui.add_space(8.0);
-                    ui.horizontal(|ui| {
-                        if ui.button("OK").clicked() {
-                            match option {
-                                2 => delete_sheet_row(app),
-                                3 => delete_sheet_col(app),
-                                _ => delete_sheet_row(app),
-                            }
-                            close_dialog = true;
+            egui::Window::new("Delete").collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ui.ctx(), |ui| {
+                ui.radio_value(&mut option, 0, "Shift cells left");
+                ui.radio_value(&mut option, 1, "Shift cells up");
+                ui.radio_value(&mut option, 2, "Entire row");
+                ui.radio_value(&mut option, 3, "Entire column");
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui.button("OK").clicked() {
+                        match option {
+                            2 => delete_sheet_row(app),
+                            3 => delete_sheet_col(app),
+                            _ => delete_sheet_row(app),
                         }
-                        if ui.button("Cancel").clicked() {
-                            close_dialog = true;
-                        }
-                    });
+                        close_dialog = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        close_dialog = true;
+                    }
                 });
+            });
         }
         DataDialog::NewComment { mut text, is_note } => {
             let title = if is_note { "New Note" } else { "New Comment" };
-            egui::Window::new(title)
-                .collapsible(false)
-                .resizable(false)
-                .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
-                .show(ui.ctx(), |ui| {
-                    ui.label("Enter text:");
-                    ui.add(egui::TextEdit::multiline(&mut text).desired_rows(3).desired_width(240.0));
-                    ui.add_space(8.0);
-                    ui.horizontal(|ui| {
-                        if ui.button("OK").clicked() {
-                            if !text.is_empty() {
-                                insert_comment_object(app, &text);
-                            }
-                            close_dialog = true;
+            egui::Window::new(title).collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ui.ctx(), |ui| {
+                ui.label("Enter text:");
+                ui.add(egui::TextEdit::multiline(&mut text).desired_rows(3).desired_width(240.0));
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui.button("OK").clicked() {
+                        if !text.is_empty() {
+                            insert_comment_object(app, &text);
                         }
-                        if ui.button("Cancel").clicked() {
-                            close_dialog = true;
-                        }
-                    });
+                        close_dialog = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        close_dialog = true;
+                    }
                 });
+            });
             state.active_dialog = Some(DataDialog::NewComment { text, is_note });
         }
         DataDialog::PickList { options } => {
-            egui::Window::new("Pick From Drop-down List")
-                .collapsible(false)
-                .resizable(false)
-                .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
-                .show(ui.ctx(), |ui| {
+            egui::Window::new("Pick From Drop-down List").collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(
+                ui.ctx(),
+                |ui| {
                     ui.label("Select a value:");
                     egui::ScrollArea::vertical().max_height(180.0).show(ui, |ui| {
                         for opt in &options {
@@ -1258,37 +1235,32 @@ fn render_dialogs(app: &mut SolveApp, ui: &mut egui::Ui, state: &mut DataWorkspa
                     if ui.button("Cancel").clicked() {
                         close_dialog = true;
                     }
-                });
+                },
+            );
         }
         DataDialog::DefineName { mut name } => {
-            egui::Window::new("Define Name")
-                .collapsible(false)
-                .resizable(false)
-                .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
-                .show(ui.ctx(), |ui| {
-                    ui.label("Name:");
-                    ui.text_edit_singleline(&mut name);
-                    ui.add_space(4.0);
-                    let cell_str = state.selected_cell.to_string();
-                    ui.label(format!("Refers to: Sheet1!${}", cell_str));
-                    ui.add_space(8.0);
-                    ui.horizontal(|ui| {
-                        if ui.button("OK").clicked() {
-                            close_dialog = true;
-                        }
-                        if ui.button("Cancel").clicked() {
-                            close_dialog = true;
-                        }
-                    });
+            egui::Window::new("Define Name").collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ui.ctx(), |ui| {
+                ui.label("Name:");
+                ui.text_edit_singleline(&mut name);
+                ui.add_space(4.0);
+                let cell_str = state.selected_cell.to_string();
+                ui.label(format!("Refers to: Sheet1!${}", cell_str));
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui.button("OK").clicked() {
+                        close_dialog = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        close_dialog = true;
+                    }
                 });
+            });
             state.active_dialog = Some(DataDialog::DefineName { name });
         }
         DataDialog::InsertLink { mut url } => {
-            egui::Window::new("Insert Hyperlink")
-                .collapsible(false)
-                .resizable(false)
-                .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
-                .show(ui.ctx(), |ui| {
+            egui::Window::new("Insert Hyperlink").collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(
+                ui.ctx(),
+                |ui| {
                     ui.label("Address / URL:");
                     ui.text_edit_singleline(&mut url);
                     ui.add_space(8.0);
@@ -1301,15 +1273,14 @@ fn render_dialogs(app: &mut SolveApp, ui: &mut egui::Ui, state: &mut DataWorkspa
                             close_dialog = true;
                         }
                     });
-                });
+                },
+            );
             state.active_dialog = Some(DataDialog::InsertLink { url });
         }
         DataDialog::FormatCells { mut tab, mut num_fmt, mut align_h, mut bold, mut italic, mut fill_hex } => {
-            egui::Window::new("Format Cells")
-                .collapsible(false)
-                .resizable(false)
-                .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
-                .show(ui.ctx(), |ui| {
+            egui::Window::new("Format Cells").collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(
+                ui.ctx(),
+                |ui| {
                     ui.horizontal(|ui| {
                         ui.selectable_value(&mut tab, 0, "Number");
                         ui.selectable_value(&mut tab, 1, "Alignment");
@@ -1346,8 +1317,12 @@ fn render_dialogs(app: &mut SolveApp, ui: &mut egui::Ui, state: &mut DataWorkspa
                     ui.horizontal(|ui| {
                         if ui.button("OK").clicked() {
                             set_number_format(app, &num_fmt);
-                            if bold { toggle_bold(app); }
-                            if italic { toggle_italic(app); }
+                            if bold {
+                                toggle_bold(app);
+                            }
+                            if italic {
+                                toggle_italic(app);
+                            }
                             set_fill_color_hex(app, &fill_hex);
                             close_dialog = true;
                         }
@@ -1355,7 +1330,8 @@ fn render_dialogs(app: &mut SolveApp, ui: &mut egui::Ui, state: &mut DataWorkspa
                             close_dialog = true;
                         }
                     });
-                });
+                },
+            );
             state.active_dialog = Some(DataDialog::FormatCells { tab, num_fmt, align_h, bold, italic, fill_hex });
         }
     }
@@ -1376,12 +1352,7 @@ pub fn modify_selection_style(app: &mut SolveApp, mut f: impl FnMut(&mut gridcra
     };
 
     let (min_r, max_r, min_c, max_c) = match selection_end {
-        Some(end) => (
-            selected_cell.row.min(end.row),
-            selected_cell.row.max(end.row),
-            selected_cell.col.min(end.col),
-            selected_cell.col.max(end.col),
-        ),
+        Some(end) => (selected_cell.row.min(end.row), selected_cell.row.max(end.row), selected_cell.col.min(end.col), selected_cell.col.max(end.col)),
         None => (selected_cell.row, selected_cell.row, selected_cell.col, selected_cell.col),
     };
 
@@ -1689,7 +1660,9 @@ pub fn insert_sheet_row(app: &mut SolveApp) {
         None => return,
     };
     let wb = active_workbook_mut(app);
-    if wb.sheets.is_empty() { return; }
+    if wb.sheets.is_empty() {
+        return;
+    }
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = Arc::make_mut(&mut wb.sheets[idx]);
 
@@ -1711,7 +1684,9 @@ pub fn insert_sheet_col(app: &mut SolveApp) {
         None => return,
     };
     let wb = active_workbook_mut(app);
-    if wb.sheets.is_empty() { return; }
+    if wb.sheets.is_empty() {
+        return;
+    }
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = Arc::make_mut(&mut wb.sheets[idx]);
 
@@ -1740,7 +1715,9 @@ pub fn delete_sheet_row(app: &mut SolveApp) {
         None => return,
     };
     let wb = active_workbook_mut(app);
-    if wb.sheets.is_empty() { return; }
+    if wb.sheets.is_empty() {
+        return;
+    }
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = Arc::make_mut(&mut wb.sheets[idx]);
 
@@ -1759,7 +1736,9 @@ pub fn delete_sheet_col(app: &mut SolveApp) {
         None => return,
     };
     let wb = active_workbook_mut(app);
-    if wb.sheets.is_empty() { return; }
+    if wb.sheets.is_empty() {
+        return;
+    }
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = Arc::make_mut(&mut wb.sheets[idx]);
 
@@ -1787,17 +1766,14 @@ pub fn clear_selection(app: &mut SolveApp, clear_values: bool, clear_styles: boo
         None => return,
     };
     let (min_r, max_r, min_c, max_c) = match selection_end {
-        Some(end) => (
-            selected_cell.row.min(end.row),
-            selected_cell.row.max(end.row),
-            selected_cell.col.min(end.col),
-            selected_cell.col.max(end.col),
-        ),
+        Some(end) => (selected_cell.row.min(end.row), selected_cell.row.max(end.row), selected_cell.col.min(end.col), selected_cell.col.max(end.col)),
         None => (selected_cell.row, selected_cell.row, selected_cell.col, selected_cell.col),
     };
 
     let wb = active_workbook_mut(app);
-    if wb.sheets.is_empty() { return; }
+    if wb.sheets.is_empty() {
+        return;
+    }
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = Arc::make_mut(&mut wb.sheets[idx]);
 
@@ -1820,7 +1796,9 @@ pub fn auto_sum(app: &mut SolveApp, func: &str) {
         None => return,
     };
     let wb = active_workbook_mut(app);
-    if wb.sheets.is_empty() { return; }
+    if wb.sheets.is_empty() {
+        return;
+    }
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = &wb.sheets[idx];
 
@@ -1867,7 +1845,9 @@ pub fn sort_selection(app: &mut SolveApp, ascending: bool) {
         None => return,
     };
     let wb = active_workbook_mut(app);
-    if wb.sheets.is_empty() { return; }
+    if wb.sheets.is_empty() {
+        return;
+    }
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = Arc::make_mut(&mut wb.sheets[idx]);
 
@@ -1929,7 +1909,9 @@ pub fn fill_cells(app: &mut SolveApp, dir: &str) {
         _ => return,
     };
     let wb = active_workbook_mut(app);
-    if wb.sheets.is_empty() { return; }
+    if wb.sheets.is_empty() {
+        return;
+    }
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = Arc::make_mut(&mut wb.sheets[idx]);
     if let Some(copied) = sheet.cell(src_cell).cloned() {
@@ -1943,7 +1925,9 @@ pub fn insert_symbol_char(app: &mut SolveApp, ch: &str) {
         None => return,
     };
     let wb = active_workbook_mut(app);
-    if wb.sheets.is_empty() { return; }
+    if wb.sheets.is_empty() {
+        return;
+    }
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = Arc::make_mut(&mut wb.sheets[idx]);
     let cur_text = sheet.input_text(cell_ref);
@@ -1960,22 +1944,14 @@ pub fn insert_table_format(app: &mut SolveApp) {
         None => return,
     };
     let (min_r, max_r, min_c, max_c) = match selection_end {
-        Some(end) => (
-            selected_cell.row.min(end.row),
-            selected_cell.row.max(end.row),
-            selected_cell.col.min(end.col),
-            selected_cell.col.max(end.col),
-        ),
-        None => (
-            selected_cell.row,
-            (selected_cell.row + 5).min(999),
-            selected_cell.col,
-            (selected_cell.col + 4).min(49),
-        ),
+        Some(end) => (selected_cell.row.min(end.row), selected_cell.row.max(end.row), selected_cell.col.min(end.col), selected_cell.col.max(end.col)),
+        None => (selected_cell.row, (selected_cell.row + 5).min(999), selected_cell.col, (selected_cell.col + 4).min(49)),
     };
 
     let wb = active_workbook_mut(app);
-    if wb.sheets.is_empty() { return; }
+    if wb.sheets.is_empty() {
+        return;
+    }
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = Arc::make_mut(&mut wb.sheets[idx]);
 
@@ -2028,7 +2004,9 @@ pub fn insert_chart_object(app: &mut SolveApp, chart_type: &str, chart_subtype: 
         None => return,
     };
     let wb = active_workbook_mut(app);
-    if wb.sheets.is_empty() { return; }
+    if wb.sheets.is_empty() {
+        return;
+    }
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = Arc::make_mut(&mut wb.sheets[idx]);
 
@@ -2063,14 +2041,12 @@ pub fn insert_chart_object(app: &mut SolveApp, chart_type: &str, chart_subtype: 
             mode: gridcraft_model::AnchorMode::MoveAndSize,
         },
         title: Some(format!("{chart_type} Chart")),
-        series: vec![
-            gridcraft_model::Series {
-                name: Some("Series 1".into()),
-                categories: Some(format!("{}!$A$2:$A$10", sheet.name)),
-                values: format!("{}!$B$2:$B$10", sheet.name),
-                ..Default::default()
-            }
-        ],
+        series: vec![gridcraft_model::Series {
+            name: Some("Series 1".into()),
+            categories: Some(format!("{}!$A$2:$A$10", sheet.name)),
+            values: format!("{}!$B$2:$B$10", sheet.name),
+            ..Default::default()
+        }],
         legend: gridcraft_model::LegendPos::Bottom,
         data_labels: false,
         data_table: None,
@@ -2093,7 +2069,9 @@ pub fn insert_shape_object(app: &mut SolveApp, shape_kind_str: &str) {
         None => return,
     };
     let wb = active_workbook_mut(app);
-    if wb.sheets.is_empty() { return; }
+    if wb.sheets.is_empty() {
+        return;
+    }
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = Arc::make_mut(&mut wb.sheets[idx]);
 
@@ -2136,7 +2114,9 @@ pub fn insert_image_object(app: &mut SolveApp) {
         None => return,
     };
     let wb = active_workbook_mut(app);
-    if wb.sheets.is_empty() { return; }
+    if wb.sheets.is_empty() {
+        return;
+    }
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = Arc::make_mut(&mut wb.sheets[idx]);
 
@@ -2164,7 +2144,9 @@ pub fn insert_hyperlink_object(app: &mut SolveApp, url: &str) {
         None => return,
     };
     let wb = active_workbook_mut(app);
-    if wb.sheets.is_empty() { return; }
+    if wb.sheets.is_empty() {
+        return;
+    }
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = Arc::make_mut(&mut wb.sheets[idx]);
 
@@ -2187,7 +2169,9 @@ pub fn insert_comment_object(app: &mut SolveApp, comment_text: &str) {
         None => return,
     };
     let wb = active_workbook_mut(app);
-    if wb.sheets.is_empty() { return; }
+    if wb.sheets.is_empty() {
+        return;
+    }
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = Arc::make_mut(&mut wb.sheets[idx]);
 
@@ -2210,7 +2194,9 @@ pub fn insert_sparkline_object(app: &mut SolveApp, spark_type: &str) {
         None => return,
     };
     let wb = active_workbook_mut(app);
-    if wb.sheets.is_empty() { return; }
+    if wb.sheets.is_empty() {
+        return;
+    }
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = Arc::make_mut(&mut wb.sheets[idx]);
 
@@ -2219,17 +2205,9 @@ pub fn insert_sparkline_object(app: &mut SolveApp, spark_type: &str) {
         "winLoss" => gridcraft_model::SparklineKind::WinLoss,
         _ => gridcraft_model::SparklineKind::Line,
     };
-    let src_range = gridcraft_core::RangeRef::new(
-        CellRef::new(cell_ref.row, 0),
-        CellRef::new(cell_ref.row, cell_ref.col.saturating_sub(1)),
-    );
-    let spark = gridcraft_model::Sparkline {
-        cell: cell_ref,
-        source: src_range.to_string(),
-        kind,
-        markers: true,
-        color: gridcraft_model::Color::Auto,
-    };
+    let src_range = gridcraft_core::RangeRef::new(CellRef::new(cell_ref.row, 0), CellRef::new(cell_ref.row, cell_ref.col.saturating_sub(1)));
+    let spark =
+        gridcraft_model::Sparkline { cell: cell_ref, source: src_range.to_string(), kind, markers: true, color: gridcraft_model::Color::Auto };
     sheet.sparklines.push(spark);
 }
 
@@ -2239,22 +2217,14 @@ pub fn insert_table_object(app: &mut SolveApp) {
         None => return,
     };
     let (min_r, max_r, min_c, max_c) = match selection_end {
-        Some(end) => (
-            selected_cell.row.min(end.row),
-            selected_cell.row.max(end.row),
-            selected_cell.col.min(end.col),
-            selected_cell.col.max(end.col),
-        ),
-        None => (
-            selected_cell.row,
-            (selected_cell.row + 5).min(999),
-            selected_cell.col,
-            (selected_cell.col + 4).min(49),
-        ),
+        Some(end) => (selected_cell.row.min(end.row), selected_cell.row.max(end.row), selected_cell.col.min(end.col), selected_cell.col.max(end.col)),
+        None => (selected_cell.row, (selected_cell.row + 5).min(999), selected_cell.col, (selected_cell.col + 4).min(49)),
     };
 
     let wb = active_workbook_mut(app);
-    if wb.sheets.is_empty() { return; }
+    if wb.sheets.is_empty() {
+        return;
+    }
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = Arc::make_mut(&mut wb.sheets[idx]);
 
@@ -2265,15 +2235,17 @@ pub fn insert_table_object(app: &mut SolveApp) {
         range: gridcraft_core::RangeRef::new(CellRef::new(min_r, min_c), CellRef::new(max_r, max_c)),
         header_row: true,
         totals_row: false,
-        columns: (min_c..=max_c).map(|c| gridcraft_model::TableColumn {
-            name: format!("Column{}", c - min_c + 1),
-            totals: gridcraft_model::TotalsFn::None,
-            totals_label: None,
-            formula: None,
-            unique_name: None,
-            query_field_id: None,
-            xml: None,
-        }).collect(),
+        columns: (min_c..=max_c)
+            .map(|c| gridcraft_model::TableColumn {
+                name: format!("Column{}", c - min_c + 1),
+                totals: gridcraft_model::TotalsFn::None,
+                totals_label: None,
+                formula: None,
+                unique_name: None,
+                query_field_id: None,
+                xml: None,
+            })
+            .collect(),
         style: "TableStyleMedium2".into(),
         banded_rows: true,
         banded_cols: false,
@@ -2311,7 +2283,9 @@ pub fn insert_slicer_object(app: &mut SolveApp) {
         None => return,
     };
     let wb = active_workbook_mut(app);
-    if wb.sheets.is_empty() { return; }
+    if wb.sheets.is_empty() {
+        return;
+    }
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = Arc::make_mut(&mut wb.sheets[idx]);
 

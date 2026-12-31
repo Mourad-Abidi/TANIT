@@ -133,12 +133,7 @@ pub enum CfdFlowRegime {
 }
 
 impl CfdFlowRegime {
-    pub const ALL: [Self; 4] = [
-        Self::SteadyIncompressible,
-        Self::TransientIncompressible,
-        Self::Compressible,
-        Self::ThermalConvection,
-    ];
+    pub const ALL: [Self; 4] = [Self::SteadyIncompressible, Self::TransientIncompressible, Self::Compressible, Self::ThermalConvection];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -172,13 +167,7 @@ pub enum CfdTurbulenceModel {
 }
 
 impl CfdTurbulenceModel {
-    pub const ALL: [Self; 5] = [
-        Self::Laminar,
-        Self::KEpsilon,
-        Self::KOmegaSst,
-        Self::SpalartAllmaras,
-        Self::LesSmagorinsky,
-    ];
+    pub const ALL: [Self; 5] = [Self::Laminar, Self::KEpsilon, Self::KOmegaSst, Self::SpalartAllmaras, Self::LesSmagorinsky];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -328,13 +317,7 @@ pub enum DynamicEventKind {
 }
 
 impl DynamicEventKind {
-    pub const ALL: [Self; 5] = [
-        Self::CrashImpact,
-        Self::ProjectileImpact,
-        Self::ExplosionBlast,
-        Self::ShockBlastImpulse,
-        Self::CrushBuckling,
-    ];
+    pub const ALL: [Self; 5] = [Self::CrashImpact, Self::ProjectileImpact, Self::ExplosionBlast, Self::ShockBlastImpulse, Self::CrushBuckling];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -903,6 +886,17 @@ pub struct ResultField {
     pub values: Vec<f64>,
 }
 
+/// Single transient time-step frame for multi-frame dynamic results (e.g. OpenCourant explicit).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SimTransientFrame {
+    pub time_ms: f64,
+    pub fields: Vec<ResultField>,
+    #[serde(default)]
+    pub deformed_offsets: Vec<[f32; 3]>,
+    #[serde(default)]
+    pub velocity_vectors: Vec<[f32; 3]>,
+}
+
 /// Solved simulation results for a study.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SimResults {
@@ -925,6 +919,9 @@ pub struct SimResults {
     /// Transient time-history or iterative convergence samples.
     #[serde(default)]
     pub time_history: Vec<TimeHistorySample>,
+    /// Multi-frame transient result time steps (e.g. OpenCourant explicit output frames A001..A040).
+    #[serde(default)]
+    pub frames: Vec<SimTransientFrame>,
     /// Solver input deck text (`.inp`, `.bdf`, OpenFOAM case, or OpenCourant `.rad`) for inspection.
     #[serde(default)]
     pub inp_text: String,
@@ -1081,18 +1078,13 @@ impl SimulationStudy {
         }
         let affects_study = changed_body_ids.is_empty()
             || self.cad_links.is_empty()
-            || self
-                .cad_links
-                .iter()
-                .any(|l| l.included && (changed_body_ids.contains(&l.body_id) || changed_body_ids.contains(&l.body_name)));
+            || self.cad_links.iter().any(|l| l.included && (changed_body_ids.contains(&l.body_id) || changed_body_ids.contains(&l.body_name)));
         if !affects_study {
             return;
         }
         for link in &mut self.cad_links {
             if link.included
-                && (changed_body_ids.is_empty()
-                    || changed_body_ids.contains(&link.body_id)
-                    || changed_body_ids.contains(&link.body_name))
+                && (changed_body_ids.is_empty() || changed_body_ids.contains(&link.body_id) || changed_body_ids.contains(&link.body_name))
             {
                 link.is_dirty = true;
             }
@@ -1108,7 +1100,14 @@ impl SimulationStudy {
 
     /// Build the workspace-specific Browser tree child nodes under this study node.
     pub fn build_tree_children(&self, doc_id: &str, depth: usize) -> Vec<ProjectTreeNode> {
-        let make_folder = |key: &str, label: &str, icon: &'static str, count: Option<usize>, children: Vec<ProjectTreeNode>, badge: Option<String>, locked: bool, dirty: bool| {
+        let make_folder = |key: &str,
+                           label: &str,
+                           icon: &'static str,
+                           count: Option<usize>,
+                           children: Vec<ProjectTreeNode>,
+                           badge: Option<String>,
+                           locked: bool,
+                           dirty: bool| {
             ProjectTreeNode {
                 key: format!("proj:doc:{doc_id}:study:{}:folder:{key}", self.id),
                 label: label.to_string(),
@@ -1160,12 +1159,8 @@ impl SimulationStudy {
             })
             .collect::<Vec<_>>();
 
-        let mat_children = self
-            .materials
-            .iter()
-            .enumerate()
-            .map(|(i, mat)| make_item("materials", i, mat.name.clone(), "solid-material", None))
-            .collect::<Vec<_>>();
+        let mat_children =
+            self.materials.iter().enumerate().map(|(i, mat)| make_item("materials", i, mat.name.clone(), "solid-material", None)).collect::<Vec<_>>();
 
         let (mesh_badge, mesh_dirty) = match &self.mesh_data {
             Some(m) if m.is_dirty => (Some(format!("Out of Date ({} nodes, {} elements)", m.node_count, m.element_count)), true),
@@ -1327,21 +1322,53 @@ impl SimulationStudy {
         match self.workspace {
             SimWorkspace::StructuralFEM => {
                 let mut nodes = vec![
-                    make_folder("geometry", "Geometry", "folder", (!geom_children.is_empty()).then_some(geom_children.len()), geom_children, None, false, false),
-                    make_folder("materials", "Materials", "folder", (!mat_children.is_empty()).then_some(mat_children.len()), mat_children, None, false, false),
+                    make_folder(
+                        "geometry",
+                        "Geometry",
+                        "folder",
+                        (!geom_children.is_empty()).then_some(geom_children.len()),
+                        geom_children,
+                        None,
+                        false,
+                        false,
+                    ),
+                    make_folder(
+                        "materials",
+                        "Materials",
+                        "folder",
+                        (!mat_children.is_empty()).then_some(mat_children.len()),
+                        mat_children,
+                        None,
+                        false,
+                        false,
+                    ),
                 ];
                 if !self.sections.is_empty() {
-                    let sec_children = self
-                        .sections
-                        .iter()
-                        .enumerate()
-                        .map(|(i, s)| make_item("sections", i, s.name.clone(), "folder", None))
-                        .collect::<Vec<_>>();
+                    let sec_children =
+                        self.sections.iter().enumerate().map(|(i, s)| make_item("sections", i, s.name.clone(), "folder", None)).collect::<Vec<_>>();
                     nodes.push(make_folder("sections", "Sections / Shells", "folder", Some(sec_children.len()), sec_children, None, false, false));
                 }
                 nodes.push(make_folder("mesh", "Mesh", "folder", None, Vec::new(), mesh_badge, false, mesh_dirty));
-                nodes.push(make_folder("constraints", "Constraints", "folder", (!constraint_children.is_empty()).then_some(constraint_children.len()), constraint_children, None, false, false));
-                nodes.push(make_folder("loads", "Loads", "folder", (!load_children.is_empty()).then_some(load_children.len()), load_children, None, false, false));
+                nodes.push(make_folder(
+                    "constraints",
+                    "Constraints",
+                    "folder",
+                    (!constraint_children.is_empty()).then_some(constraint_children.len()),
+                    constraint_children,
+                    None,
+                    false,
+                    false,
+                ));
+                nodes.push(make_folder(
+                    "loads",
+                    "Loads",
+                    "folder",
+                    (!load_children.is_empty()).then_some(load_children.len()),
+                    load_children,
+                    None,
+                    false,
+                    false,
+                ));
                 if self.cad_links.len() > 1 || !self.contacts.is_empty() {
                     let contact_children = self
                         .contacts
@@ -1349,53 +1376,200 @@ impl SimulationStudy {
                         .enumerate()
                         .map(|(i, c)| make_item("contacts", i, c.name.clone(), "contact-constraint", None))
                         .collect::<Vec<_>>();
-                    nodes.push(make_folder("contacts", "Contacts", "folder", (!contact_children.is_empty()).then_some(contact_children.len()), contact_children, None, false, false));
+                    nodes.push(make_folder(
+                        "contacts",
+                        "Contacts",
+                        "folder",
+                        (!contact_children.is_empty()).then_some(contact_children.len()),
+                        contact_children,
+                        None,
+                        false,
+                        false,
+                    ));
                 }
                 nodes.push(make_folder("steps", step_label, "folder", None, Vec::new(), None, false, false));
-                nodes.push(make_folder("results", "Results", "folder", (!results_children.is_empty()).then_some(results_children.len()), results_children, results_badge, results_locked, results_dirty));
+                nodes.push(make_folder(
+                    "results",
+                    "Results",
+                    "folder",
+                    (!results_children.is_empty()).then_some(results_children.len()),
+                    results_children,
+                    results_badge,
+                    results_locked,
+                    results_dirty,
+                ));
                 nodes
             }
             SimWorkspace::CFD => {
-                let cfd_badge = Some(format!(
-                    "{} · {}",
-                    self.cfd_settings.flow_regime.openfoam_solver(),
-                    self.cfd_settings.turbulence_model.label()
-                ));
+                let cfd_badge = Some(format!("{} · {}", self.cfd_settings.flow_regime.openfoam_solver(), self.cfd_settings.turbulence_model.label()));
                 vec![
-                    make_folder("fluid_domain", "Fluid Domain", "folder", (!geom_children.is_empty()).then_some(geom_children.len()), geom_children, None, false, false),
-                    make_folder("materials", "Fluid Properties", "folder", (!mat_children.is_empty()).then_some(mat_children.len()), mat_children, None, false, false),
+                    make_folder(
+                        "fluid_domain",
+                        "Fluid Domain",
+                        "folder",
+                        (!geom_children.is_empty()).then_some(geom_children.len()),
+                        geom_children,
+                        None,
+                        false,
+                        false,
+                    ),
+                    make_folder(
+                        "materials",
+                        "Fluid Properties",
+                        "folder",
+                        (!mat_children.is_empty()).then_some(mat_children.len()),
+                        mat_children,
+                        None,
+                        false,
+                        false,
+                    ),
                     make_folder("mesh", "Mesh", "folder", None, Vec::new(), mesh_badge, false, mesh_dirty),
-                    make_folder("constraints", "Flow BCs", "folder", (!constraint_children.is_empty()).then_some(constraint_children.len()), constraint_children, None, false, false),
+                    make_folder(
+                        "constraints",
+                        "Flow BCs",
+                        "folder",
+                        (!constraint_children.is_empty()).then_some(constraint_children.len()),
+                        constraint_children,
+                        None,
+                        false,
+                        false,
+                    ),
                     make_folder("steps", "Solver", "folder", None, Vec::new(), cfd_badge, false, false),
-                    make_folder("results", "Results", "folder", (!results_children.is_empty()).then_some(results_children.len()), results_children, results_badge, results_locked, results_dirty),
+                    make_folder(
+                        "results",
+                        "Results",
+                        "folder",
+                        (!results_children.is_empty()).then_some(results_children.len()),
+                        results_children,
+                        results_badge,
+                        results_locked,
+                        results_dirty,
+                    ),
                 ]
             }
             SimWorkspace::Thermal => vec![
-                make_folder("geometry", "Geometry", "folder", (!geom_children.is_empty()).then_some(geom_children.len()), geom_children, None, false, false),
-                make_folder("materials", "Thermal Materials", "folder", (!mat_children.is_empty()).then_some(mat_children.len()), mat_children, None, false, false),
+                make_folder(
+                    "geometry",
+                    "Geometry",
+                    "folder",
+                    (!geom_children.is_empty()).then_some(geom_children.len()),
+                    geom_children,
+                    None,
+                    false,
+                    false,
+                ),
+                make_folder(
+                    "materials",
+                    "Thermal Materials",
+                    "folder",
+                    (!mat_children.is_empty()).then_some(mat_children.len()),
+                    mat_children,
+                    None,
+                    false,
+                    false,
+                ),
                 make_folder("mesh", "Mesh", "folder", None, Vec::new(), mesh_badge, false, mesh_dirty),
-                make_folder("constraints", "Thermal BCs", "folder", (!constraint_children.is_empty()).then_some(constraint_children.len()), constraint_children, None, false, false),
+                make_folder(
+                    "constraints",
+                    "Thermal BCs",
+                    "folder",
+                    (!constraint_children.is_empty()).then_some(constraint_children.len()),
+                    constraint_children,
+                    None,
+                    false,
+                    false,
+                ),
                 make_folder("steps", "Solver", "folder", None, Vec::new(), None, false, false),
-                make_folder("results", "Results", "folder", (!results_children.is_empty()).then_some(results_children.len()), results_children, results_badge, results_locked, results_dirty),
+                make_folder(
+                    "results",
+                    "Results",
+                    "folder",
+                    (!results_children.is_empty()).then_some(results_children.len()),
+                    results_children,
+                    results_badge,
+                    results_locked,
+                    results_dirty,
+                ),
             ],
             SimWorkspace::Electromagnetic => vec![
-                make_folder("geometry", "Geometry", "folder", (!geom_children.is_empty()).then_some(geom_children.len()), geom_children, None, false, false),
-                make_folder("materials", "Constants / Materials", "folder", (!mat_children.is_empty()).then_some(mat_children.len()), mat_children, None, false, false),
+                make_folder(
+                    "geometry",
+                    "Geometry",
+                    "folder",
+                    (!geom_children.is_empty()).then_some(geom_children.len()),
+                    geom_children,
+                    None,
+                    false,
+                    false,
+                ),
+                make_folder(
+                    "materials",
+                    "Constants / Materials",
+                    "folder",
+                    (!mat_children.is_empty()).then_some(mat_children.len()),
+                    mat_children,
+                    None,
+                    false,
+                    false,
+                ),
                 make_folder("mesh", "Mesh", "folder", None, Vec::new(), mesh_badge, false, mesh_dirty),
-                make_folder("constraints", "EM BCs", "folder", (!constraint_children.is_empty()).then_some(constraint_children.len()), constraint_children, None, false, false),
+                make_folder(
+                    "constraints",
+                    "EM BCs",
+                    "folder",
+                    (!constraint_children.is_empty()).then_some(constraint_children.len()),
+                    constraint_children,
+                    None,
+                    false,
+                    false,
+                ),
                 make_folder("steps", "Solver", "folder", None, Vec::new(), None, false, false),
-                make_folder("results", "Results", "folder", (!results_children.is_empty()).then_some(results_children.len()), results_children, results_badge, results_locked, results_dirty),
+                make_folder(
+                    "results",
+                    "Results",
+                    "folder",
+                    (!results_children.is_empty()).then_some(results_children.len()),
+                    results_children,
+                    results_badge,
+                    results_locked,
+                    results_dirty,
+                ),
             ],
             SimWorkspace::Multiphysics => vec![
-                make_folder("geometry", "Geometry", "folder", (!geom_children.is_empty()).then_some(geom_children.len()), geom_children, None, false, false),
+                make_folder(
+                    "geometry",
+                    "Geometry",
+                    "folder",
+                    (!geom_children.is_empty()).then_some(geom_children.len()),
+                    geom_children,
+                    None,
+                    false,
+                    false,
+                ),
                 make_folder("equations", "Equations", "folder", None, Vec::new(), None, false, false),
                 make_folder("steps", "Solvers", "folder", None, Vec::new(), None, false, false),
                 make_folder("mesh", "Mesh", "folder", None, Vec::new(), mesh_badge, false, mesh_dirty),
-                make_folder("results", "Results", "folder", (!results_children.is_empty()).then_some(results_children.len()), results_children, results_badge, results_locked, results_dirty),
+                make_folder(
+                    "results",
+                    "Results",
+                    "folder",
+                    (!results_children.is_empty()).then_some(results_children.len()),
+                    results_children,
+                    results_badge,
+                    results_locked,
+                    results_dirty,
+                ),
             ],
-            SimWorkspace::PostProcessing => vec![
-                make_folder("results", "Results", "folder", (!results_children.is_empty()).then_some(results_children.len()), results_children, results_badge, results_locked, results_dirty),
-            ],
+            SimWorkspace::PostProcessing => vec![make_folder(
+                "results",
+                "Results",
+                "folder",
+                (!results_children.is_empty()).then_some(results_children.len()),
+                results_children,
+                results_badge,
+                results_locked,
+                results_dirty,
+            )],
         }
     }
 }
