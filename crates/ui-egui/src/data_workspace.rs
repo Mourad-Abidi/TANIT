@@ -15,6 +15,7 @@ use crate::ui_kit::BackingTooltipExt as _;
 #[derive(Clone, Debug)]
 pub struct DataWorkspaceState {
     pub selected_cell: CellRef,
+    pub selection_end: Option<CellRef>,
     pub formula_text: String,
     pub active_tab: String,
     pub is_editing: bool,
@@ -23,6 +24,11 @@ pub struct DataWorkspaceState {
     pub show_browser: bool,
     pub col_widths: std::collections::BTreeMap<u32, f32>,
     pub row_heights: std::collections::BTreeMap<u32, f32>,
+    pub last_border: String,
+    pub last_fill: String,
+    pub last_font_color: String,
+    pub format_painter_style: Option<gridcraft_model::StyleId>,
+    pub format_painter_sticky: bool,
     // View Options
     pub show_ruler: bool,
     pub show_formula_bar: bool,
@@ -38,6 +44,7 @@ impl Default for DataWorkspaceState {
     fn default() -> Self {
         Self {
             selected_cell: CellRef::new(4, 2), // Row 5, Col C (0-indexed: row 4, col 2 -> C5)
+            selection_end: None,
             formula_text: String::new(),
             active_tab: "Home".into(),
             is_editing: false,
@@ -46,6 +53,11 @@ impl Default for DataWorkspaceState {
             show_browser: true,
             col_widths: Default::default(),
             row_heights: Default::default(),
+            last_border: "bottom".into(),
+            last_fill: "#FFFF00".into(),
+            last_font_color: "#C00000".into(),
+            format_painter_style: None,
+            format_painter_sticky: false,
             show_ruler: true,
             show_formula_bar: true,
             show_gridlines: true,
@@ -383,6 +395,7 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
     });
 
     let mut pending_commit: Option<(CellRef, String)> = None;
+    let mut pending_fp: Option<(CellRef, gridcraft_model::StyleId)> = None;
 
     // Virtualized Infinite Scroll Area
     let total_virtual_cols: u32 = 16_384;
@@ -496,8 +509,16 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
                 let is_selected = state.selected_cell == cell_ref;
                 let is_editing_this = is_selected && state.is_editing;
 
-                let cell_response = ui.interact(cell_rect, ui.scope_id().with((r, c)), Sense::click());
+                let cell_response = ui.interact(cell_rect, ui.scope_id().with((r, c)), Sense::click_and_drag());
                 if cell_response.clicked() {
+                    // Check if format painter is active
+                    if let Some(fp_style) = state.format_painter_style {
+                        pending_fp = Some((cell_ref, fp_style));
+                        if !state.format_painter_sticky {
+                            state.format_painter_style = None;
+                        }
+                    }
+
                     if is_selected && !state.is_editing {
                         state.is_editing = true;
                         state.formula_text = sheet.input_text(cell_ref);
@@ -506,17 +527,21 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
                             pending_commit = Some((state.selected_cell, state.formula_text.clone()));
                         }
                         state.selected_cell = cell_ref;
+                        state.selection_end = None;
                         state.is_editing = false;
                         state.formula_text = sheet.input_text(cell_ref);
                     }
                 }
                 if cell_response.double_clicked() {
                     state.selected_cell = cell_ref;
+                    state.selection_end = None;
                     state.is_editing = true;
                     state.formula_text = sheet.input_text(cell_ref);
                 }
 
                 let is_header_row = r == 0;
+                let style_id = sheet.style_id(cell_ref);
+                let style = wb.styles.get(style_id);
 
                 if is_editing_this {
                     let edit_rect = cell_rect.shrink(2.0);
@@ -534,42 +559,102 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
                     }
                 } else {
                     let painter = ui.painter();
-                    if is_selected {
-                        painter.rect_filled(cell_rect, 0.0, tk.panel);
-                        painter.rect_stroke(cell_rect, 0.0, Stroke::new(2.0, tk.accent), StrokeKind::Middle);
+                    // Fill cell background from cell style or selection
+                    let fill_color = match style.fill.fg {
+                        gridcraft_model::Color::Rgb(rgb) => {
+                            let r = ((rgb >> 16) & 0xFF) as u8;
+                            let g = ((rgb >> 8) & 0xFF) as u8;
+                            let b = (rgb & 0xFF) as u8;
+                            Some(egui::Color32::from_rgb(r, g, b))
+                        }
+                        gridcraft_model::Color::Theme(_, _) => {
+                            style.fill.fg.resolve(&wb.theme).map(|[r, g, b]| egui::Color32::from_rgb(r, g, b))
+                        }
+                        gridcraft_model::Color::Auto => None,
+                    };
+
+                    if let Some(fc) = fill_color {
+                        painter.rect_filled(cell_rect, 0.0, fc);
+                    } else if is_selected {
+                        painter.rect_filled(cell_rect, 0.0, tk.accent_soft);
                     } else if is_header_row {
                         painter.rect_filled(cell_rect, 0.0, tk.panel_header);
-                        if state.show_gridlines {
-                            painter.rect_stroke(cell_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
-                        }
-                    } else {
-                        if state.show_gridlines {
-                            painter.rect_stroke(cell_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
-                        }
+                    }
+
+                    if is_selected {
+                        painter.rect_stroke(cell_rect, 0.0, Stroke::new(2.0, tk.accent), StrokeKind::Middle);
+                    } else if state.show_gridlines {
+                        painter.rect_stroke(cell_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
+                    }
+
+                    // Custom cell borders
+                    if !style.borders.left.is_none() {
+                        let w = style.borders.left.style.width();
+                        painter.line_segment([cell_rect.left_top(), cell_rect.left_bottom()], Stroke::new(w, tk.text));
+                    }
+                    if !style.borders.right.is_none() {
+                        let w = style.borders.right.style.width();
+                        painter.line_segment([cell_rect.right_top(), cell_rect.right_bottom()], Stroke::new(w, tk.text));
+                    }
+                    if !style.borders.top.is_none() {
+                        let w = style.borders.top.style.width();
+                        painter.line_segment([cell_rect.left_top(), cell_rect.right_top()], Stroke::new(w, tk.text));
+                    }
+                    if !style.borders.bottom.is_none() {
+                        let w = style.borders.bottom.style.width();
+                        painter.line_segment([cell_rect.left_bottom(), cell_rect.right_bottom()], Stroke::new(w, tk.text));
                     }
 
                     let val = sheet.value(cell_ref);
-                    let display_str = match val {
-                        Value::Number(n) => format!("{n}"),
-                        Value::Text(t) => t.to_string(),
-                        Value::Bool(b) => {
-                            if b {
-                                "TRUE".into()
-                            } else {
-                                "FALSE".into()
-                            }
-                        }
-                        Value::Error(err) => err.as_str().to_string(),
-                        Value::Empty => String::new(),
-                        _ => String::new(),
-                    };
+                    let num_fmt = gridcraft_numfmt::NumberFormat::parse(&style.num_fmt.0);
+                    let formatted = gridcraft_numfmt::format_value(&val, &num_fmt, wb.date_system);
+                    let display_str = formatted.text;
 
                     if !display_str.is_empty() {
-                        let margin = vec2(4.0, 0.0);
-                        let text_pos = pos2(cell_rect.min.x + margin.x, cell_rect.center().y);
-                        let text_color = if is_header_row { tk.text_dim } else { tk.text };
-                        let font_weight = egui::FontId::proportional(12.0);
-                        painter.text(text_pos, Align2::LEFT_CENTER, display_str, font_weight, text_color);
+                        let text_color = if let Some(c) = style.font.color.resolve(&wb.theme) {
+                            egui::Color32::from_rgb(c[0], c[1], c[2])
+                        } else if is_header_row {
+                            tk.text_dim
+                        } else {
+                            tk.text
+                        };
+
+                        let font_size = (style.font.size * state.zoom_level).clamp(8.0, 72.0);
+                        let font_id = egui::FontId::proportional(font_size);
+
+                        let align_h = match style.align.h {
+                            gridcraft_model::HAlign::Left => Align2::LEFT_CENTER,
+                            gridcraft_model::HAlign::Center => Align2::CENTER_CENTER,
+                            gridcraft_model::HAlign::Right => Align2::RIGHT_CENTER,
+                            gridcraft_model::HAlign::General => {
+                                match val {
+                                    Value::Number(_) => Align2::RIGHT_CENTER,
+                                    _ => Align2::LEFT_CENTER,
+                                }
+                            }
+                            _ => Align2::LEFT_CENTER,
+                        };
+
+                        let text_pos = match align_h {
+                            Align2::LEFT_CENTER => pos2(cell_rect.min.x + 4.0, cell_rect.center().y),
+                            Align2::RIGHT_CENTER => pos2(cell_rect.max.x - 4.0, cell_rect.center().y),
+                            _ => cell_rect.center(),
+                        };
+
+                        painter.text(text_pos, align_h, display_str, font_id, text_color);
+
+                        if style.font.strike {
+                            painter.line_segment(
+                                [pos2(cell_rect.min.x + 4.0, cell_rect.center().y), pos2(cell_rect.max.x - 4.0, cell_rect.center().y)],
+                                Stroke::new(1.0, text_color),
+                            );
+                        }
+                        if style.font.underline != gridcraft_model::Underline::None {
+                            painter.line_segment(
+                                [pos2(cell_rect.min.x + 4.0, cell_rect.center().y + 6.0), pos2(cell_rect.max.x - 4.0, cell_rect.center().y + 6.0)],
+                                Stroke::new(1.0, text_color),
+                            );
+                        }
                     }
                 }
             }
@@ -648,5 +733,585 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
     if let Some((cell, text)) = pending_commit {
         set_cell_text(app, cell, &text);
         *value_changed = true;
+    }
+    if let Some((target_cell, fp_style)) = pending_fp {
+        let wb_mut = active_workbook_mut(app);
+        if !wb_mut.sheets.is_empty() {
+            let idx = wb_mut.active_sheet.get().min(wb_mut.sheets.len().saturating_sub(1));
+            let sheet_mut = Arc::make_mut(&mut wb_mut.sheets[idx]);
+            sheet_mut.set_style(target_cell, fp_style);
+        }
+    }
+}
+
+// =========================================================================
+// Home Ribbon Tab Tool Actions & Helpers
+// =========================================================================
+
+pub fn modify_selection_style(app: &mut SolveApp, mut f: impl FnMut(&mut gridcraft_model::Style)) {
+    let (selected_cell, selection_end) = match app.data_workspace_state.as_ref() {
+        Some(st) => (st.selected_cell, st.selection_end),
+        None => return,
+    };
+
+    let (min_r, max_r, min_c, max_c) = match selection_end {
+        Some(end) => (
+            selected_cell.row.min(end.row),
+            selected_cell.row.max(end.row),
+            selected_cell.col.min(end.col),
+            selected_cell.col.max(end.col),
+        ),
+        None => (selected_cell.row, selected_cell.row, selected_cell.col, selected_cell.col),
+    };
+
+    let wb = active_workbook_mut(app);
+    if wb.sheets.is_empty() {
+        return;
+    }
+    let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
+    let sheet = std::sync::Arc::make_mut(&mut wb.sheets[idx]);
+
+    for r in min_r..=max_r {
+        for c in min_c..=max_c {
+            let cell_ref = CellRef::new(r, c);
+            let cur_style = sheet.style_id(cell_ref);
+            let new_style = wb.styles.derive(cur_style, &mut f);
+            sheet.set_style(cell_ref, new_style);
+        }
+    }
+}
+
+pub fn get_selected_style(app: &SolveApp) -> Option<gridcraft_model::Style> {
+    let st = app.data_workspace_state.as_ref()?;
+    let wb = active_workbook(app)?;
+    let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
+    let sheet = wb.sheets.get(idx)?;
+    let style_id = sheet.style_id(st.selected_cell);
+    Some(wb.styles.get(style_id).clone())
+}
+
+pub fn toggle_bold(app: &mut SolveApp) {
+    let is_bold = get_selected_style(app).map_or(false, |st| st.font.bold);
+    modify_selection_style(app, |st| st.font.bold = !is_bold);
+}
+
+pub fn toggle_italic(app: &mut SolveApp) {
+    let is_italic = get_selected_style(app).map_or(false, |st| st.font.italic);
+    modify_selection_style(app, |st| st.font.italic = !is_italic);
+}
+
+pub fn toggle_underline(app: &mut SolveApp, style: gridcraft_model::Underline) {
+    let is_under = get_selected_style(app).map_or(false, |st| st.font.underline == style);
+    modify_selection_style(app, |st| st.font.underline = if is_under { gridcraft_model::Underline::None } else { style });
+}
+
+pub fn toggle_strikethrough(app: &mut SolveApp) {
+    let is_strike = get_selected_style(app).map_or(false, |st| st.font.strike);
+    modify_selection_style(app, |st| st.font.strike = !is_strike);
+}
+
+pub fn set_font_family(app: &mut SolveApp, name: &str) {
+    modify_selection_style(app, |st| st.font.name = name.to_string());
+}
+
+pub fn set_font_size(app: &mut SolveApp, size: f32) {
+    modify_selection_style(app, |st| st.font.size = size.clamp(1.0, 409.0));
+}
+
+pub fn step_font_size(app: &mut SolveApp, delta: f32) {
+    let sizes = [8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 36.0, 48.0, 72.0];
+    modify_selection_style(app, |st| {
+        let cur = st.font.size;
+        if delta > 0.0 {
+            if let Some(&next) = sizes.iter().find(|&&s| s > cur) {
+                st.font.size = next;
+            } else {
+                st.font.size = (cur + 1.0).min(409.0);
+            }
+        } else if let Some(&prev) = sizes.iter().rev().find(|&&s| s < cur) {
+            st.font.size = prev;
+        } else {
+            st.font.size = (cur - 1.0).max(1.0);
+        }
+    });
+}
+
+pub fn increase_decimal(app: &mut SolveApp) {
+    modify_selection_style(app, |st| {
+        let code = st.num_fmt.0.to_string();
+        if code == "General" || code.is_empty() {
+            st.num_fmt = gridcraft_model::NumFmt::new("0.0");
+        } else if let Some(dot_pos) = code.find('.') {
+            let mut digits = 0;
+            for ch in code[dot_pos + 1..].chars() {
+                if ch == '0' || ch == '#' {
+                    digits += 1;
+                } else {
+                    break;
+                }
+            }
+            let new_zeros = "0".repeat((digits + 1).min(30));
+            let new_code = format!("{}{new_zeros}", &code[..=dot_pos]);
+            st.num_fmt = gridcraft_model::NumFmt::new(&new_code);
+        } else {
+            st.num_fmt = gridcraft_model::NumFmt::new(&format!("{code}.0"));
+        }
+    });
+}
+
+pub fn decrease_decimal(app: &mut SolveApp) {
+    modify_selection_style(app, |st| {
+        let code = st.num_fmt.0.to_string();
+        if let Some(dot_pos) = code.find('.') {
+            let mut digits = 0;
+            for ch in code[dot_pos + 1..].chars() {
+                if ch == '0' || ch == '#' {
+                    digits += 1;
+                } else {
+                    break;
+                }
+            }
+            if digits <= 1 {
+                st.num_fmt = gridcraft_model::NumFmt::new(&code[..dot_pos]);
+            } else {
+                let new_zeros = "0".repeat(digits - 1);
+                let new_code = format!("{}{new_zeros}", &code[..=dot_pos]);
+                st.num_fmt = gridcraft_model::NumFmt::new(&new_code);
+            }
+        }
+    });
+}
+
+pub fn set_font_color_hex(app: &mut SolveApp, hex: &str) {
+    if let Some(st) = app.data_workspace_state.as_mut() {
+        st.last_font_color = hex.to_string();
+    }
+    let color = if hex == "auto" || hex.is_empty() {
+        gridcraft_model::Color::Auto
+    } else {
+        gridcraft_model::Color::from_hex(hex).unwrap_or(gridcraft_model::Color::Auto)
+    };
+    modify_selection_style(app, |st| st.font.color = color);
+}
+
+pub fn set_fill_color_hex(app: &mut SolveApp, hex: &str) {
+    if let Some(st) = app.data_workspace_state.as_mut() {
+        st.last_fill = hex.to_string();
+    }
+    let fill = if hex == "none" || hex.is_empty() {
+        gridcraft_model::Fill::default()
+    } else {
+        let color = gridcraft_model::Color::from_hex(hex).unwrap_or(gridcraft_model::Color::Auto);
+        gridcraft_model::Fill::solid(color)
+    };
+    modify_selection_style(app, |st| st.fill = fill);
+}
+
+pub fn apply_border_preset(app: &mut SolveApp, preset: &str) {
+    if let Some(st) = app.data_workspace_state.as_mut() {
+        st.last_border = preset.to_string();
+    }
+    modify_selection_style(app, |st| {
+        let thin = gridcraft_model::BorderLine::thin();
+        let thick = gridcraft_model::BorderLine { style: gridcraft_model::BorderStyle::Thick, color: gridcraft_model::Color::Auto };
+        let double = gridcraft_model::BorderLine { style: gridcraft_model::BorderStyle::Double, color: gridcraft_model::Color::Auto };
+        match preset {
+            "bottom" => st.borders.bottom = thin,
+            "top" => st.borders.top = thin,
+            "left" => st.borders.left = thin,
+            "right" => st.borders.right = thin,
+            "none" => st.borders = gridcraft_model::Borders::default(),
+            "all" | "outside" => {
+                st.borders.top = thin;
+                st.borders.bottom = thin;
+                st.borders.left = thin;
+                st.borders.right = thin;
+            }
+            "thickOutside" => {
+                st.borders.top = thick;
+                st.borders.bottom = thick;
+                st.borders.left = thick;
+                st.borders.right = thick;
+            }
+            "doubleBottom" => st.borders.bottom = double,
+            "thickBottom" => st.borders.bottom = thick,
+            "topBottom" => {
+                st.borders.top = thin;
+                st.borders.bottom = thin;
+            }
+            "topThickBottom" => {
+                st.borders.top = thin;
+                st.borders.bottom = thick;
+            }
+            "topDoubleBottom" => {
+                st.borders.top = thin;
+                st.borders.bottom = double;
+            }
+            "inside" => {
+                st.borders.top = thin;
+                st.borders.bottom = thin;
+                st.borders.left = thin;
+                st.borders.right = thin;
+            }
+            _ => {}
+        }
+    });
+}
+
+pub fn set_align_h(app: &mut SolveApp, h: gridcraft_model::HAlign) {
+    modify_selection_style(app, |st| st.align.h = h);
+}
+
+pub fn set_align_v(app: &mut SolveApp, v: gridcraft_model::VAlign) {
+    modify_selection_style(app, |st| st.align.v = v);
+}
+
+pub fn toggle_wrap_text(app: &mut SolveApp) {
+    let wrap = get_selected_style(app).map_or(false, |st| st.align.wrap);
+    modify_selection_style(app, |st| st.align.wrap = !wrap);
+}
+
+pub fn step_indent(app: &mut SolveApp, delta: i8) {
+    modify_selection_style(app, |st| {
+        if delta < 0 {
+            st.align.indent = st.align.indent.saturating_sub((-delta) as u8);
+        } else {
+            st.align.indent = st.align.indent.saturating_add(delta as u8);
+        }
+    });
+}
+
+pub fn set_orientation(app: &mut SolveApp, angle: i16) {
+    modify_selection_style(app, |st| st.align.rotation = angle);
+}
+
+pub fn set_number_format(app: &mut SolveApp, code: &str) {
+    modify_selection_style(app, |st| st.num_fmt = gridcraft_model::NumFmt::new(code));
+}
+
+pub fn paste_from_clipboard(app: &mut SolveApp, values_only: bool, _formulas_only: bool, formatting_only: bool) {
+    let (selected_cell, text) = match app.data_workspace_state.as_ref() {
+        Some(st) => (st.selected_cell, st.formula_text.clone()),
+        None => return,
+    };
+
+    if formatting_only {
+        if let Some(fp_style) = app.data_workspace_state.as_ref().and_then(|s| s.format_painter_style) {
+            let wb = active_workbook_mut(app);
+            if !wb.sheets.is_empty() {
+                let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
+                let sheet = Arc::make_mut(&mut wb.sheets[idx]);
+                sheet.set_style(selected_cell, fp_style);
+            }
+        }
+        return;
+    }
+
+    if values_only {
+        let clean = text.trim_start_matches('=');
+        set_cell_text(app, selected_cell, clean);
+    } else {
+        set_cell_text(app, selected_cell, &text);
+    }
+
+    if let Some(st) = app.data_workspace_state.as_mut() {
+        st.formula_text = text;
+    }
+}
+
+pub fn cut_selection(app: &mut SolveApp, ctx: &egui::Context) {
+    let (selected_cell, text) = match app.data_workspace_state.as_ref() {
+        Some(st) => {
+            let wb = active_workbook(app);
+            let txt = wb.and_then(|w| w.sheets.get(w.active_sheet.get())).map(|s| s.input_text(st.selected_cell)).unwrap_or_default();
+            (st.selected_cell, txt)
+        }
+        None => return,
+    };
+    ctx.copy_text(text);
+    let wb = active_workbook_mut(app);
+    if !wb.sheets.is_empty() {
+        let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
+        let sheet = Arc::make_mut(&mut wb.sheets[idx]);
+        sheet.set_value(selected_cell, Value::Empty);
+    }
+}
+
+pub fn copy_selection(app: &mut SolveApp, ctx: &egui::Context) {
+    let text = match app.data_workspace_state.as_ref() {
+        Some(st) => {
+            let wb = active_workbook(app);
+            wb.and_then(|w| w.sheets.get(w.active_sheet.get())).map(|s| s.input_text(st.selected_cell)).unwrap_or_default()
+        }
+        None => return,
+    };
+    ctx.copy_text(text);
+}
+
+pub fn activate_format_painter(app: &mut SolveApp, sticky: bool) {
+    let style_id = match app.data_workspace_state.as_ref() {
+        Some(st) => {
+            let wb = active_workbook(app);
+            wb.and_then(|w| w.sheets.get(w.active_sheet.get())).map(|s| s.style_id(st.selected_cell))
+        }
+        None => None,
+    };
+    if let Some(st) = app.data_workspace_state.as_mut() {
+        st.format_painter_style = style_id;
+        st.format_painter_sticky = sticky;
+    }
+}
+
+pub fn insert_sheet_row(app: &mut SolveApp) {
+    let row = match app.data_workspace_state.as_ref() {
+        Some(st) => st.selected_cell.row,
+        None => return,
+    };
+    let wb = active_workbook_mut(app);
+    if wb.sheets.is_empty() { return; }
+    let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
+    let sheet = Arc::make_mut(&mut wb.sheets[idx]);
+
+    for r in (row..1000).rev() {
+        for c in 0..50 {
+            if let Some(cell) = sheet.cell(CellRef::new(r, c)).cloned() {
+                sheet.set_cell(CellRef::new(r + 1, c), cell);
+            }
+        }
+    }
+    for c in 0..50 {
+        sheet.set_value(CellRef::new(row, c), Value::Empty);
+    }
+}
+
+pub fn insert_sheet_col(app: &mut SolveApp) {
+    let col = match app.data_workspace_state.as_ref() {
+        Some(st) => st.selected_cell.col,
+        None => return,
+    };
+    let wb = active_workbook_mut(app);
+    if wb.sheets.is_empty() { return; }
+    let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
+    let sheet = Arc::make_mut(&mut wb.sheets[idx]);
+
+    for c in (col..50).rev() {
+        for r in 0..1000 {
+            if let Some(cell) = sheet.cell(CellRef::new(r, c)).cloned() {
+                sheet.set_cell(CellRef::new(r, c + 1), cell);
+            }
+        }
+    }
+    for r in 0..1000 {
+        sheet.set_value(CellRef::new(r, col), Value::Empty);
+    }
+}
+
+pub fn insert_sheet(app: &mut SolveApp) {
+    let wb = active_workbook_mut(app);
+    let new_name = format!("Sheet{}", wb.sheets.len() + 1);
+    wb.sheets.push(Arc::new(Sheet::new(&new_name)));
+    wb.active_sheet.set(wb.sheets.len() - 1);
+}
+
+pub fn delete_sheet_row(app: &mut SolveApp) {
+    let row = match app.data_workspace_state.as_ref() {
+        Some(st) => st.selected_cell.row,
+        None => return,
+    };
+    let wb = active_workbook_mut(app);
+    if wb.sheets.is_empty() { return; }
+    let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
+    let sheet = Arc::make_mut(&mut wb.sheets[idx]);
+
+    for r in row..1000 {
+        for c in 0..50 {
+            if let Some(cell) = sheet.cell(CellRef::new(r + 1, c)).cloned() {
+                sheet.set_cell(CellRef::new(r, c), cell);
+            }
+        }
+    }
+}
+
+pub fn delete_sheet_col(app: &mut SolveApp) {
+    let col = match app.data_workspace_state.as_ref() {
+        Some(st) => st.selected_cell.col,
+        None => return,
+    };
+    let wb = active_workbook_mut(app);
+    if wb.sheets.is_empty() { return; }
+    let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
+    let sheet = Arc::make_mut(&mut wb.sheets[idx]);
+
+    for c in col..50 {
+        for r in 0..1000 {
+            if let Some(cell) = sheet.cell(CellRef::new(r, c + 1)).cloned() {
+                sheet.set_cell(CellRef::new(r, c), cell);
+            }
+        }
+    }
+}
+
+pub fn delete_sheet(app: &mut SolveApp) {
+    let wb = active_workbook_mut(app);
+    if wb.sheets.len() > 1 {
+        let active = wb.active_sheet.get();
+        wb.sheets.remove(active);
+        wb.active_sheet.set(active.saturating_sub(1));
+    }
+}
+
+pub fn clear_selection(app: &mut SolveApp, clear_values: bool, clear_styles: bool) {
+    let (selected_cell, selection_end) = match app.data_workspace_state.as_ref() {
+        Some(st) => (st.selected_cell, st.selection_end),
+        None => return,
+    };
+    let (min_r, max_r, min_c, max_c) = match selection_end {
+        Some(end) => (
+            selected_cell.row.min(end.row),
+            selected_cell.row.max(end.row),
+            selected_cell.col.min(end.col),
+            selected_cell.col.max(end.col),
+        ),
+        None => (selected_cell.row, selected_cell.row, selected_cell.col, selected_cell.col),
+    };
+
+    let wb = active_workbook_mut(app);
+    if wb.sheets.is_empty() { return; }
+    let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
+    let sheet = Arc::make_mut(&mut wb.sheets[idx]);
+
+    for r in min_r..=max_r {
+        for c in min_c..=max_c {
+            let cell_ref = CellRef::new(r, c);
+            if clear_values {
+                sheet.set_value(cell_ref, Value::Empty);
+            }
+            if clear_styles {
+                sheet.set_style(cell_ref, gridcraft_model::StyleId::DEFAULT);
+            }
+        }
+    }
+}
+
+pub fn auto_sum(app: &mut SolveApp, func: &str) {
+    let cell_ref = match app.data_workspace_state.as_ref() {
+        Some(st) => st.selected_cell,
+        None => return,
+    };
+    let wb = active_workbook_mut(app);
+    if wb.sheets.is_empty() { return; }
+    let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
+    let sheet = &wb.sheets[idx];
+
+    let mut start_row = cell_ref.row;
+    while start_row > 0 {
+        let test_cell = CellRef::new(start_row - 1, cell_ref.col);
+        match sheet.value(test_cell) {
+            Value::Number(_) => start_row -= 1,
+            _ => break,
+        }
+    }
+
+    let formula = if start_row < cell_ref.row {
+        let col_str = col_to_name(cell_ref.col);
+        format!("={}({}{}:{}{})", func, col_str, start_row + 1, col_str, cell_ref.row)
+    } else {
+        let mut start_col = cell_ref.col;
+        while start_col > 0 {
+            let test_cell = CellRef::new(cell_ref.row, start_col - 1);
+            match sheet.value(test_cell) {
+                Value::Number(_) => start_col -= 1,
+                _ => break,
+            }
+        }
+        if start_col < cell_ref.col {
+            let start_col_str = col_to_name(start_col);
+            let end_col_str = col_to_name(cell_ref.col - 1);
+            format!("={}({}{}:{}{})", func, start_col_str, cell_ref.row + 1, end_col_str, cell_ref.row + 1)
+        } else {
+            format!("={}()", func)
+        }
+    };
+
+    set_cell_text(app, cell_ref, &formula);
+    if let Some(st) = app.data_workspace_state.as_mut() {
+        st.formula_text = formula;
+    }
+    recalculate_and_sync(app, cell_ref);
+}
+
+pub fn sort_selection(app: &mut SolveApp, ascending: bool) {
+    let col = match app.data_workspace_state.as_ref() {
+        Some(st) => st.selected_cell.col,
+        None => return,
+    };
+    let wb = active_workbook_mut(app);
+    if wb.sheets.is_empty() { return; }
+    let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
+    let sheet = Arc::make_mut(&mut wb.sheets[idx]);
+
+    let mut row_data: Vec<(u32, Value)> = Vec::new();
+    for r in 1..1000 {
+        let val = sheet.value(CellRef::new(r, col));
+        if val != Value::Empty {
+            row_data.push((r, val));
+        }
+    }
+
+    if row_data.is_empty() {
+        return;
+    }
+
+    row_data.sort_by(|(_, a), (_, b)| {
+        let ord = match (a, b) {
+            (Value::Number(n1), Value::Number(n2)) => n1.partial_cmp(n2).unwrap_or(std::cmp::Ordering::Equal),
+            (Value::Text(t1), Value::Text(t2)) => t1.cmp(t2),
+            (Value::Number(_), Value::Text(_)) => std::cmp::Ordering::Less,
+            (Value::Text(_), Value::Number(_)) => std::cmp::Ordering::Greater,
+            _ => std::cmp::Ordering::Equal,
+        };
+        if ascending { ord } else { ord.reverse() }
+    });
+
+    let mut new_rows: Vec<Vec<(u32, Cell)>> = Vec::new();
+    for (orig_r, _) in &row_data {
+        let mut row_cells = Vec::new();
+        for c in 0..50 {
+            if let Some(cell) = sheet.cell(CellRef::new(*orig_r, c)).cloned() {
+                row_cells.push((c, cell));
+            }
+        }
+        new_rows.push(row_cells);
+    }
+
+    for (i, row_cells) in new_rows.into_iter().enumerate() {
+        let target_row = (i + 1) as u32;
+        for (c, cell) in row_cells {
+            sheet.set_cell(CellRef::new(target_row, c), cell);
+        }
+    }
+
+    let rev = app.session.revision;
+    app.session.invalidate_view(rev);
+}
+
+pub fn fill_cells(app: &mut SolveApp, dir: &str) {
+    let cell = match app.data_workspace_state.as_ref() {
+        Some(st) => st.selected_cell,
+        None => return,
+    };
+    let src_cell = match dir {
+        "down" if cell.row > 0 => CellRef::new(cell.row - 1, cell.col),
+        "up" => CellRef::new(cell.row + 1, cell.col),
+        "right" => CellRef::new(cell.row, cell.col + 1),
+        "left" if cell.col > 0 => CellRef::new(cell.row, cell.col - 1),
+        _ => return,
+    };
+    let wb = active_workbook_mut(app);
+    if wb.sheets.is_empty() { return; }
+    let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
+    let sheet = Arc::make_mut(&mut wb.sheets[idx]);
+    if let Some(copied) = sheet.cell(src_cell).cloned() {
+        sheet.set_cell(cell, copied);
     }
 }

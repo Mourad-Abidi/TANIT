@@ -63,6 +63,7 @@ impl SolverAnalysisType {
 /// Draw the active simulation option window docked on the right side under the View Cube,
 /// plus the floating Histogram, Solver Data table, and bottom-right Out-of-Date suggestion card.
 pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
+    crate::sim::poll_background_job(app, ctx);
     draw_stale_geometry_toast(app, ctx);
     if app.sim.show_histogram && app.dialog.is_none() {
         draw_histogram_window(app, ctx);
@@ -158,6 +159,7 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
                 SolverBackend::Z88 => "Z88 Solver",
                 SolverBackend::Cfd => "CFD Solver",
                 SolverBackend::OpenCourant => "OpenCourant Explicit",
+                SolverBackend::Su2 => "SU2 (CFD / FEM)",
                 SolverBackend::Mock => "Simulation Solver",
             },
         ),
@@ -170,87 +172,105 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
     let spec = tanit_engine::find_command(cmd_id);
     let icon = spec.as_ref().map_or("sim", |s| s.icon);
 
-    let actions = match panel {
-        SimTaskPanel::Material => ToolActions {
-            accept: Some("OK"),
+    let job_panel = matches!(
+        panel,
+        SimTaskPanel::Mesher | SimTaskPanel::Solver | SimTaskPanel::CfdSolver | SimTaskPanel::OpenCourant
+    );
+    let job_running_here = job_panel && app.sim.job.running;
+
+    let actions = if job_running_here {
+        ToolActions {
+            accept: Some("Kill Process"),
             cancel: "Cancel",
-            secondary: Some(SecondaryAction::ApplyAndContinue("Apply")),
-            valid: !materials::catalog().is_empty(),
-            applying: false,
-        },
-        SimTaskPanel::Constraint | SimTaskPanel::Load => ToolActions {
-            accept: Some("OK"),
-            cancel: "Cancel",
-            secondary: Some(SecondaryAction::ApplyAndContinue("Apply")),
-            valid: true,
-            applying: false,
-        },
-        SimTaskPanel::Mesher => ToolActions {
-            accept: Some("OK"),
-            cancel: "Cancel",
-            secondary: Some(SecondaryAction::ApplyAndContinue("Apply")),
-            valid: true,
-            applying: false,
-        },
-        SimTaskPanel::Solver => {
-            let ready = crate::sim::overlay::active_study(app)
-                .is_some_and(|s| !s.materials.is_empty() && s.mesh_data.is_some() && !s.constraints.is_empty());
-            ToolActions {
-                accept: Some("OK"),
-                cancel: "Cancel",
-                secondary: Some(SecondaryAction::ApplyAndContinue("Run")),
-                valid: ready && !app.sim.job.running,
-                applying: app.sim.job.running,
-            }
-        }
-        SimTaskPanel::CfdSolver => {
-            let ready = crate::sim::overlay::active_study(app)
-                .is_some_and(|s| s.mesh_data.is_some() && !s.constraints.is_empty());
-            ToolActions {
-                accept: Some("OK"),
-                cancel: "Cancel",
-                secondary: Some(SecondaryAction::ApplyAndContinue("Solve CFD")),
-                valid: ready && !app.sim.job.running,
-                applying: app.sim.job.running,
-            }
-        }
-        SimTaskPanel::OpenCourant => {
-            let ready = crate::sim::overlay::active_study(app)
-                .is_some_and(|s| !s.materials.is_empty() && s.mesh_data.is_some());
-            ToolActions {
-                accept: Some("OK"),
-                cancel: "Cancel",
-                secondary: Some(SecondaryAction::ApplyAndContinue("Solve Explicit")),
-                valid: ready && !app.sim.job.running,
-                applying: app.sim.job.running,
-            }
-        }
-        SimTaskPanel::ShowResult | SimTaskPanel::ResultPipeline => ToolActions {
-            accept: Some("OK"),
-            cancel: "Close",
-            secondary: Some(SecondaryAction::ApplyAndContinue("Apply")),
-            valid: true,
-            applying: false,
-        },
-        SimTaskPanel::SolverData => ToolActions {
-            accept: None,
-            cancel: "Close",
             secondary: None,
             valid: true,
             applying: false,
-        },
+        }
+    } else {
+        match panel {
+            SimTaskPanel::Material => ToolActions {
+                accept: Some("OK"),
+                cancel: "Cancel",
+                secondary: Some(SecondaryAction::ApplyAndContinue("Apply")),
+                valid: !materials::catalog().is_empty(),
+                applying: false,
+            },
+            SimTaskPanel::Constraint | SimTaskPanel::Load => ToolActions {
+                accept: Some("OK"),
+                cancel: "Cancel",
+                secondary: Some(SecondaryAction::ApplyAndContinue("Apply")),
+                valid: true,
+                applying: false,
+            },
+            SimTaskPanel::Mesher => ToolActions {
+                accept: Some("OK"),
+                cancel: "Cancel",
+                secondary: Some(SecondaryAction::ApplyAndContinue("Generate")),
+                valid: true,
+                applying: false,
+            },
+            SimTaskPanel::Solver => {
+                let ready = crate::sim::overlay::active_study(app)
+                    .is_some_and(|s| !s.materials.is_empty() && s.mesh_data.is_some() && !s.constraints.is_empty());
+                ToolActions {
+                    accept: Some("OK"),
+                    cancel: "Cancel",
+                    secondary: Some(SecondaryAction::ApplyAndContinue("Run")),
+                    valid: ready,
+                    applying: false,
+                }
+            }
+            SimTaskPanel::CfdSolver => {
+                let ready = crate::sim::overlay::active_study(app)
+                    .is_some_and(|s| s.mesh_data.is_some() && !s.constraints.is_empty());
+                ToolActions {
+                    accept: Some("OK"),
+                    cancel: "Cancel",
+                    secondary: Some(SecondaryAction::ApplyAndContinue("Solve CFD")),
+                    valid: ready,
+                    applying: false,
+                }
+            }
+            SimTaskPanel::OpenCourant => {
+                let ready = crate::sim::overlay::active_study(app)
+                    .is_some_and(|s| !s.materials.is_empty() && s.mesh_data.is_some());
+                ToolActions {
+                    accept: Some("OK"),
+                    cancel: "Cancel",
+                    secondary: Some(SecondaryAction::ApplyAndContinue("Solve Explicit")),
+                    valid: ready,
+                    applying: false,
+                }
+            }
+            SimTaskPanel::ShowResult | SimTaskPanel::ResultPipeline => ToolActions {
+                accept: Some("OK"),
+                cancel: "Close",
+                secondary: Some(SecondaryAction::ApplyAndContinue("Apply")),
+                valid: true,
+                applying: false,
+            },
+            SimTaskPanel::SolverData => ToolActions {
+                accept: None,
+                cancel: "Close",
+                secondary: None,
+                valid: true,
+                applying: false,
+            },
+        }
     };
 
-    let desired_w = match panel {
+    let default_w = match panel {
         SimTaskPanel::Material => 316.0,
         SimTaskPanel::Constraint | SimTaskPanel::Load => 306.0,
         SimTaskPanel::CfdSolver | SimTaskPanel::OpenCourant => 334.0,
         SimTaskPanel::ShowResult => 332.0,
         SimTaskPanel::ResultPipeline => 318.0,
         SimTaskPanel::SolverData => 380.0,
-        SimTaskPanel::Mesher | SimTaskPanel::Solver => 278.0,
+        SimTaskPanel::Mesher | SimTaskPanel::Solver => 320.0,
     };
-    let width = crate::frame::DIALOG_MIN_W.max(desired_w).min((docked.x - drag_bounds.left()).max(crate::frame::DIALOG_MIN_W));
+    let max_w = (docked.x - drag_bounds.left()).max(crate::frame::DIALOG_MIN_W);
+    let desired_w = if app.sim.panel_width > 0.0 { app.sim.panel_width } else { default_w };
+    let width = crate::frame::DIALOG_MIN_W.max(desired_w).min(max_w);
     let ui_panel = ui_kit::Panel::new(title, egui::Id::unique(card_key), anchor, drag_bounds, side, frame).width(width);
     let header = ToolHeader { icon, title };
     let host = ToolHost::new(ui_panel, header, actions, drag_key, moved, docked);
@@ -261,38 +281,77 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
     let mut clear_mesh_clicked = false;
     let mut stop_clicked = false;
 
+    let mut resize_dx = 0.0_f32;
+    let mut resize_dy = 0.0_f32;
+
     let response = host.panel.window(ctx).show(ctx, |ui| {
         painted = ui.is_visible() && !ui.is_sizing_pass();
         let (did_close, did_action) = host.show(ui, None, |ui| {
-            match panel {
-                SimTaskPanel::Material => draw_material_body(app, ui),
-                SimTaskPanel::Constraint => draw_constraint_body(app, ui),
-                SimTaskPanel::Load => draw_load_body(app, ui),
-                SimTaskPanel::Mesher => {
-                    clear_mesh_clicked = draw_mesher_body(app, ui);
+            if job_running_here {
+                draw_live_job_view(app, ui);
+            } else {
+                match panel {
+                    SimTaskPanel::Material => draw_material_body(app, ui),
+                    SimTaskPanel::Constraint => draw_constraint_body(app, ui),
+                    SimTaskPanel::Load => draw_load_body(app, ui),
+                    SimTaskPanel::Mesher => {
+                        clear_mesh_clicked = draw_mesher_body(app, ui);
+                    }
+                    SimTaskPanel::Solver => {
+                        stop_clicked = draw_solver_body(app, ui);
+                    }
+                    SimTaskPanel::CfdSolver => {
+                        stop_clicked = draw_cfd_solver_body(app, ui);
+                    }
+                    SimTaskPanel::OpenCourant => {
+                        stop_clicked = draw_opencourant_body(app, ui);
+                    }
+                    SimTaskPanel::ShowResult => draw_show_result_body(app, ui),
+                    SimTaskPanel::ResultPipeline => draw_pipeline_body(app, ui),
+                    SimTaskPanel::SolverData => draw_solver_data_body(app, ui),
                 }
-                SimTaskPanel::Solver => {
-                    stop_clicked = draw_solver_body(app, ui);
-                }
-                SimTaskPanel::CfdSolver => {
-                    stop_clicked = draw_cfd_solver_body(app, ui);
-                }
-                SimTaskPanel::OpenCourant => {
-                    stop_clicked = draw_opencourant_body(app, ui);
-                }
-                SimTaskPanel::ShowResult => draw_show_result_body(app, ui),
-                SimTaskPanel::ResultPipeline => draw_pipeline_body(app, ui),
-                SimTaskPanel::SolverData => draw_solver_data_body(app, ui),
             }
             ui_kit::ComputeStatus {
-                text: app.sim.job.running.then(|| app.sim.job.stage.clone()),
-                busy: app.sim.job.running,
-                applying: app.sim.job.running,
+                text: None,
+                busy: job_running_here,
+                applying: false,
             }
         });
         closed = did_close;
         action = did_action;
+
+        // Edge resize handles (left edge adjusts width, bottom edge adjusts live log/panel height).
+        let outer = ui.max_rect();
+        let left_grip = egui::Rect::from_min_max(
+            egui::pos2(outer.left() - 6.0, outer.top() + 8.0),
+            egui::pos2(outer.left() + 4.0, outer.bottom() - 8.0),
+        );
+        let left_resp = ui
+            .interact(left_grip, egui::Id::unique(("sim_panel_resize_w", card_key)), egui::Sense::drag())
+            .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
+        if left_resp.dragged() {
+            resize_dx = left_resp.drag_delta().x;
+        }
+        let bottom_grip = egui::Rect::from_min_max(
+            egui::pos2(outer.left() + 8.0, outer.bottom() - 4.0),
+            egui::pos2(outer.right() - 8.0, outer.bottom() + 6.0),
+        );
+        let bottom_resp = ui
+            .interact(bottom_grip, egui::Id::unique(("sim_panel_resize_h", card_key)), egui::Sense::drag())
+            .on_hover_cursor(egui::CursorIcon::ResizeVertical);
+        if bottom_resp.dragged() {
+            resize_dy = bottom_resp.drag_delta().y;
+        }
     });
+
+    if resize_dx != 0.0 {
+        let base_w = if app.sim.panel_width > 0.0 { app.sim.panel_width } else { width };
+        app.sim.panel_width = (base_w - resize_dx).clamp(crate::frame::DIALOG_MIN_W, max_w);
+    }
+    if resize_dy != 0.0 {
+        let max_log_h = (drag_bounds.height() - 180.0).max(160.0);
+        app.sim.panel_log_height = (app.sim.panel_log_height + resize_dy).clamp(120.0, max_log_h);
+    }
 
     app.viewport.dialog_rect = response.filter(|_| painted).map(|r| r.response.rect);
     if let Some(r) = app.viewport.dialog_rect {
@@ -310,13 +369,29 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
     }
     if stop_clicked {
         let _ = app.sim.job.cancel();
-        app.set_status("Simulation stopped.", false);
+        app.set_status("Simulation cancelled.", false);
+    }
+
+    if job_running_here {
+        if action == ui_kit::Action::Cancel {
+            let _ = app.sim.job.cancel();
+            app.set_status("Simulation cancelled.", false);
+            return;
+        }
+        if action == ui_kit::Action::Ok {
+            let _ = app.sim.job.force_kill();
+            app.set_status("Process killed.", false);
+            return;
+        }
+        if closed {
+            // Header X / Esc only hides the panel; the background job keeps running.
+            app.sim.open_panel = None;
+            app.viewport.dialog_rect = None;
+        }
+        return;
     }
 
     if closed || action == ui_kit::Action::Cancel {
-        if app.sim.job.running {
-            let _ = app.sim.job.cancel();
-        }
         app.sim.open_panel = None;
         app.viewport.dialog_rect = None;
         return;
@@ -324,6 +399,80 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
 
     if action != ui_kit::Action::None {
         let _ = apply_task_panel_action(app, panel, action);
+    }
+}
+
+fn format_duration(secs: f32) -> String {
+    let total = secs.max(0.0).round() as u64;
+    if total >= 60 {
+        format!("{}m {:02}s", total / 60, total % 60)
+    } else {
+        format!("{:.1}s", secs.max(0.0))
+    }
+}
+
+fn draw_live_job_view(app: &mut SolveApp, ui: &mut egui::Ui) {
+    let t = Tokens::get();
+    let job = &app.sim.job;
+    let action_title = match job.kind {
+        Some(crate::sim::SimJobKind::Mesh) => format!("Generating {} mesh…", job.label),
+        Some(crate::sim::SimJobKind::Solve) => format!("Solving with {}…", job.label),
+        None => format!("Running {}…", job.label),
+    };
+    ui_kit::text(ui, &action_title, ui_kit::Text::Heading("sim_live_job_title"));
+    ui.add_space(t.space_4);
+
+    let bar_text = match job.eta_secs {
+        Some(eta) => format!("{:.0}% · ETA ~{}", job.progress * 100.0, format_duration(eta)),
+        None => format!("{:.0}% · ETA estimating…", job.progress * 100.0),
+    };
+    ui.add(egui::ProgressBar::new(job.progress).text(bar_text).animate(true));
+    ui_kit::value_row(ui, "Elapsed", &format_duration(job.elapsed_secs));
+    ui_kit::value_row(
+        ui,
+        "ETA",
+        &job.eta_secs.map(|e| format!("~{}", format_duration(e))).unwrap_or_else(|| "Estimating…".to_string()),
+    );
+    ui.add_space(t.space_4);
+
+    ui_kit::text(ui, "Live Log", ui_kit::Text::Heading("sim_live_job_log_hdr"));
+    let log_h = app.sim.panel_log_height.max(120.0);
+    egui::ScrollArea::vertical()
+        .id_salt("sim_live_job_log_scroll")
+        .min_scrolled_height(log_h)
+        .max_height(log_h)
+        .stick_to_bottom(true)
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            for line in &app.sim.job.console_log {
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(line)
+                            .monospace()
+                            .size(10.5),
+                    )
+                    .wrap(),
+                );
+            }
+        });
+
+    // Subtle inline vertical resize bar right under the log area as well.
+    let (grip_rect, grip_resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 8.0), egui::Sense::drag());
+    if grip_resp.hovered() || grip_resp.dragged() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
+        let stroke_col = if grip_resp.dragged() { t.mesh_accent } else { t.border };
+        ui.painter().line_segment(
+            [egui::pos2(grip_rect.center().x - 24.0, grip_rect.center().y), egui::pos2(grip_rect.center().x + 24.0, grip_rect.center().y)],
+            egui::Stroke::new(2.0, stroke_col),
+        );
+    } else {
+        ui.painter().line_segment(
+            [egui::pos2(grip_rect.center().x - 16.0, grip_rect.center().y), egui::pos2(grip_rect.center().x + 16.0, grip_rect.center().y)],
+            egui::Stroke::new(1.5, t.border),
+        );
+    }
+    if grip_resp.dragged() {
+        app.sim.panel_log_height = (app.sim.panel_log_height + grip_resp.drag_delta().y).clamp(120.0, 900.0);
     }
 }
 
@@ -357,9 +506,12 @@ pub(crate) fn apply_task_panel_action(app: &mut SolveApp, panel: SimTaskPanel, a
                 other => other,
             };
             app.sim.mesher_backend = backend;
-            if let Err(err) = crate::sim::generate_mesh(app, backend) {
+            if let Err(err) = crate::sim::start_mesh_job(app, backend) {
                 app.set_status(err, true);
                 ok_succeeded = false;
+            } else {
+                // Keep the panel open so it turns into the live streaming log view.
+                return true;
             }
         }
         SimTaskPanel::Solver => {
@@ -368,23 +520,34 @@ pub(crate) fn apply_task_panel_action(app: &mut SolveApp, panel: SimTaskPanel, a
                 other => other,
             };
             app.sim.solver_backend = backend;
-            if let Err(err) = crate::sim::run_solver(app, backend) {
+            if let Err(err) = crate::sim::start_solver_job(app, backend) {
                 app.set_status(err, true);
                 ok_succeeded = false;
+            } else {
+                return true;
             }
         }
         SimTaskPanel::CfdSolver => {
-            app.sim.solver_backend = SolverBackend::Cfd;
-            if let Err(err) = crate::sim::run_solver(app, SolverBackend::Cfd) {
+            let backend = if app.sim.solver_backend == SolverBackend::Su2 {
+                SolverBackend::Su2
+            } else {
+                SolverBackend::Cfd
+            };
+            app.sim.solver_backend = backend;
+            if let Err(err) = crate::sim::start_solver_job(app, backend) {
                 app.set_status(err, true);
                 ok_succeeded = false;
+            } else {
+                return true;
             }
         }
         SimTaskPanel::OpenCourant => {
             app.sim.solver_backend = SolverBackend::OpenCourant;
-            if let Err(err) = crate::sim::run_solver(app, SolverBackend::OpenCourant) {
+            if let Err(err) = crate::sim::start_solver_job(app, SolverBackend::OpenCourant) {
                 app.set_status(err, true);
                 ok_succeeded = false;
+            } else {
+                return true;
             }
         }
         SimTaskPanel::ShowResult | SimTaskPanel::ResultPipeline | SimTaskPanel::SolverData => {
@@ -506,17 +669,17 @@ fn draw_mesher_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
     ui_kit::row(ui, "Max Element Size", |ui| {
         ui.add(
             egui::DragValue::new(&mut app.sim.mesh_params.global_size)
-                .range(0.5..=250.0)
+                .range(0.1..=500.0)
                 .speed(0.5)
                 .fixed_decimals(1)
                 .suffix(" mm"),
         )
     });
 
-    let mut order_idx = if app.sim.mesh_params.element_order >= 2 { 1 } else { 0 };
-    let order_opts = ["1st Order - Linear", "2nd Order - Quadratic"];
-    ui_kit::choice_row(ui, "Element Order", "sim_mesh_order", &mut order_idx, &order_opts);
-    app.sim.mesh_params.element_order = if order_idx == 1 { 2 } else { 1 };
+    match app.sim.mesher_backend {
+        MeshBackend::Netgen => draw_netgen_options(app, ui),
+        MeshBackend::Gmsh | MeshBackend::Mock => draw_gmsh_options(app, ui),
+    }
 
     let (part_list, included_count, mesh_summary, has_mesh) = match crate::sim::overlay::active_study(app) {
         Some(study) => {
@@ -596,6 +759,239 @@ fn draw_mesher_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
     clear_clicked
 }
 
+fn draw_netgen_options(app: &mut SolveApp, ui: &mut egui::Ui) {
+    use crate::sim::mesher::{NetgenGranularity, NetgenStep};
+    let t = Tokens::get();
+    let ng = &mut app.sim.mesh_params.netgen;
+
+    let mut gran_idx = ng.granularity.index();
+    let prev_gran = gran_idx;
+    ui_kit::choice_row(ui, "Mesh Granularity", "sim_ng_granularity", &mut gran_idx, &NetgenGranularity::LABELS);
+    if gran_idx != prev_gran {
+        ng.granularity = NetgenGranularity::from_index(gran_idx);
+        if let Some(g) = ng.granularity.grading() {
+            ng.grading = g;
+        }
+    }
+
+    let mut order_val = app.sim.mesh_params.element_order.max(ng.element_order).clamp(1, 20);
+    ui_kit::row(ui, "Element Order", |ui| {
+        ui.add(egui::DragValue::new(&mut order_val).range(1..=20).speed(1))
+    });
+    app.sim.mesh_params.element_order = order_val;
+    ng.element_order = order_val;
+    if order_val >= 2 {
+        ng.second_order = true;
+    }
+
+    ui.add_space(t.space_4);
+    egui::CollapsingHeader::new("Advanced (Netgen)").id_salt("sim_ng_advanced").default_open(false).show(ui, |ui| {
+        ui_kit::text(ui, "General Meshing Options", ui_kit::Text::Heading("sim_ng_gen"));
+        let mut first_idx = ng.first_step.index();
+        ui_kit::choice_row(ui, "First Step", "sim_ng_first_step", &mut first_idx, &NetgenStep::LABELS);
+        ng.first_step = NetgenStep::from_index(first_idx);
+
+        let mut last_idx = ng.last_step.index();
+        ui_kit::choice_row(ui, "Last Step", "sim_ng_last_step", &mut last_idx, &NetgenStep::LABELS);
+        ng.last_step = NetgenStep::from_index(last_idx);
+
+        let msg_opts = ["None", "Little", "Moderate", "Much", "More", "Very Much"];
+        let mut msg_idx = usize::from(ng.print_msg.min(5));
+        ui_kit::choice_row(ui, "Print Messages", "sim_ng_print_msg", &mut msg_idx, &msg_opts);
+        ng.print_msg = msg_idx as u8;
+
+        ui.add_space(t.space_4);
+        ui_kit::text(ui, "Additional Meshing Options", ui_kit::Text::Heading("sim_ng_add"));
+        ui_kit::checkbox(ui, "Separate meshing thread", &mut ng.separate_thread);
+        ui_kit::checkbox(ui, "Second order elements", &mut ng.second_order);
+        ui_kit::checkbox(ui, "Quad dominated", &mut ng.quad_dominated);
+        ui_kit::checkbox(ui, "Invert volume elements", &mut ng.invert_volume_elements);
+        ui_kit::checkbox(ui, "Invert surface elements", &mut ng.invert_surface_elements);
+        ui_kit::checkbox(ui, "Automatic Z-refinement", &mut ng.auto_z_refinement);
+        ui_kit::checkbox(ui, "Try hexes", &mut ng.try_hexes);
+        ui_kit::checkbox(ui, "Parallel meshing", &mut ng.parallel_meshing);
+        if ng.parallel_meshing {
+            ui_kit::row(ui, "Number of threads", |ui| {
+                ui.add(egui::DragValue::new(&mut ng.num_threads).range(1..=128).speed(1))
+            });
+        }
+        ui_kit::row(ui, "Min mesh-size", |ui| {
+            ui.add(egui::DragValue::new(&mut ng.min_mesh_size).range(0.0..=500.0).speed(0.1).fixed_decimals(2).suffix(" mm"))
+        });
+        ui_kit::row(ui, "Mesh-size grading", |ui| {
+            ui.add(egui::DragValue::new(&mut ng.grading).range(0.1..=1.0).speed(0.05).fixed_decimals(2))
+        });
+        ui_kit::row(ui, "Curvature safety", |ui| {
+            ui.add(egui::DragValue::new(&mut ng.curvature_safety).range(0.1..=10.0).speed(0.1).fixed_decimals(2))
+        });
+        ui_kit::row(ui, "Segments per edge", |ui| {
+            ui.add(egui::DragValue::new(&mut ng.segments_per_edge).range(0.1..=20.0).speed(0.1).fixed_decimals(2))
+        });
+        ui_kit::checkbox(ui, "Use local mesh-size", &mut ng.use_local_h);
+        ui_kit::checkbox(ui, "Delaunay 3D meshing", &mut ng.delaunay_3d);
+        ui_kit::checkbox(ui, "Check overlap", &mut ng.check_overlap);
+        ui_kit::checkbox(ui, "Check overlapping boundary", &mut ng.check_overlapping_boundary);
+        ui_kit::checkbox(ui, "Check chart boundary", &mut ng.check_chart_boundary);
+        ui_kit::text_row(ui, "Mesh-size file", &mut ng.mesh_size_file, "optional path");
+
+        ui.add_space(t.space_4);
+        ui_kit::text(ui, "Optimization Settings", ui_kit::Text::Heading("sim_ng_opt"));
+        ui_kit::row(ui, "Surface opt steps", |ui| {
+            ui.add(egui::DragValue::new(&mut ng.surface_opt_steps).range(0..=50).speed(1))
+        });
+        ui_kit::row(ui, "Volume opt steps", |ui| {
+            ui.add(egui::DragValue::new(&mut ng.volume_opt_steps).range(0..=50).speed(1))
+        });
+        ui_kit::row(ui, "Elementsize weight", |ui| {
+            ui.add(egui::DragValue::new(&mut ng.element_size_weight).range(0.0..=1.0).speed(0.05).fixed_decimals(2))
+        });
+        ui_kit::row(ui, "Worst element measure", |ui| {
+            ui.add(egui::DragValue::new(&mut ng.worst_element_measure).range(1..=20).speed(1))
+        });
+
+        ui.add_space(t.space_4);
+        ui_kit::text(ui, "Bad Elements", ui_kit::Text::Heading("sim_ng_bad"));
+        ui_kit::row(ui, "Bad element criterion", |ui| {
+            ui.add(egui::DragValue::new(&mut ng.bad_element_criterion).range(150.0..=180.0).speed(0.5).fixed_decimals(1).suffix("°"))
+        });
+
+        ui.add_space(t.space_4);
+        egui::CollapsingHeader::new("Debugger").id_salt("sim_ng_debug").default_open(false).show(ui, |ui| {
+            ui_kit::checkbox(ui, "Slow checks", &mut ng.debug_slow_checks);
+            ui_kit::checkbox(ui, "Debugging output", &mut ng.debug_output);
+            ui_kit::checkbox(ui, "Halt on existing line", &mut ng.debug_halt_existing_line);
+            ui_kit::checkbox(ui, "Halt on overlap", &mut ng.debug_halt_overlap);
+            ui_kit::checkbox(ui, "Halt on success", &mut ng.debug_halt_success);
+            ui_kit::checkbox(ui, "Halt on no success", &mut ng.debug_halt_no_success);
+            ui_kit::checkbox(ui, "Halt on large quality class", &mut ng.debug_halt_large_qual_class);
+            ui_kit::checkbox(ui, "Halt on segment", &mut ng.debug_halt_segment);
+            if ng.debug_halt_segment {
+                ui_kit::row(ui, "Segment P1 / P2", |ui| {
+                    ui.add(egui::DragValue::new(&mut ng.debug_halt_segment_p1).prefix("P1 "));
+                    ui.add(egui::DragValue::new(&mut ng.debug_halt_segment_p2).prefix("P2 "));
+                });
+            }
+            ui_kit::checkbox(ui, "Halt on node", &mut ng.debug_halt_node);
+            ui_kit::checkbox(ui, "Halt on face", &mut ng.debug_halt_face);
+            if ng.debug_halt_face {
+                ui_kit::row(ui, "Face number", |ui| {
+                    ui.add(egui::DragValue::new(&mut ng.debug_halt_face_nr).range(0..=1_000_000))
+                });
+            }
+        });
+    });
+}
+
+fn draw_gmsh_options(app: &mut SolveApp, ui: &mut egui::Ui) {
+    use crate::sim::mesher::GmshOptions;
+    let t = Tokens::get();
+    let gm = &mut app.sim.mesh_params.gmsh;
+
+    let mut order_idx = if app.sim.mesh_params.element_order >= 2 { 1 } else { 0 };
+    let order_opts = ["1st Order - Linear", "2nd Order - Quadratic"];
+    ui_kit::choice_row(ui, "Element Order", "sim_mesh_order", &mut order_idx, &order_opts);
+    app.sim.mesh_params.element_order = if order_idx == 1 { 2 } else { 1 };
+
+    let mut algo3d_idx = GmshOptions::ALGO_3D.iter().position(|&a| a == gm.algo_3d).unwrap_or(1);
+    ui_kit::choice_row(ui, "3D Algorithm", "sim_gmsh_algo3d", &mut algo3d_idx, &GmshOptions::ALGO_3D);
+    if let Some(&a) = GmshOptions::ALGO_3D.get(algo3d_idx) {
+        gm.algo_3d = a.to_string();
+    }
+
+    ui.add_space(t.space_4);
+    egui::CollapsingHeader::new("Advanced (Gmsh)").id_salt("sim_gmsh_advanced").default_open(false).show(ui, |ui| {
+        ui_kit::text(ui, "General", ui_kit::Text::Heading("sim_gmsh_gen"));
+        let dim_opts = ["1D (-1)", "2D (-2)", "3D (-3)"];
+        let mut dim_idx = usize::from(gm.dimension.clamp(1, 3) - 1);
+        ui_kit::choice_row(ui, "Dimension", "sim_gmsh_dim", &mut dim_idx, &dim_opts);
+        gm.dimension = (dim_idx + 1) as u8;
+
+        let mut fmt_idx = GmshOptions::FORMATS.iter().position(|&f| f == gm.format).unwrap_or(0);
+        ui_kit::choice_row(ui, "Output Format", "sim_gmsh_format", &mut fmt_idx, &GmshOptions::FORMATS);
+        if let Some(&f) = GmshOptions::FORMATS.get(fmt_idx) {
+            gm.format = f.to_string();
+        }
+
+        let mut algo2d_idx = GmshOptions::ALGO_2D.iter().position(|&a| a == gm.algo_2d).unwrap_or(0);
+        ui_kit::choice_row(ui, "2D Algorithm", "sim_gmsh_algo2d", &mut algo2d_idx, &GmshOptions::ALGO_2D);
+        if let Some(&a) = GmshOptions::ALGO_2D.get(algo2d_idx) {
+            gm.algo_2d = a.to_string();
+        }
+
+        ui_kit::row(ui, "Order (1-5)", |ui| {
+            ui.add(egui::DragValue::new(&mut app.sim.mesh_params.element_order).range(1..=5).speed(1))
+        });
+
+        ui.add_space(t.space_4);
+        ui_kit::text(ui, "Element Size", ui_kit::Text::Heading("sim_gmsh_size"));
+        ui_kit::row(ui, "Min Size (-clmin)", |ui| {
+            ui.add(egui::DragValue::new(&mut gm.min_mesh_size).range(0.0..=500.0).speed(0.1).fixed_decimals(2).suffix(" mm"))
+        });
+        ui_kit::row(ui, "Size Factor (-clscale)", |ui| {
+            ui.add(egui::DragValue::new(&mut gm.size_factor).range(0.05..=20.0).speed(0.05).fixed_decimals(2))
+        });
+        ui_kit::checkbox(ui, "Extend from boundary", &mut gm.extend_from_boundary);
+        ui_kit::row(ui, "Curvature (-clcurv)", |ui| {
+            ui.add(egui::DragValue::new(&mut gm.curvature_elements).range(0.0..=100.0).speed(1.0).fixed_decimals(1))
+        });
+
+        ui.add_space(t.space_4);
+        ui_kit::text(ui, "Recombination & Refinement", ui_kit::Text::Heading("sim_gmsh_recomb"));
+        ui_kit::checkbox(ui, "Quad surface (-quad)", &mut gm.quad_surface);
+        ui_kit::checkbox(ui, "Hybrid hex (-hybrid)", &mut gm.hybrid_hex);
+        ui_kit::checkbox(ui, "Uniform refine (-refine)", &mut gm.refine_uniform);
+        ui_kit::checkbox(ui, "Barycentric refine", &mut gm.barycentric_refine);
+
+        ui.add_space(t.space_4);
+        ui_kit::text(ui, "Smoothing & Optimization", ui_kit::Text::Heading("sim_gmsh_opt"));
+        ui_kit::row(ui, "Smoothing steps", |ui| {
+            ui.add(egui::DragValue::new(&mut gm.smoothing_steps).range(0..=50).speed(1))
+        });
+        ui_kit::checkbox(ui, "Optimize tets (-optimize)", &mut gm.optimize);
+        if gm.optimize {
+            ui_kit::row(ui, "Optimize threshold", |ui| {
+                ui.add(egui::DragValue::new(&mut gm.optimize_threshold).range(0.0..=1.0).speed(0.05).fixed_decimals(2))
+            });
+        }
+        ui_kit::checkbox(ui, "Optimize Netgen", &mut gm.optimize_netgen);
+        ui_kit::checkbox(ui, "High-order optimize", &mut gm.optimize_high_order);
+
+        ui.add_space(t.space_4);
+        ui_kit::text(ui, "Quality & Partitioning", ui_kit::Text::Heading("sim_gmsh_qual"));
+        ui_kit::row(ui, "Swap angle (°)", |ui| {
+            ui.add(egui::DragValue::new(&mut gm.swap_angle_deg).range(0.0..=180.0).speed(1.0).fixed_decimals(1))
+        });
+        ui_kit::row(ui, "Random factor", |ui| {
+            ui.add(egui::DragValue::new(&mut gm.random_factor).range(0.0..=1e-3).speed(1e-9))
+        });
+        ui_kit::row(ui, "1D precision (-epslc1d)", |ui| {
+            ui.add(egui::DragValue::new(&mut gm.eps_lc_1d).range(1e-9..=1e-1).speed(1e-6))
+        });
+        ui_kit::row(ui, "Smooth ratio (bamg)", |ui| {
+            ui.add(egui::DragValue::new(&mut gm.smooth_ratio).range(1.0..=10.0).speed(0.1).fixed_decimals(2))
+        });
+        ui_kit::row(ui, "Partitions (-part)", |ui| {
+            ui.add(egui::DragValue::new(&mut gm.num_partitions).range(0..=256).speed(1))
+        });
+        if gm.num_partitions > 0 {
+            ui_kit::row(ui, "Overlap layers", |ui| {
+                ui.add(egui::DragValue::new(&mut gm.overlap_layers).range(0..=10).speed(1))
+            });
+        }
+        ui_kit::text_row(ui, "Background mesh", &mut gm.background_mesh, "optional -bgm file");
+
+        ui.add_space(t.space_4);
+        ui_kit::text(ui, "Export Flags", ui_kit::Text::Heading("sim_gmsh_export"));
+        ui_kit::checkbox(ui, "Save all (-save_all)", &mut gm.save_all);
+        ui_kit::checkbox(ui, "Save parametric", &mut gm.save_parametric);
+        ui_kit::checkbox(ui, "Save topology", &mut gm.save_topology);
+        ui_kit::checkbox(ui, "Save views", &mut gm.save_views);
+        ui_kit::checkbox(ui, "Preserve MSH2 numbering", &mut gm.preserve_numbering_msh2);
+        ui_kit::checkbox(ui, "Ignore periodicity", &mut gm.ignore_periodicity);
+        ui_kit::checkbox(ui, "Consistency check (-check)", &mut gm.consistency_check);
+    });
+}
+
 fn draw_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
     let t = Tokens::get();
     let mut stop_clicked = false;
@@ -607,8 +1003,9 @@ fn draw_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         SolverBackend::Z88 => 3,
         SolverBackend::OpenCourant => 4,
         SolverBackend::Cfd => 5,
+        SolverBackend::Su2 => 6,
     };
-    let solver_opts = ["CalculiX", "Elmer", "Mystran", "Z88", "OpenCourant (Explicit)", "CFD (Fluid)"];
+    let solver_opts = ["CalculiX", "Elmer", "Mystran", "Z88", "OpenCourant (Explicit)", "CFD (Fluid)", "SU2 (CFD / FEM)"];
     ui_kit::choice_row(ui, "Solver", "sim_solver_backend", &mut solver_idx, &solver_opts);
     app.sim.solver_backend = match solver_idx {
         1 => SolverBackend::Elmer,
@@ -616,6 +1013,7 @@ fn draw_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         3 => SolverBackend::Z88,
         4 => SolverBackend::OpenCourant,
         5 => SolverBackend::Cfd,
+        6 => SolverBackend::Su2,
         _ => SolverBackend::Calculix,
     };
     if app.sim.solver_backend == SolverBackend::OpenCourant {
@@ -637,6 +1035,7 @@ fn draw_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
             SolverBackend::Z88 => app.preferences.sim_z88_path.as_str(),
             SolverBackend::Cfd => app.preferences.sim_cfd_path.as_str(),
             SolverBackend::OpenCourant => app.preferences.sim_opencourant_path.as_str(),
+            SolverBackend::Su2 => app.preferences.sim_su2_path.as_str(),
             SolverBackend::Mock => "",
         };
         let found = crate::sim::solver::CliPhysicsSolver::find_binary_configured(
@@ -686,18 +1085,27 @@ fn draw_cfd_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         crate::sim::create_new_analysis(app, tanit_engine::doc::sim_study::SimWorkspace::CFD, None);
     }
 
+    let mut cfd_engine_idx = usize::from(app.sim.solver_backend == SolverBackend::Su2);
+    ui_kit::choice_row(ui, "CFD Engine", "sim_cfd_engine", &mut cfd_engine_idx, &["OpenFOAM", "SU2 (SU2_CFD)"]);
+    app.sim.solver_backend = if cfd_engine_idx == 1 { SolverBackend::Su2 } else { SolverBackend::Cfd };
+
     #[cfg(not(target_arch = "wasm32"))]
     {
+        let (backend, exe_override, fallback_name, label_name) = if app.sim.solver_backend == SolverBackend::Su2 {
+            (SolverBackend::Su2, app.preferences.sim_su2_path.as_str(), "SU2_CFD", "SU2 CLI")
+        } else {
+            (SolverBackend::Cfd, app.preferences.sim_cfd_path.as_str(), "openfoam", "OpenFOAM CLI")
+        };
         let found = crate::sim::solver::CliPhysicsSolver::find_binary_configured(
-            SolverBackend::Cfd,
+            backend,
             &app.preferences.sim_solvers_dir,
-            &app.preferences.sim_cfd_path,
+            exe_override,
         );
         let label = match found {
-            Some(p) => format!("Ready ({})", p.file_name().and_then(|n| n.to_str()).unwrap_or("openfoam")),
+            Some(p) => format!("Ready ({})", p.file_name().and_then(|n| n.to_str()).unwrap_or(fallback_name)),
             None => "Not found (Settings → Tools)".to_string(),
         };
-        ui_kit::value_row(ui, "OpenFOAM CLI", &label);
+        ui_kit::value_row(ui, label_name, &label);
     }
 
     let fluids = materials::fluid_catalog();
@@ -904,6 +1312,48 @@ fn draw_opencourant_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         ui_kit::row(ui, "Bulk Visc (Lin/Q)", |ui| {
             ui.add(egui::DragValue::new(&mut cfg.bulk_viscosity_linear).range(0.0..=1.0).speed(0.01).fixed_decimals(2));
             ui.add(egui::DragValue::new(&mut cfg.bulk_viscosity_quadratic).range(0.0..=4.0).speed(0.05).fixed_decimals(2));
+        });
+        ui_kit::row(ui, "Damping Ratio", |ui| {
+            ui.add(egui::DragValue::new(&mut cfg.damping_ratio).range(0.0..=1.0).speed(0.01).fixed_decimals(2))
+        });
+
+        ui.add_space(t.space_4);
+        egui::CollapsingHeader::new("Advanced (OpenCourant)").id_salt("sim_oc_advanced").default_open(false).show(ui, |ui| {
+            ui_kit::text(ui, "Execution & Precision", ui_kit::Text::Heading("sim_oc_exec"));
+            ui_kit::row(ui, "SMP Threads (-nt)", |ui| {
+                ui.add(egui::DragValue::new(&mut cfg.num_threads).range(1..=128).speed(1))
+            });
+            ui_kit::row(ui, "SPMD Domains (-np)", |ui| {
+                ui.add(egui::DragValue::new(&mut cfg.num_domains).range(1..=256).speed(1))
+            });
+            ui_kit::checkbox(ui, "Single Precision (_sp)", &mut cfg.single_precision);
+            ui_kit::checkbox(ui, "Run Starter Only (-check)", &mut cfg.starter_only);
+            ui_kit::checkbox(ui, "Disable Error Trapping (-notrap)", &mut cfg.disable_error_trapping);
+            ui_kit::checkbox(ui, "No Restart Files (-norst)", &mut cfg.no_restart_files);
+
+            ui.add_space(t.space_4);
+            ui_kit::text(ui, "Post-Processing Converters", ui_kit::Text::Heading("sim_oc_conv"));
+            ui_kit::checkbox(ui, "Convert Anim to VTK", &mut cfg.anim_to_vtk);
+            ui_kit::checkbox(ui, "Convert TH to CSV", &mut cfg.th_to_csv);
+
+            ui.add_space(t.space_4);
+            ui_kit::text(ui, "Rigid Wall & Noise", ui_kit::Text::Heading("sim_oc_rwall"));
+            ui_kit::row(ui, "Wall Offset (mm)", |ui| {
+                ui.add(egui::DragValue::new(&mut cfg.rigid_wall_offset_mm).speed(1.0))
+            });
+            ui_kit::row(ui, "Wall Normal", |ui| {
+                ui.add(egui::DragValue::new(&mut cfg.rigid_wall_normal[0]).speed(0.1).prefix("X "));
+                ui.add(egui::DragValue::new(&mut cfg.rigid_wall_normal[1]).speed(0.1).prefix("Y "));
+                ui.add(egui::DragValue::new(&mut cfg.rigid_wall_normal[2]).speed(0.1).prefix("Z "));
+            });
+            ui_kit::row(ui, "Random Noise (-rxalea)", |ui| {
+                ui.add(egui::DragValue::new(&mut cfg.random_noise).range(0.0..=1.0).speed(1e-4).fixed_decimals(5))
+            });
+            if cfg.random_noise > 0.0 {
+                ui_kit::row(ui, "Noise Seed (-rseed)", |ui| {
+                    ui.add(egui::DragValue::new(&mut cfg.random_seed).speed(1.0))
+                });
+            }
         });
 
         let est = crate::sim::opencourant_solver::courant_stability_estimate(study);

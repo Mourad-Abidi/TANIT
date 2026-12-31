@@ -865,6 +865,7 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
             act("sim.solid_material", "Assign Material…", "solid-material"),
             act("sim.mesh_gmsh", "Mesh with Gmsh…", "mesh-from-shape-by-gmsh"),
             act("sim.solver_cfd", "Open CFD Solver Panel…", "solver-cfd"),
+            act("sim.solver_su2", "Open SU2 Solver (CFD / FEM)…", "solver-cfd"),
             act("sim.solver_opencourant", "Open OpenCourant Panel…", "solver-opencourant"),
             act("sim.run_solver", "Run Solver", "run-solver"),
             act("sim.ctx.duplicate_study", "Duplicate Study", "duplicate").with(json!({"doc_id": doc_id, "study_id": study_id})),
@@ -925,6 +926,7 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
                         vec![
                             act("sim.cfd_setup", "Open CFD Flow Setup…", "cfd-setup"),
                             act("sim.solver_cfd", "Open CFD Solver Panel…", "solver-cfd"),
+                            act("sim.solver_su2", "Open SU2 Solver (CFD / FEM)…", "solver-cfd"),
                             act("sim.run_solver", "Run Solver", "run-solver"),
                         ]
                     } else {

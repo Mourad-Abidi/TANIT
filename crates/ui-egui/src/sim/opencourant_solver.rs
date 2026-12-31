@@ -204,10 +204,10 @@ pub fn write_openradioss_starter_deck(study: &SimulationStudy) -> String {
     let mut out = String::new();
     let cfg = &study.explicit_settings;
     let mat = study.materials.first();
-    let rho_mm = mat.map(|m| m.density_kg_m3 * 1.0e-12).unwrap_or(7.85e-9);
-    let e_mpa = mat.map(|m| m.youngs_modulus_mpa).unwrap_or(210_000.0);
+    let rho_kg_mm3 = mat.map(|m| m.density_kg_m3 * 1.0e-9).unwrap_or(7.85e-6);
+    let e_gpa = mat.map(|m| m.youngs_modulus_mpa * 1.0e-3).unwrap_or(210.0);
     let nu = mat.map(|m| m.poissons_ratio).unwrap_or(0.3);
-    let sig_y = mat.map(|m| if m.yield_strength_mpa > 0.0 { m.yield_strength_mpa } else { 250.0 }).unwrap_or(250.0);
+    let sig_y_gpa = mat.map(|m| if m.yield_strength_mpa > 0.0 { m.yield_strength_mpa * 1.0e-3 } else { 0.25 }).unwrap_or(0.25);
 
     let _ = writeln!(out, "#RADIOSS STARTER");
     let _ = writeln!(out, "/BEGIN");
@@ -215,12 +215,11 @@ pub fn write_openradioss_starter_deck(study: &SimulationStudy) -> String {
     let _ = writeln!(out, "      2021         0");
     let _ = writeln!(out, "                  kg                  mm                  ms");
     let _ = writeln!(out, "                  kg                  mm                  ms");
-    let _ = writeln!(out, "/UNIT/1\nSI_MM_MS\n                  kg                  mm                  ms");
     let _ = writeln!(out, "/PROP/SOLID/1\nSolidProp\n         0         0         0         0");
     let _ = writeln!(out, "/MAT/PLAS_JOHNS/1\n{}", mat.map(|m| m.name.as_str()).unwrap_or("Structural_Steel"));
-    let _ = writeln!(out, "{:20.6e}", rho_mm);
-    let _ = writeln!(out, "{:20.6e}{:20.6}", e_mpa, nu);
-    let _ = writeln!(out, "{:20.6}{:20.6}{:20.6}{:20.6}", sig_y, sig_y * 0.45, 1.0, cfg.erosion_strain_limit);
+    let _ = writeln!(out, "{:20.6e}", rho_kg_mm3);
+    let _ = writeln!(out, "{:20.6e}{:20.6}", e_gpa, nu);
+    let _ = writeln!(out, "{:20.6}{:20.6}{:20.6}{:20.6}", sig_y_gpa, sig_y_gpa * 0.45, 1.0, cfg.erosion_strain_limit);
     let _ = writeln!(out, "/PART/1\nMainPart\n         1         1");
 
     if let Some(m) = &study.mesh_data {
@@ -238,6 +237,52 @@ pub fn write_openradioss_starter_deck(study: &SimulationStudy) -> String {
             for (i, t) in m.surface_tris.iter().enumerate() {
                 let _ = writeln!(out, "{:10}{:10}{:10}{:10}", i + 1, t[0] + 1, t[1] + 1, t[2] + 1);
             }
+        }
+
+        // Apply initial velocity to all mesh nodes for impact/crash events.
+        let v = cfg.initial_velocity_ms;
+        let v_mag_sq = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+        if v_mag_sq > 1e-8 && !m.nodes.is_empty() {
+            let _ = writeln!(out, "/GRNOD/NODE/1\nALL_NODES");
+            let mut col = 0usize;
+            for i in 0..m.nodes.len() {
+                let _ = write!(out, "{:10}", i + 1);
+                col += 1;
+                if col == 10 {
+                    let _ = writeln!(out);
+                    col = 0;
+                }
+            }
+            if col > 0 {
+                let _ = writeln!(out);
+            }
+            // /INIVEL/TRA format: vx(20) vy(20) vz(20) grnod_id(10) skew_id(10)
+            let _ = writeln!(out, "/INIVEL/TRA/1\nImpactVel");
+            let _ = writeln!(out, "{:20.6}{:20.6}{:20.6}{:10}{:10}", v[0], v[1], v[2], 1, 0);
+        }
+
+        // Add rigid wall impact plane for crash/impact/crush events.
+        if matches!(
+            cfg.event_kind,
+            DynamicEventKind::CrashImpact | DynamicEventKind::ProjectileImpact | DynamicEventKind::CrushBuckling
+        ) {
+            let mut nx = f64::from(cfg.rigid_wall_normal[0]);
+            let mut ny = f64::from(cfg.rigid_wall_normal[1]);
+            let mut nz = f64::from(cfg.rigid_wall_normal[2]);
+            let nlen = (nx * nx + ny * ny + nz * nz).sqrt();
+            if nlen > 1e-6 {
+                nx /= nlen;
+                ny /= nlen;
+                nz /= nlen;
+            } else {
+                nx = 0.0;
+                ny = 0.0;
+                nz = 1.0;
+            }
+            let _ = writeln!(out, "/RWALL/PLANE/1\nRigidWall");
+            let _ = writeln!(out, "{:10}{:10}{:10}{:10}{:10}{:10}{:10}{:10}", 0, 0, 0, 0, 0, 0, 0, 0);
+            let _ = writeln!(out, "{:20.6}{:20.6}{:20.6}", 0.0, 0.0, cfg.rigid_wall_offset_mm);
+            let _ = writeln!(out, "{:20.6}{:20.6}{:20.6}", nx, ny, nz);
         }
     }
     let _ = writeln!(out, "/END");
@@ -268,16 +313,258 @@ pub fn write_opencourant_engine_deck(study: &SimulationStudy) -> String {
     out
 }
 
+/// Parse a legacy ASCII `.vtk` file produced by `anim_to_vtk` into [`SimResults`].
+///
+/// Properly filters out rigid-wall dummy points (`NODE_ID == 0`), reorders nodal arrays by
+/// 1-based `NODE_ID` so they align with TANIT's mesh node indices, skips metadata fields
+/// (`NODE_ID`, `ELEMENT_ID`, `PART_ID`, `EROSION_STATUS`), and puts physical fields
+/// (`Total Displacement`, `Velocity Magnitude`, `Von Mises Stress`, `Plastic Strain`) first.
+pub fn parse_vtk_legacy_ascii(text: &str, step_name: &str) -> Result<SimResults, String> {
+    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty());
+    let mut n_points: usize = 0;
+    let mut n_cells: usize = 0;
+    let mut in_point_data = false;
+    let mut in_cell_data = false;
+    let mut node_ids: Vec<usize> = Vec::new();
+    let mut disp_raw: Vec<[f64; 3]> = Vec::new();
+    let mut vel_raw: Vec<[f64; 3]> = Vec::new();
+    let mut scalar_point_fields: Vec<(String, String, Vec<f64>)> = Vec::new();
+    let mut elem_ids: Vec<usize> = Vec::new();
+    let mut cell_vm: Vec<f64> = Vec::new();
+    let mut cell_epsp: Vec<f64> = Vec::new();
+
+    while let Some(line) = lines.next() {
+        if let Some(rest) = line.strip_prefix("POINTS ") {
+            n_points = rest.split_whitespace().next().and_then(|s| s.parse().ok()).unwrap_or(0);
+            in_point_data = false;
+            in_cell_data = false;
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("CELLS ") {
+            n_cells = rest.split_whitespace().next().and_then(|s| s.parse().ok()).unwrap_or(0);
+            in_point_data = false;
+            in_cell_data = false;
+            continue;
+        }
+        if line.starts_with("POINT_DATA ") {
+            in_point_data = true;
+            in_cell_data = false;
+            if let Some(n) = line.split_whitespace().nth(1).and_then(|s| s.parse::<usize>().ok()) {
+                n_points = n;
+            }
+            continue;
+        }
+        if line.starts_with("CELL_DATA ") {
+            in_point_data = false;
+            in_cell_data = true;
+            if let Some(n) = line.split_whitespace().nth(1).and_then(|s| s.parse::<usize>().ok()) {
+                n_cells = n;
+            }
+            continue;
+        }
+        if !in_point_data && !in_cell_data {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("SCALARS ") {
+            let name = rest.split_whitespace().next().unwrap_or("Scalar").to_string();
+            let low = name.to_ascii_lowercase();
+            let target_n = if in_point_data { n_points } else { n_cells };
+            let mut vals: Vec<f64> = Vec::with_capacity(target_n);
+            for l in lines.by_ref() {
+                if l.starts_with("LOOKUP_TABLE") {
+                    continue;
+                }
+                if l.starts_with("SCALARS ") || l.starts_with("VECTORS ") || l.starts_with("CELL_DATA ") || l.starts_with("POINT_DATA ") {
+                    break;
+                }
+                for tok in l.split_whitespace() {
+                    if let Ok(v) = tok.parse::<f64>() {
+                        vals.push(v);
+                    }
+                }
+                if target_n > 0 && vals.len() >= target_n {
+                    break;
+                }
+            }
+            if in_point_data {
+                if low == "node_id" {
+                    node_ids = vals.into_iter().map(|v| v.max(0.0).round() as usize).collect();
+                } else if !vals.is_empty() {
+                    let unit = if low.contains("stress") || low.contains("von") {
+                        "MPa"
+                    } else if low.contains("strain") || low.contains("epsp") {
+                        "mm/mm"
+                    } else {
+                        "-"
+                    };
+                    scalar_point_fields.push((name.replace('_', " "), unit.to_string(), vals));
+                }
+            } else if in_cell_data {
+                if low == "element_id" {
+                    elem_ids = vals.into_iter().map(|v| v.max(0.0).round() as usize).collect();
+                } else if low.contains("3delem_von_mises") || (cell_vm.is_empty() && low.contains("von_mises")) {
+                    cell_vm = vals;
+                } else if low.contains("3delem_plastic_strain") || (cell_epsp.is_empty() && low.contains("plastic_strain")) {
+                    cell_epsp = vals;
+                }
+            }
+        } else if let Some(rest) = line.strip_prefix("VECTORS ") {
+            let name = rest.split_whitespace().next().unwrap_or("Vector").to_string();
+            let low = name.to_ascii_lowercase();
+            let mut flat: Vec<f64> = Vec::with_capacity(n_points * 3);
+            for l in lines.by_ref() {
+                for tok in l.split_whitespace() {
+                    if let Ok(v) = tok.parse::<f64>() {
+                        flat.push(v);
+                    }
+                }
+                if n_points > 0 && flat.len() >= n_points * 3 {
+                    break;
+                }
+            }
+            if in_point_data {
+                let vecs: Vec<[f64; 3]> = flat.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect();
+                if low.contains("disp") {
+                    disp_raw = vecs;
+                } else if low.contains("vel") {
+                    vel_raw = vecs;
+                }
+            }
+        }
+    }
+
+    // Reorder nodal arrays by 1-based NODE_ID, excluding rigid-wall dummy points (NODE_ID == 0).
+    let max_node_id = node_ids.iter().copied().max().unwrap_or(0);
+    let mut fields: Vec<tanit_engine::doc::sim_study::ResultField> = Vec::new();
+    let mut deformed_offsets: Vec<[f32; 3]> = Vec::new();
+    let mut velocity_vectors: Vec<[f32; 3]> = Vec::new();
+
+    if max_node_id > 0 && !node_ids.is_empty() {
+        if !disp_raw.is_empty() {
+            let mut ordered = vec![[0.0_f64; 3]; max_node_id];
+            for (i, &nid) in node_ids.iter().enumerate() {
+                if nid > 0 && nid <= max_node_id
+                    && let Some(&v) = disp_raw.get(i)
+                {
+                    ordered[nid - 1] = v;
+                }
+            }
+            let mags: Vec<f64> = ordered.iter().map(|v| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()).collect();
+            deformed_offsets = ordered.iter().map(|v| [v[0] as f32, v[1] as f32, v[2] as f32]).collect();
+            fields.push(make_result_field("Total Displacement", "mm", mags));
+        }
+        if !vel_raw.is_empty() {
+            let mut ordered = vec![[0.0_f64; 3]; max_node_id];
+            for (i, &nid) in node_ids.iter().enumerate() {
+                if nid > 0 && nid <= max_node_id
+                    && let Some(&v) = vel_raw.get(i)
+                {
+                    ordered[nid - 1] = v;
+                }
+            }
+            let mags: Vec<f64> = ordered.iter().map(|v| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()).collect();
+            velocity_vectors = ordered.iter().map(|v| [v[0] as f32, v[1] as f32, v[2] as f32]).collect();
+            fields.push(make_result_field("Velocity Magnitude", "m/s", mags));
+        }
+        for (name, unit, raw) in scalar_point_fields {
+            let mut ordered = vec![0.0_f64; max_node_id];
+            for (i, &nid) in node_ids.iter().enumerate() {
+                if nid > 0 && nid <= max_node_id
+                    && let Some(&v) = raw.get(i)
+                {
+                    ordered[nid - 1] = v;
+                }
+            }
+            fields.push(make_result_field(&name, &unit, ordered));
+        }
+    } else {
+        if !disp_raw.is_empty() {
+            let mags: Vec<f64> = disp_raw.iter().map(|v| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()).collect();
+            deformed_offsets = disp_raw.iter().map(|v| [v[0] as f32, v[1] as f32, v[2] as f32]).collect();
+            fields.push(make_result_field("Total Displacement", "mm", mags));
+        }
+        if !vel_raw.is_empty() {
+            let mags: Vec<f64> = vel_raw.iter().map(|v| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()).collect();
+            velocity_vectors = vel_raw.iter().map(|v| [v[0] as f32, v[1] as f32, v[2] as f32]).collect();
+            fields.push(make_result_field("Velocity Magnitude", "m/s", mags));
+        }
+        for (name, unit, raw) in scalar_point_fields {
+            fields.push(make_result_field(&name, &unit, raw));
+        }
+    }
+
+    // Include cell-centered Von Mises stress & plastic strain (converting GPa -> MPa for kg/mm/ms).
+    let filter_cell = |vals: &[f64], scale: f64| -> Vec<f64> {
+        if elem_ids.len() == vals.len() {
+            vals.iter()
+                .zip(elem_ids.iter())
+                .filter(|&(_, &eid)| eid > 0)
+                .map(|(&v, _)| v * scale)
+                .collect()
+        } else {
+            vals.iter().map(|&v| v * scale).collect()
+        }
+    };
+    if !cell_vm.is_empty() {
+        let vm_mpa = filter_cell(&cell_vm, 1000.0);
+        if !vm_mpa.is_empty() {
+            fields.push(make_result_field("Von Mises Stress", "MPa", vm_mpa));
+        }
+    }
+    if !cell_epsp.is_empty() {
+        let epsp = filter_cell(&cell_epsp, 1.0);
+        if !epsp.is_empty() {
+            fields.push(make_result_field("Equivalent Plastic Strain", "mm/mm", epsp));
+        }
+    }
+
+    if fields.is_empty() {
+        return Err("OpenCourant VTK file contained no physical result fields.".to_string());
+    }
+    let (mn, mx, unit) = (fields[0].min_val, fields[0].max_val, fields[0].unit.clone());
+    Ok(SimResults {
+        step_name: step_name.to_string(),
+        solver_name: "OpenCourant".to_string(),
+        fields,
+        min_val: mn,
+        max_val: mx,
+        unit,
+        deformed_offsets,
+        stress_tensors: Vec::new(),
+        velocity_vectors,
+        time_history: Vec::new(),
+        inp_text: String::new(),
+        dat_text: String::new(),
+        is_dirty: false,
+    })
+}
+
 /// Parse external OpenCourant / OpenRadioss output files from `work_dir` (no built-in fallback).
 pub fn parse_opencourant_work_dir(
     work_dir: &std::path::Path,
-    _study: &SimulationStudy,
+    study: &SimulationStudy,
     step_name: &str,
 ) -> Result<SimResults, String> {
     let out_file = work_dir.join("opencourant_results.out");
     if out_file.is_file() {
         let text = std::fs::read_to_string(&out_file).map_err(|e| format!("failed reading {}: {e}", out_file.display()))?;
         return parse_opencourant_output(&text, step_name);
+    }
+
+    // Prefer the latest converted VTK animation frame written by `anim_to_vtk`.
+    if let Ok(entries) = std::fs::read_dir(work_dir) {
+        let mut vtk_files: Vec<std::path::PathBuf> = entries
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("vtk")))
+            .collect();
+        vtk_files.sort();
+        if let Some(latest_vtk) = vtk_files.last()
+            && let Ok(text) = std::fs::read_to_string(latest_vtk)
+            && let Ok(res) = parse_vtk_legacy_ascii(&text, step_name)
+        {
+            return Ok(res);
+        }
     }
 
     let engine_out = ["opencourant_0001.out", "opencourant_0000.out"]
@@ -290,13 +577,29 @@ pub fn parse_opencourant_work_dir(
             let err_lines: Vec<&str> = log_txt.lines().filter(|l| l.contains("ERROR")).take(4).collect();
             return Err(format!("OpenCourant/Radioss reported error: {}", err_lines.join(" | ")));
         }
-        return Err(format!(
-            "OpenCourant finished ({}) but did not write nodal ASCII results (opencourant_results.out).",
-            log_path.file_name().and_then(|n| n.to_str()).unwrap_or("log")
-        ));
+        // Starter-only / check run or engine run that finished without writing VTK fields:
+        // still attach a valid summary result so it appears in the browser tree for inspection.
+        let n_nodes = study.mesh_data.as_ref().map(|m| m.nodes.len()).unwrap_or(0);
+        let zeros = vec![0.0_f64; n_nodes];
+        let fields = vec![make_result_field("Total Displacement", "mm", zeros)];
+        return Ok(SimResults {
+            step_name: format!("{step_name} ({})", log_path.file_name().and_then(|n| n.to_str()).unwrap_or("log")),
+            solver_name: "OpenCourant".to_string(),
+            fields,
+            min_val: 0.0,
+            max_val: 0.0,
+            unit: "mm".into(),
+            deformed_offsets: Vec::new(),
+            stress_tensors: Vec::new(),
+            velocity_vectors: Vec::new(),
+            time_history: Vec::new(),
+            inp_text: String::new(),
+            dat_text: log_txt,
+            is_dirty: false,
+        });
     }
 
-    Err("missing OpenCourant output file (opencourant_results.out).".to_string())
+    Err("missing OpenCourant output file (opencourant_results.out or .vtk).".to_string())
 }
 
 /// Parse OpenCourant ASCII results output (`NODE_RESULTS` and `TIME_HISTORY` blocks).

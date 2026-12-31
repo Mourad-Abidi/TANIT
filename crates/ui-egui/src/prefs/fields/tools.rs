@@ -102,8 +102,10 @@ macro_rules! tools_preferences {
             sim_netgen_path: String = String::new(), PAGE_TOOLS;
             /// Optional executable path override for OpenCourant explicit dynamic solver.
             sim_opencourant_path: String = String::new(), PAGE_TOOLS;
-            /// Optional folder containing solver executables (`ccx`, `ElmerSolver`, `mystran`, `z88r`). Empty uses `<exe_dir>/bin/`, `bin/`, and `PATH`.
+            /// Optional folder containing solver executables (`ccx`, `ElmerSolver`, `mystran`, `z88r`, `SU2_CFD`). Empty uses `<exe_dir>/bin/`, `bin/`, and `PATH`.
             sim_solvers_dir: String = String::new(), PAGE_TOOLS;
+            /// Optional executable path override for SU2 CFD / FEM solver (`SU2_CFD`).
+            sim_su2_path: String = String::new(), PAGE_TOOLS;
             /// Optional executable path override for Z88 (`z88r`).
             sim_z88_path: String = String::new(), PAGE_TOOLS;
             /// Snap points (#5912): wherever a point is picked (Move, Align and Measure so far, #5881),

@@ -20,6 +20,7 @@ pub enum SolverBackend {
     Elmer,
     Cfd,
     OpenCourant,
+    Su2,
 }
 
 impl SolverBackend {
@@ -32,6 +33,7 @@ impl SolverBackend {
             Self::Elmer => "Elmer",
             Self::Cfd => "CFD Solver",
             Self::OpenCourant => "OpenCourant",
+            Self::Su2 => "SU2",
         }
     }
 
@@ -43,6 +45,7 @@ impl SolverBackend {
             Self::Elmer => "sim.solver_elmer",
             Self::Cfd => "sim.solver_cfd",
             Self::OpenCourant => "sim.solver_opencourant",
+            Self::Su2 => "sim.solver_su2",
         }
     }
 
@@ -63,6 +66,7 @@ impl SolverBackend {
                 "starter_win64",
                 "starter_macos",
             ],
+            Self::Su2 => &["SU2_CFD", "su2_cfd", "su2"],
         }
     }
 
@@ -76,6 +80,7 @@ impl SolverBackend {
             Self::Elmer => "case.sif",
             Self::Cfd => "system/controlDict",
             Self::OpenCourant => "opencourant_0000.rad",
+            Self::Su2 => "su2_job.cfg",
         }
     }
 }
@@ -1273,7 +1278,13 @@ impl CliPhysicsSolver {
             search_dirs.push(std::path::PathBuf::from(dir_override));
         }
         if let Some(exe_bin) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("bin"))) {
+            if backend == SolverBackend::OpenCourant {
+                search_dirs.push(exe_bin.join("OpenCourant").join("exec"));
+            }
             search_dirs.push(exe_bin);
+        }
+        if backend == SolverBackend::OpenCourant {
+            search_dirs.push(std::path::PathBuf::from("bin").join("OpenCourant").join("exec"));
         }
         search_dirs.push(std::path::PathBuf::from("bin"));
         if backend == SolverBackend::Cfd {
@@ -1341,9 +1352,68 @@ impl CliPhysicsSolver {
                 let _ = write("opencourant_0001.rad", &crate::sim::opencourant_solver::write_opencourant_engine_deck(study))?;
                 write("opencourant_0000.rad", &crate::sim::opencourant_solver::write_opencourant_deck(study))
             }
+            SolverBackend::Su2 => {
+                let _ = write("su2_mesh.su2", &write_su2_mesh(study))?;
+                write("su2_job.cfg", &write_su2_cfg(study))
+            }
             SolverBackend::Mock => write("study.json", "{}"),
         }
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn opencourant_env_vars(binary: &std::path::Path, num_threads: u32) -> Vec<(String, String)> {
+    let Some(root) = binary.parent().and_then(|dir| {
+        if dir.file_name().is_some_and(|n| n.eq_ignore_ascii_case("exec")) {
+            dir.parent()
+        } else {
+            Some(dir)
+        }
+    }) else {
+        return Vec::new();
+    };
+    let mut env_vars = vec![
+        ("OPENRADIOSS_PATH".to_string(), root.display().to_string()),
+        ("RAD_CFG_PATH".to_string(), root.join("hm_cfg_files").display().to_string()),
+        ("OMP_NUM_THREADS".to_string(), num_threads.max(1).to_string()),
+        ("OMP_STACKSIZE".to_string(), "400m".to_string()),
+    ];
+    #[cfg(unix)]
+    {
+        let arch = if cfg!(target_arch = "aarch64") { "linuxa64" } else { "linux64" };
+        let h3d_dir = root.join("extlib").join("h3d").join("lib").join(arch);
+        let hm_dir = root.join("extlib").join("hm_reader").join(arch);
+        env_vars.push(("RAD_H3D_PATH".to_string(), h3d_dir.display().to_string()));
+        let mut ld_parts = vec![h3d_dir.display().to_string(), hm_dir.display().to_string()];
+        if cfg!(target_arch = "aarch64") {
+            ld_parts.push(root.join("extlib").join("ArmFlang_runtime").join(arch).display().to_string());
+        }
+        if let Ok(existing) = std::env::var("LD_LIBRARY_PATH")
+            && !existing.is_empty()
+        {
+            ld_parts.push(existing);
+        }
+        env_vars.push(("LD_LIBRARY_PATH".to_string(), ld_parts.join(":")));
+    }
+    #[cfg(windows)]
+    {
+        let h3d_dir = root.join("extlib").join("h3d").join("lib").join("win64");
+        let hm_dir = root.join("extlib").join("hm_reader").join("win64");
+        let oneapi_dir = root.join("extlib").join("intelOneAPI_runtime").join("win64");
+        env_vars.push(("RAD_H3D_PATH".to_string(), h3d_dir.display().to_string()));
+        let mut path_parts = vec![
+            h3d_dir.display().to_string(),
+            hm_dir.display().to_string(),
+            oneapi_dir.display().to_string(),
+        ];
+        if let Ok(existing) = std::env::var("PATH")
+            && !existing.is_empty()
+        {
+            path_parts.push(existing);
+        }
+        env_vars.push(("PATH".to_string(), path_parts.join(";")));
+    }
+    env_vars
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -1355,11 +1425,27 @@ fn run_subprocess_with_logs(
     label: &str,
     on_progress: &(dyn Fn(f32, &str) + Send),
 ) -> Result<(String, String), String> {
+    run_subprocess_with_env(binary, args, work_dir, &[], pid_slot, label, on_progress)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn run_subprocess_with_env(
+    binary: &std::path::Path,
+    args: &[&str],
+    work_dir: &std::path::Path,
+    extra_env: &[(String, String)],
+    pid_slot: &std::sync::Arc<std::sync::Mutex<Option<u32>>>,
+    label: &str,
+    on_progress: &(dyn Fn(f32, &str) + Send),
+) -> Result<(String, String), String> {
     let mut cmd = std::process::Command::new(binary);
     cmd.args(args)
         .current_dir(work_dir)
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
+    for (k, v) in extra_env {
+        cmd.env(k, v);
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -1477,42 +1563,163 @@ impl PhysicsSolver for CliPhysicsSolver {
             SolverBackend::Z88 => run_subprocess_with_logs(&binary, &["-t", "-sorcg"], &work_dir, &self.pid_slot, self.backend.label(), &*on_progress),
             SolverBackend::Elmer => run_subprocess_with_logs(&binary, &["case.sif"], &work_dir, &self.pid_slot, self.backend.label(), &*on_progress),
             SolverBackend::Cfd => run_subprocess_with_logs(&binary, &["-case", "."], &work_dir, &self.pid_slot, self.backend.label(), &*on_progress),
+            SolverBackend::Su2 => run_subprocess_with_logs(&binary, &["su2_job.cfg"], &work_dir, &self.pid_slot, self.backend.label(), &*on_progress),
             SolverBackend::OpenCourant => {
                 if bin_name.contains("starter") || bin_name.contains("openradioss") {
-                    let (mut out1, err1) = run_subprocess_with_logs(
-                        &binary,
-                        &["-i", "opencourant_0000.rad"],
+                    let cfg = &study.explicit_settings;
+                    let nt = cfg.num_threads.max(1);
+                    let np = cfg.num_domains.max(1);
+                    let extra_env = opencourant_env_vars(&binary, nt);
+
+                    let starter_bin = if cfg.single_precision {
+                        binary
+                            .parent()
+                            .and_then(|dir| {
+                                ["starter_linux64_gf_sp", "starter_win64_sp.exe", "starter_macos_sp"]
+                                    .iter()
+                                    .map(|name| dir.join(name))
+                                    .find(|p| p.is_file())
+                            })
+                            .unwrap_or_else(|| binary.clone())
+                    } else {
+                        binary.clone()
+                    };
+
+                    let nt_s = nt.to_string();
+                    let np_s = np.to_string();
+                    let noise_s = format!("{}", cfg.random_noise);
+                    let seed_s = format!("{}", cfg.random_seed);
+                    let mut starter_args: Vec<&str> = vec!["-i", "opencourant_0000.rad", "-nt", &nt_s, "-np", &np_s];
+                    if cfg.starter_only {
+                        starter_args.push("-check");
+                    }
+                    if cfg.disable_error_trapping {
+                        starter_args.push("-notrap");
+                    }
+                    if cfg.random_noise > 0.0 {
+                        starter_args.push("-rxalea");
+                        starter_args.push(&noise_s);
+                        if cfg.random_seed != 0.0 {
+                            starter_args.push("-rseed");
+                            starter_args.push(&seed_s);
+                        }
+                    }
+
+                    let (mut out1, mut err1) = run_subprocess_with_env(
+                        &starter_bin,
+                        &starter_args,
                         &work_dir,
+                        &extra_env,
                         &self.pid_slot,
                         "OpenCourant Starter",
                         &*on_progress,
                     )?;
-                    let engine_bin = binary.parent().and_then(|dir| {
-                        ["engine_linux64_gf", "engine_linux64_gf_ompi", "engine_win64.exe", "engine_macos", "openradioss_engine"]
-                            .iter()
-                            .map(|name| dir.join(name))
-                            .find(|p| p.is_file())
-                    });
+                    let engine_bin = if cfg.starter_only {
+                        None
+                    } else {
+                        binary.parent().and_then(|dir| {
+                            let names: &[&str] = if cfg.single_precision {
+                                &[
+                                    "engine_linux64_gf_sp",
+                                    "engine_linux64_gf_ompi_sp",
+                                    "engine_linux64_gf",
+                                    "engine_win64_sp.exe",
+                                    "engine_win64.exe",
+                                    "engine_macos",
+                                    "openradioss_engine",
+                                ]
+                            } else {
+                                &[
+                                    "engine_linux64_gf",
+                                    "engine_linux64_gf_ompi",
+                                    "engine_win64.exe",
+                                    "engine_macos",
+                                    "openradioss_engine",
+                                ]
+                            };
+                            names.iter().map(|name| dir.join(name)).find(|p| p.is_file())
+                        })
+                    };
                     if let Some(eng) = engine_bin {
-                        let (out2, err2) = run_subprocess_with_logs(
+                        let mut eng_args: Vec<&str> = vec!["-i", "opencourant_0001.rad", "-nt", &nt_s];
+                        if cfg.disable_error_trapping {
+                            eng_args.push("-notrap");
+                        }
+                        if cfg.no_restart_files {
+                            eng_args.push("-norst");
+                        }
+                        let (out2, err2) = run_subprocess_with_env(
                             &eng,
-                            &["-i", "opencourant_0001.rad"],
+                            &eng_args,
                             &work_dir,
+                            &extra_env,
                             &self.pid_slot,
                             "OpenCourant Engine",
                             &*on_progress,
                         )?;
                         out1.push('\n');
                         out1.push_str(&out2);
-                        Ok((out1, format!("{err1}\n{err2}")))
-                    } else {
-                        Ok((out1, err1))
+                        err1.push('\n');
+                        err1.push_str(&err2);
                     }
+                    if !cfg.starter_only
+                        && let Some(conv) = binary.parent().and_then(|dir| {
+                            ["anim_to_vtk_linux64_gf", "anim_to_vtk_win64.exe"]
+                                .iter()
+                                .map(|n| dir.join(n))
+                                .find(|p| p.is_file())
+                        })
+                        && let Ok(entries) = std::fs::read_dir(&work_dir)
+                    {
+                        for entry in entries.flatten() {
+                            let fname = entry.file_name().to_string_lossy().to_string();
+                            if fname.starts_with("opencourantA") && !fname.ends_with(".vtk")
+                                && let Ok((vtk_out, _)) = run_subprocess_with_env(
+                                    &conv,
+                                    &[&fname],
+                                    &work_dir,
+                                    &extra_env,
+                                    &self.pid_slot,
+                                    "OpenCourant Anim->VTK",
+                                    &*on_progress,
+                                )
+                            {
+                                let _ = std::fs::write(work_dir.join(format!("{fname}.vtk")), vtk_out);
+                            }
+                        }
+                    }
+                    if !cfg.starter_only
+                        && let Some(conv) = binary.parent().and_then(|dir| {
+                            ["th_to_csv_linux64_gf", "th_to_csv_win64.exe"]
+                                .iter()
+                                .map(|n| dir.join(n))
+                                .find(|p| p.is_file())
+                        })
+                        && let Ok(entries) = std::fs::read_dir(&work_dir)
+                    {
+                        for entry in entries.flatten() {
+                            let fname = entry.file_name().to_string_lossy().to_string();
+                            if fname.starts_with("opencourantT") && !fname.ends_with(".csv") {
+                                let _ = run_subprocess_with_env(
+                                    &conv,
+                                    &[&fname],
+                                    &work_dir,
+                                    &extra_env,
+                                    &self.pid_slot,
+                                    "OpenCourant TH->CSV",
+                                    &*on_progress,
+                                );
+                            }
+                        }
+                    }
+                    Ok((out1, err1))
                 } else {
-                    run_subprocess_with_logs(
+                    let extra_env = opencourant_env_vars(&binary, study.explicit_settings.num_threads.max(1));
+                    run_subprocess_with_env(
                         &binary,
                         &["opencourant_0000.rad"],
                         &work_dir,
+                        &extra_env,
                         &self.pid_slot,
                         self.backend.label(),
                         &*on_progress,
@@ -1603,9 +1810,158 @@ impl PhysicsSolver for CliPhysicsSolver {
                 r.dat_text = combined_log;
                 r
             }),
+            SolverBackend::Su2 => parse_su2_work_dir(&work_dir, study, step_name).map(|mut r| {
+                r.inp_text = inp_text;
+                r.dat_text = combined_log;
+                r
+            }),
             SolverBackend::Mock => MockPhysicsSolver.solve(study, on_progress),
         };
         let _ = std::fs::remove_dir_all(&work_dir);
         parsed
     }
+}
+
+/// Write an SU2 ASCII mesh (`su2_mesh.su2`) from the study's tetrahedral or surface triangle mesh.
+pub fn write_su2_mesh(study: &SimulationStudy) -> String {
+    let mut out = String::new();
+    let _ = writeln!(out, "NDIME= 3");
+    let Some(m) = &study.mesh_data else {
+        let _ = writeln!(out, "NELEM= 0\nNPOIN= 0\nNMARK= 0");
+        return out;
+    };
+    if !m.tetrahedra.is_empty() {
+        let _ = writeln!(out, "NELEM= {}", m.tetrahedra.len());
+        for (idx, t) in m.tetrahedra.iter().enumerate() {
+            // VTK_TETRA = 10
+            let _ = writeln!(out, "10 {} {} {} {} {}", t[0], t[1], t[2], t[3], idx);
+        }
+    } else {
+        let _ = writeln!(out, "NELEM= {}", m.surface_tris.len());
+        for (idx, t) in m.surface_tris.iter().enumerate() {
+            // VTK_TRIANGLE = 5
+            let _ = writeln!(out, "5 {} {} {} {}", t[0], t[1], t[2], idx);
+        }
+    }
+    let _ = writeln!(out, "NPOIN= {}", m.nodes.len());
+    for (idx, n) in m.nodes.iter().enumerate() {
+        let _ = writeln!(out, "{:.8} {:.8} {:.8} {}", n[0], n[1], n[2], idx);
+    }
+    let _ = writeln!(out, "NMARK= 1");
+    let _ = writeln!(out, "MARKER_TAG= boundary");
+    let _ = writeln!(out, "MARKER_ELEMS= {}", m.surface_tris.len());
+    for t in &m.surface_tris {
+        let _ = writeln!(out, "5 {} {} {}", t[0], t[1], t[2]);
+    }
+    out
+}
+
+/// Write an SU2 solver configuration (`su2_job.cfg`) for either CFD (`INC_RANS` / `RANS`)
+/// or structural FEM (`ELASTICITY`).
+pub fn write_su2_cfg(study: &SimulationStudy) -> String {
+    let mut out = String::new();
+    let is_cfd = study.workspace == tanit_engine::doc::sim_study::SimWorkspace::CFD;
+    let _ = writeln!(out, "% TANIT auto-generated SU2 configuration");
+    if is_cfd {
+        let cfg = &study.cfd_settings;
+        let _ = writeln!(out, "SOLVER= INC_NAVIER_STOKES");
+        let _ = writeln!(out, "KIND_TURB_MODEL= {}", match cfg.turbulence_model {
+            tanit_engine::doc::sim_study::CfdTurbulenceModel::Laminar => "NONE",
+            _ => "SST",
+        });
+        let _ = writeln!(out, "INC_DENSITY_INIT= {:.6}", cfg.fluid.density_kg_m3.max(0.01));
+        let _ = writeln!(out, "VISCOSITY_MODEL= CONSTANT_VISCOSITY");
+        let _ = writeln!(out, "MU_CONSTANT= {:.6e}", cfg.fluid.dynamic_viscosity_pa_s.max(1e-7));
+        let _ = writeln!(out, "INC_VELOCITY_INIT= ( {:.4}, {:.4}, {:.4} )", cfg.reference_velocity_ms[0], cfg.reference_velocity_ms[1], cfg.reference_velocity_ms[2]);
+        let _ = writeln!(out, "ITER= {}", cfg.max_iterations.max(25));
+    } else {
+        let mat = study.materials.first();
+        let e_pa = mat.map(|m| m.youngs_modulus_mpa.max(1.0) * 1.0e6).unwrap_or(210.0e9);
+        let nu = mat.map(|m| m.poissons_ratio.clamp(0.0, 0.49)).unwrap_or(0.3);
+        let rho = mat.map(|m| m.density_kg_m3.max(1.0)).unwrap_or(7850.0);
+        let _ = writeln!(out, "SOLVER= ELASTICITY");
+        let _ = writeln!(out, "GEOMETRIC_CONDITIONS= SMALL_DEFORMATIONS");
+        let _ = writeln!(out, "MATERIAL_MODEL= LINEAR_ELASTIC");
+        let _ = writeln!(out, "ELASTICITY_MODULUS= {:.4e}", e_pa);
+        let _ = writeln!(out, "POISSON_RATIO= {:.4}", nu);
+        let _ = writeln!(out, "MATERIAL_DENSITY= {:.4}", rho);
+    }
+    let _ = writeln!(out, "MESH_FILENAME= su2_mesh.su2");
+    let _ = writeln!(out, "MESH_FORMAT= SU2");
+    let _ = writeln!(out, "OUTPUT_FILES= (RESTART_ASCII, PARAVIEW_ASCII)");
+    let _ = writeln!(out, "RESTART_FILENAME= su2_restart.csv");
+    let _ = writeln!(out, "VOLUME_FILENAME= su2_flow");
+    let _ = writeln!(out, "TABULAR_FORMAT= CSV");
+    out
+}
+
+/// Parse SU2 restart/flow CSV output (`su2_restart.csv` or `su2_flow.vtu`) from `work_dir`.
+pub fn parse_su2_work_dir(
+    work_dir: &std::path::Path,
+    study: &SimulationStudy,
+    step_name: &str,
+) -> Result<SimResults, String> {
+    let csv_path = work_dir.join("su2_restart.csv");
+    if csv_path.is_file() {
+        let text = std::fs::read_to_string(&csv_path).map_err(|e| format!("failed reading {}: {e}", csv_path.display()))?;
+        let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty());
+        if let Some(header_line) = lines.next() {
+            let headers: Vec<String> = header_line.split(',').map(|h| h.trim().trim_matches('"').to_string()).collect();
+            let mut cols: Vec<Vec<f64>> = vec![Vec::new(); headers.len()];
+            for row in lines {
+                let vals: Vec<f64> = row.split(',').filter_map(|s| s.trim().parse().ok()).collect();
+                if vals.len() == headers.len() {
+                    for (i, v) in vals.into_iter().enumerate() {
+                        cols[i].push(v);
+                    }
+                }
+            }
+            let mut fields = Vec::new();
+            for (name, data) in headers.iter().zip(cols.into_iter()) {
+                let low = name.to_ascii_lowercase();
+                if data.is_empty() || low == "pointid" || low == "x" || low == "y" || low == "z" {
+                    continue;
+                }
+                let unit = if low.contains("pressure") {
+                    "Pa"
+                } else if low.contains("stress") {
+                    "MPa"
+                } else if low.contains("disp") {
+                    "mm"
+                } else if low.contains("vel") || low.contains("momentum") {
+                    "m/s"
+                } else {
+                    "-"
+                };
+                fields.push(make_result_field(name, unit, data));
+            }
+            if !fields.is_empty() {
+                let (mn, mx, unit) = (fields[0].min_val, fields[0].max_val, fields[0].unit.clone());
+                return Ok(SimResults {
+                    step_name: step_name.to_string(),
+                    solver_name: "SU2".to_string(),
+                    fields,
+                    min_val: mn,
+                    max_val: mx,
+                    unit,
+                    deformed_offsets: Vec::new(),
+                    stress_tensors: Vec::new(),
+                    velocity_vectors: Vec::new(),
+                    time_history: Vec::new(),
+                    inp_text: String::new(),
+                    dat_text: String::new(),
+                    is_dirty: false,
+                });
+            }
+        }
+    }
+    let vtu_path = work_dir.join("su2_flow.vtu");
+    if vtu_path.is_file() {
+        let text = std::fs::read_to_string(&vtu_path).map_err(|e| format!("failed reading {}: {e}", vtu_path.display()))?;
+        let mut r = parse_elmer_vtu(&text, step_name)?;
+        r.solver_name = "SU2".to_string();
+        return Ok(r);
+    }
+    let _ = study;
+    Err("missing SU2 output file (su2_restart.csv or su2_flow.vtu).".to_string())
 }

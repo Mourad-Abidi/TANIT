@@ -24,16 +24,68 @@ use crate::workspace::SimWorkspace as UiSimWorkspace;
 pub use mesher::{MeshBackend, MeshEngine, MeshParams};
 pub use solver::{MockPhysicsSolver, PhysicsSolver, SolverBackend};
 
-/// Job-control state for tracking running external or mock solver executions.
-#[derive(Clone, Debug, Default)]
+/// Kind of background simulation job currently executing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SimJobKind {
+    Mesh,
+    Solve,
+}
+
+/// Final outcome emitted by a background mesh or solver worker thread.
+#[cfg(not(target_arch = "wasm32"))]
+pub enum SimJobOutcome {
+    MeshDone {
+        mesh: tanit_engine::doc::sim_study::SimMesh,
+    },
+    SolveDone {
+        results: tanit_engine::doc::sim_study::SimResults,
+    },
+    Failed(String),
+}
+
+/// Streaming event sent from a background mesh or solver worker thread.
+#[cfg(not(target_arch = "wasm32"))]
+pub enum SimJobEvent {
+    Progress { progress: f32, line: String },
+    Done(SimJobOutcome),
+}
+
+/// Job-control state for tracking running external or mock mesher/solver executions.
+#[derive(Clone, Default)]
 pub struct SimJobControl {
     pub running: bool,
     pub paused: bool,
+    pub kind: Option<SimJobKind>,
+    pub label: String,
     pub progress: f32,
     pub stage: String,
     pub console_log: Vec<String>,
+    pub elapsed_secs: f32,
+    pub eta_secs: Option<f32>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub started_at: Option<std::time::Instant>,
     #[cfg(not(target_arch = "wasm32"))]
     pub active_pid: Arc<Mutex<Option<u32>>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub cancel_flag: Arc<std::sync::atomic::AtomicBool>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub rx: Option<Arc<Mutex<std::sync::mpsc::Receiver<SimJobEvent>>>>,
+}
+
+impl std::fmt::Debug for SimJobControl {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SimJobControl")
+            .field("running", &self.running)
+            .field("paused", &self.paused)
+            .field("kind", &self.kind)
+            .field("label", &self.label)
+            .field("progress", &self.progress)
+            .field("stage", &self.stage)
+            .field("elapsed_secs", &self.elapsed_secs)
+            .field("eta_secs", &self.eta_secs)
+            .field("log_lines", &self.console_log.len())
+            .finish()
+    }
 }
 
 impl SimJobControl {
@@ -41,31 +93,94 @@ impl SimJobControl {
         self.progress = progress.clamp(0.0, 1.0);
         self.stage = message.to_string();
         self.console_log.push(format!("[{:3.0}%] {message}", self.progress * 100.0));
-        if self.console_log.len() > 200 {
-            let drain = self.console_log.len() - 200;
+        if self.console_log.len() > 500 {
+            let drain = self.console_log.len() - 500;
             self.console_log.drain(0..drain);
         }
     }
 
-    pub fn cancel(&mut self) -> bool {
+    pub fn begin(&mut self, kind: SimJobKind, label: &str) {
+        self.running = true;
+        self.paused = false;
+        self.kind = Some(kind);
+        self.label = label.to_string();
+        self.progress = 0.02;
+        self.stage = format!("Starting {label}...");
+        self.console_log.clear();
+        self.elapsed_secs = 0.0;
+        self.eta_secs = None;
         #[cfg(not(target_arch = "wasm32"))]
-        let killed_pid = self.active_pid.lock().ok().and_then(|mut guard| guard.take());
+        {
+            self.started_at = Some(std::time::Instant::now());
+            self.cancel_flag.store(false, std::sync::atomic::Ordering::Relaxed);
+        }
+        self.record(0.02, &format!("Starting {label}..."));
+    }
+
+    pub fn update_eta(&mut self) {
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(pid) = killed_pid {
-            #[cfg(unix)]
-            let _ = std::process::Command::new("kill").arg("-TERM").arg(pid.to_string()).status();
-            self.running = false;
-            self.paused = false;
-            self.record(0.0, &format!("Cancelled solver process (PID {pid})."));
-            return true;
+        if let Some(started) = self.started_at {
+            self.elapsed_secs = started.elapsed().as_secs_f32();
+        }
+        if self.progress > 0.05 && self.progress < 0.99 && self.elapsed_secs > 0.5 {
+            self.eta_secs = Some((self.elapsed_secs * (1.0 - self.progress) / self.progress).max(0.0));
+        } else {
+            self.eta_secs = None;
+        }
+    }
+
+    pub fn terminate_process(&mut self, force: bool) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.cancel_flag.store(true, std::sync::atomic::Ordering::Relaxed);
+            let killed_pid = self.active_pid.lock().ok().and_then(|mut guard| guard.take());
+            if let Some(pid) = killed_pid {
+                #[cfg(unix)]
+                {
+                    let sig = if force { "-KILL" } else { "-TERM" };
+                    let _ = std::process::Command::new("kill").arg(sig).arg(pid.to_string()).status();
+                }
+                #[cfg(windows)]
+                {
+                    let mut cmd = std::process::Command::new("taskkill");
+                    cmd.args(["/PID", &pid.to_string(), "/T"]);
+                    if force {
+                        cmd.arg("/F");
+                    }
+                    let _ = cmd.status();
+                }
+                let action = if force { "Killed" } else { "Stopped" };
+                self.running = false;
+                self.paused = false;
+                self.eta_secs = None;
+                self.rx = None;
+                self.started_at = None;
+                self.record(0.0, &format!("{action} process (PID {pid})."));
+                return true;
+            }
         }
         if self.running {
+            let action = if force { "Killed" } else { "Cancelled" };
             self.running = false;
             self.paused = false;
-            self.record(0.0, "Cancelled solver job.");
+            self.eta_secs = None;
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                self.rx = None;
+                self.started_at = None;
+            }
+            self.record(0.0, &format!("{action} job."));
             return true;
         }
         false
+    }
+
+    pub fn cancel(&mut self) -> bool {
+        self.terminate_process(false)
+    }
+
+    pub fn force_kill(&mut self) -> bool {
+        self.terminate_process(true)
     }
 }
 
@@ -316,6 +431,10 @@ pub struct SimState {
     pub cfd_fluid_idx: usize,
     /// Dismissed flag for the bottom-right "Geometry Updated / Out of Date" floating toast in SIM.
     pub stale_notice_dismissed: bool,
+    /// User-resized width for the docked simulation task panel (`0.0` = default per panel).
+    pub panel_width: f32,
+    /// User-resized height for the live streaming log area inside the simulation task panel.
+    pub panel_log_height: f32,
 }
 
 impl Default for SimState {
@@ -372,6 +491,8 @@ impl Default for SimState {
             solver_data_search: String::new(),
             cfd_fluid_idx: 0,
             stale_notice_dismissed: false,
+            panel_width: 0.0,
+            panel_log_height: 240.0,
         }
     }
 }
@@ -1539,6 +1660,293 @@ pub fn include_parts_from_viewport_selection(app: &mut SolveApp) -> usize {
     count
 }
 
+/// Hide every CAD body linked & included in the active study so the generated mesh is displayed
+/// cleanly in place of the solid geometry.
+fn hide_meshed_bodies(app: &mut SolveApp) {
+    let names: Vec<String> = active_study_mut(app)
+        .map(|s| s.cad_links.iter().filter(|l| l.included && !l.body_name.is_empty()).map(|l| l.body_name.clone()).collect())
+        .unwrap_or_default();
+    for name in names {
+        let _ = app.run("browser.visibility", serde_json::json!({ "body": name, "visible": false }));
+    }
+    app.sim.show_mesh_wireframe = true;
+    app.sim.solid_mesh_display = true;
+}
+
+/// Poll an in-flight background mesh or solver job, streaming log lines, updating ETA, and
+/// applying completed results without blocking the window thread.
+pub fn poll_background_job(app: &mut SolveApp, ctx: &egui::Context) {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        if !app.sim.job.running {
+            return;
+        }
+        app.sim.job.update_eta();
+
+        let mut events = Vec::new();
+        let mut disconnected = false;
+        if let Some(rx_arc) = app.sim.job.rx.as_ref()
+            && let Ok(rx) = rx_arc.lock()
+        {
+            loop {
+                match rx.try_recv() {
+                    Ok(ev) => events.push(ev),
+                    Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                        disconnected = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        let mut finished = false;
+        for ev in events {
+            match ev {
+                SimJobEvent::Progress { progress, line } => {
+                    app.sim.job.record(progress, &line);
+                    app.sim.job.update_eta();
+                }
+                SimJobEvent::Done(outcome) => {
+                    finished = true;
+                    app.sim.job.running = false;
+                    app.sim.job.rx = None;
+                    app.sim.job.started_at = None;
+                    app.sim.job.eta_secs = None;
+                    match outcome {
+                        SimJobOutcome::MeshDone { mesh } => {
+                            let (nodes, elems) = (mesh.node_count, mesh.element_count);
+                            let backend_label = mesh.backend.clone();
+                            if let Some(study) = active_study_mut(app) {
+                                study.mesh_data = Some(mesh);
+                                for link in &mut study.cad_links {
+                                    if link.included {
+                                        link.is_dirty = false;
+                                    }
+                                }
+                                study.refresh_status();
+                            }
+                            hide_meshed_bodies(app);
+                            app.sim.stale_notice_dismissed = true;
+                            app.sim.job.record(1.0, &format!("Meshed with {backend_label}: {nodes} nodes, {elems} elements."));
+                            app.set_status(format!("Meshed ({nodes} nodes, {elems} elements) [{backend_label}]"), false);
+                        }
+                        SimJobOutcome::SolveDone { results } => {
+                            let summary = format!(
+                                "{} solved: {:.2}–{:.2} {} ({})",
+                                results.solver_name, results.min_val, results.max_val, results.unit, results.step_name
+                            );
+                            let first_field = results.fields.first().map(|f| f.name.clone());
+                            if let Some(study) = active_study_mut(app) {
+                                study.results = Some(results);
+                                study.refresh_status();
+                            }
+                            app.sim.show_results_contour = true;
+                            app.sim.active_result_field = first_field;
+                            app.sim.stale_notice_dismissed = true;
+                            app.ui.tab = "SIM RESULTS".to_string();
+                            app.sim.job.record(1.0, &summary);
+                            app.set_status(summary, false);
+                        }
+                        SimJobOutcome::Failed(err) => {
+                            app.sim.job.record(app.sim.job.progress, &format!("Error: {err}"));
+                            app.set_status(err, true);
+                        }
+                    }
+                }
+            }
+        }
+
+        if !finished && disconnected {
+            app.sim.job.running = false;
+            app.sim.job.rx = None;
+            app.sim.job.started_at = None;
+            app.sim.job.eta_secs = None;
+        }
+        if app.sim.job.running {
+            ctx.request_repaint_after(std::time::Duration::from_millis(80));
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    let _ = (app, ctx);
+}
+
+/// Start a non-blocking mesh generation job on a background thread so the app stays responsive.
+pub fn start_mesh_job(app: &mut SolveApp, backend: MeshBackend) -> Result<(), String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        return generate_mesh(app, backend);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        if app.sim.job.running {
+            return Err("A simulation job is already running. Stop or Kill it first.".to_string());
+        }
+        app.sim.mesher_backend = backend;
+        let (fresh_links, fresh_surfaces) = collect_visible_cad_bodies(app);
+        if !fresh_surfaces.is_empty() {
+            app.sim.body_surfaces = fresh_surfaces;
+        }
+        if let Some(study) = active_study_mut(app)
+            && !fresh_links.is_empty()
+        {
+            for fl in fresh_links {
+                if let Some(existing) = study.cad_links.iter_mut().find(|l| l.body_name == fl.body_name) {
+                    existing.bounds = fl.bounds;
+                    existing.geometry_hash = fl.geometry_hash;
+                } else {
+                    study.cad_links.push(fl);
+                }
+            }
+        }
+
+        let params = app.sim.mesh_params.clone();
+        let (study_id, bodies) = {
+            let Some(study) = active_study_mut(app) else {
+                return Err("No active simulation study. Click New Analysis first.".to_string());
+            };
+            let included: Vec<CadBodyLink> = study.cad_links.iter().filter(|l| l.included).cloned().collect();
+            if included.is_empty() && !study.cad_links.is_empty() {
+                return Err("No parts selected to mesh. Check at least one part in the Mesher panel.".to_string());
+            }
+            (study.id.clone(), if included.is_empty() { study.cad_links.clone() } else { included })
+        };
+        let included_surfaces: Vec<mesher::BodySurfaceMesh> = if bodies.is_empty() {
+            app.sim.body_surfaces.clone()
+        } else {
+            app.sim
+                .body_surfaces
+                .iter()
+                .filter(|s| bodies.iter().any(|b| b.body_id == s.body_id || b.body_name == s.body_name))
+                .cloned()
+                .collect()
+        };
+
+        if matches!(backend, MeshBackend::Netgen | MeshBackend::Gmsh) {
+            let work_dir = std::env::temp_dir().join(format!("tanit_sim_{study_id}"));
+            let _ = std::fs::create_dir_all(&work_dir);
+            let step_path = work_dir.join("input.step");
+            if !app.session.doc.features.is_empty() {
+                let body_names: Vec<String> = bodies.iter().map(|b| b.body_name.clone()).collect();
+                let mut export_params = serde_json::json!({ "path": step_path });
+                if !body_names.is_empty() {
+                    export_params["bodies"] = serde_json::json!(body_names);
+                }
+                app.session
+                    .execute("file.export_step", &export_params)
+                    .map_err(|e| format!("STEP export failed before meshing: {e}"))?;
+            }
+        }
+
+        let custom_dir = app.preferences.sim_meshers_dir.clone();
+        let custom_exe = match backend {
+            MeshBackend::Gmsh => app.preferences.sim_gmsh_path.clone(),
+            MeshBackend::Netgen => app.preferences.sim_netgen_path.clone(),
+            MeshBackend::Mock => String::new(),
+        };
+
+        app.sim.job.begin(SimJobKind::Mesh, backend.label());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let pid_slot = Arc::clone(&app.sim.job.active_pid);
+        let cancel_flag = Arc::clone(&app.sim.job.cancel_flag);
+        app.sim.job.rx = Some(Arc::new(Mutex::new(rx)));
+
+        std::thread::spawn(move || {
+            let res = match backend {
+                MeshBackend::Mock => mesher::generate_body_conforming_mesh(&included_surfaces, &bodies, &params, "Body-Conforming"),
+                MeshBackend::Netgen | MeshBackend::Gmsh => {
+                    let cli = mesher::CliMeshEngine { backend, study_id, custom_dir, custom_exe };
+                    cli.generate_mesh_streaming(&bodies, &params, &pid_slot, &cancel_flag, &|frac, line| {
+                        let _ = tx.send(SimJobEvent::Progress {
+                            progress: frac,
+                            line: line.to_string(),
+                        });
+                    })
+                }
+            };
+            let outcome = match res {
+                Ok(mesh) => SimJobOutcome::MeshDone { mesh },
+                Err(err) => SimJobOutcome::Failed(err),
+            };
+            let _ = tx.send(SimJobEvent::Done(outcome));
+        });
+        app.set_status(format!("Generating {} mesh in background...", backend.label()), false);
+        Ok(())
+    }
+}
+
+/// Start a non-blocking physics solver job on a background thread so the app stays responsive.
+pub fn start_solver_job(app: &mut SolveApp, backend: SolverBackend) -> Result<(), String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        return run_solver(app, backend);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        if app.sim.job.running {
+            return Err("A simulation job is already running. Stop or Kill it first.".to_string());
+        }
+        app.sim.solver_backend = backend;
+        let mut assigned_fluid = false;
+        let study_snapshot = {
+            let Some(study) = active_study_mut(app) else {
+                return Err("No active simulation study. Click New Analysis first.".to_string());
+            };
+            if backend == SolverBackend::Cfd && study.materials.is_empty() {
+                let body_ids = study.cad_links.iter().map(|l| l.body_id.clone()).collect();
+                let mat = materials::fluid_to_assignment(&study.cfd_settings.fluid, body_ids);
+                study.assign_material(mat);
+                assigned_fluid = true;
+            }
+            study.clone()
+        };
+        if assigned_fluid {
+            app.sim.highlight_material = false;
+        }
+
+        let custom_dir = app.preferences.sim_solvers_dir.clone();
+        let custom_exe = match backend {
+            SolverBackend::Calculix => app.preferences.sim_calculix_path.clone(),
+            SolverBackend::Elmer => app.preferences.sim_elmer_path.clone(),
+            SolverBackend::Mystran => app.preferences.sim_mystran_path.clone(),
+            SolverBackend::Z88 => app.preferences.sim_z88_path.clone(),
+            SolverBackend::Cfd => app.preferences.sim_cfd_path.clone(),
+            SolverBackend::OpenCourant => app.preferences.sim_opencourant_path.clone(),
+            SolverBackend::Su2 => app.preferences.sim_su2_path.clone(),
+            SolverBackend::Mock => String::new(),
+        };
+
+        app.sim.job.begin(SimJobKind::Solve, backend.label());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let pid_slot = Arc::clone(&app.sim.job.active_pid);
+        app.sim.job.rx = Some(Arc::new(Mutex::new(rx)));
+
+        std::thread::spawn(move || {
+            let tx_prog = tx.clone();
+            let on_progress: Box<dyn Fn(f32, &str) + Send> = Box::new(move |frac, msg| {
+                let _ = tx_prog.send(SimJobEvent::Progress {
+                    progress: frac,
+                    line: msg.to_string(),
+                });
+            });
+            let res = match backend {
+                SolverBackend::Mock => MockPhysicsSolver.solve(&study_snapshot, on_progress),
+                _ => {
+                    let cli = solver::CliPhysicsSolver { backend, pid_slot, custom_dir, custom_exe };
+                    cli.solve(&study_snapshot, on_progress)
+                }
+            };
+            let outcome = match res {
+                Ok(results) => SimJobOutcome::SolveDone { results },
+                Err(err) => SimJobOutcome::Failed(err),
+            };
+            let _ = tx.send(SimJobEvent::Done(outcome));
+        });
+        app.set_status(format!("Solving with {} in background...", backend.label()), false);
+        Ok(())
+    }
+}
+
 /// Invoke the configured [`MeshEngine`] directly on the active study's included parts.
 pub fn generate_mesh(app: &mut SolveApp, backend: MeshBackend) -> Result<(), String> {
     app.sim.mesher_backend = backend;
@@ -1624,7 +2032,7 @@ pub fn generate_mesh(app: &mut SolveApp, backend: MeshBackend) -> Result<(), Str
         }
         study.refresh_status();
     }
-    app.sim.show_mesh_wireframe = true;
+    hide_meshed_bodies(app);
     app.sim.stale_notice_dismissed = true;
     app.sim.job.record(1.0, &format!("Meshed with {backend_label}: {nodes} nodes, {elems} elements."));
     app.set_status(format!("Meshed ({nodes} nodes, {elems} elements) [{backend_label}]"), false);
@@ -1683,6 +2091,16 @@ pub fn run_solver(app: &mut SolveApp, backend: SolverBackend) -> Result<(), Stri
             cli.solve(&study_snapshot, on_progress)
         }
         #[cfg(not(target_arch = "wasm32"))]
+        SolverBackend::Su2 => {
+            let cli = solver::CliPhysicsSolver {
+                backend,
+                pid_slot: Arc::clone(&app.sim.job.active_pid),
+                custom_dir: app.preferences.sim_solvers_dir.clone(),
+                custom_exe: app.preferences.sim_su2_path.clone(),
+            };
+            cli.solve(&study_snapshot, on_progress)
+        }
+        #[cfg(not(target_arch = "wasm32"))]
         SolverBackend::Calculix | SolverBackend::Mystran | SolverBackend::Z88 | SolverBackend::Elmer => {
             let custom_dir = app.preferences.sim_solvers_dir.clone();
             let custom_exe = match backend {
@@ -1690,7 +2108,7 @@ pub fn run_solver(app: &mut SolveApp, backend: SolverBackend) -> Result<(), Stri
                 SolverBackend::Elmer => app.preferences.sim_elmer_path.clone(),
                 SolverBackend::Mystran => app.preferences.sim_mystran_path.clone(),
                 SolverBackend::Z88 => app.preferences.sim_z88_path.clone(),
-                SolverBackend::Mock | SolverBackend::Cfd | SolverBackend::OpenCourant => String::new(),
+                SolverBackend::Mock | SolverBackend::Cfd | SolverBackend::OpenCourant | SolverBackend::Su2 => String::new(),
             };
             let cli = solver::CliPhysicsSolver { backend, pid_slot: Arc::clone(&app.sim.job.active_pid), custom_dir, custom_exe };
             cli.solve(&study_snapshot, on_progress)
@@ -2321,6 +2739,7 @@ fn preferred_solver_for_study(study: &SimulationStudy, fallback: SolverBackend) 
         Some("Z88") => SolverBackend::Z88,
         Some("CFD" | "OpenFOAM") => SolverBackend::Cfd,
         Some("OpenCourant") => SolverBackend::OpenCourant,
+        Some("SU2" | "Su2") => SolverBackend::Su2,
         Some("Preview Solver") => SolverBackend::Mock,
         _ => match fallback {
             SolverBackend::Mock => SolverBackend::Calculix,
@@ -2608,6 +3027,18 @@ pub fn handle_command(app: &mut SolveApp, cmd_id: &str) -> bool {
             app.sim.solver_backend = SolverBackend::OpenCourant;
             app.sim.open_panel = Some(panels::SimTaskPanel::OpenCourant);
             app.set_status("OpenCourant Explicit Dynamics panel ready — configure crash, impact, or blast event.", false);
+            true
+        }
+        "sim.solver_su2" => {
+            app.sim.solver_backend = SolverBackend::Su2;
+            if app.sim_workspace == UiSimWorkspace::Cfd
+                || overlay::active_study(app).is_some_and(|s| s.workspace == DocSimWorkspace::CFD)
+            {
+                app.sim.open_panel = Some(panels::SimTaskPanel::CfdSolver);
+            } else {
+                app.sim.open_panel = Some(panels::SimTaskPanel::Solver);
+            }
+            app.set_status("SU2 solver ready — click Run.", false);
             true
         }
         "sim.run_solver" => {

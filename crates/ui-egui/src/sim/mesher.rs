@@ -22,6 +22,457 @@ pub struct BodySurfaceMesh {
     pub triangles: Vec<[usize; 3]>,
 }
 
+/// Netgen meshing granularity preset (matches Netgen's `Mesh granularity` dropdown).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NetgenGranularity {
+    VeryCoarse,
+    Coarse,
+    #[default]
+    Moderate,
+    Fine,
+    VeryFine,
+    UserDefined,
+}
+
+impl NetgenGranularity {
+    pub const ALL: [Self; 6] = [
+        Self::VeryCoarse,
+        Self::Coarse,
+        Self::Moderate,
+        Self::Fine,
+        Self::VeryFine,
+        Self::UserDefined,
+    ];
+    pub const LABELS: [&'static str; 6] = [
+        "Very Coarse",
+        "Coarse",
+        "Moderate",
+        "Fine",
+        "Very Fine",
+        "User Defined",
+    ];
+
+    pub fn index(self) -> usize {
+        Self::ALL.iter().position(|&g| g == self).unwrap_or(2)
+    }
+
+    pub fn from_index(i: usize) -> Self {
+        Self::ALL.get(i).copied().unwrap_or(Self::Moderate)
+    }
+
+    /// Typical Netgen grading preset (`{0.7, 0.5, 0.3, 0.2, 0.1}`).
+    pub fn grading(self) -> Option<f64> {
+        match self {
+            Self::VeryCoarse => Some(0.7),
+            Self::Coarse => Some(0.5),
+            Self::Moderate => Some(0.3),
+            Self::Fine => Some(0.2),
+            Self::VeryFine => Some(0.1),
+            Self::UserDefined => None,
+        }
+    }
+}
+
+/// Netgen meshing pipeline step (for First Step / Last Step).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NetgenStep {
+    AnalyzeGeometry,
+    MeshEdges,
+    MeshSurface,
+    OptimizeSurface,
+    MeshVolume,
+    #[default]
+    OptimizeVolume,
+}
+
+impl NetgenStep {
+    pub const ALL: [Self; 6] = [
+        Self::AnalyzeGeometry,
+        Self::MeshEdges,
+        Self::MeshSurface,
+        Self::OptimizeSurface,
+        Self::MeshVolume,
+        Self::OptimizeVolume,
+    ];
+    pub const LABELS: [&'static str; 6] = [
+        "Analyze Geometry",
+        "Mesh Edges",
+        "Mesh Surface",
+        "Optimize Surface",
+        "Mesh Volume",
+        "Optimize Volume",
+    ];
+
+    pub fn index(self) -> usize {
+        Self::ALL.iter().position(|&s| s == self).unwrap_or(0)
+    }
+
+    pub fn from_index(i: usize) -> Self {
+        Self::ALL.get(i).copied().unwrap_or(Self::AnalyzeGeometry)
+    }
+}
+
+/// Netgen-specific meshing options (General, Additional, Optimization, Bad elements, Debugger).
+#[derive(Clone, Debug, PartialEq)]
+pub struct NetgenOptions {
+    // General meshing options
+    pub granularity: NetgenGranularity,
+    pub first_step: NetgenStep,
+    pub last_step: NetgenStep,
+    /// `0` = None, `1` = Little, `2` = Moderate, `3` = Much, `4` = More, `5` = Very much.
+    pub print_msg: u8,
+    // Additional meshing options
+    pub separate_thread: bool,
+    pub second_order: bool,
+    pub quad_dominated: bool,
+    pub invert_volume_elements: bool,
+    pub invert_surface_elements: bool,
+    pub auto_z_refinement: bool,
+    pub element_order: u8,
+    pub parallel_meshing: bool,
+    pub num_threads: u32,
+    pub min_mesh_size: f64,
+    pub grading: f64,
+    pub mesh_size_file: String,
+    pub use_local_h: bool,
+    pub delaunay_3d: bool,
+    pub check_overlap: bool,
+    pub check_overlapping_boundary: bool,
+    pub check_chart_boundary: bool,
+    pub curvature_safety: f64,
+    pub segments_per_edge: f64,
+    pub try_hexes: bool,
+    // Optimization settings
+    pub surface_opt_steps: u32,
+    pub volume_opt_steps: u32,
+    pub element_size_weight: f64,
+    pub worst_element_measure: u32,
+    // Bad elements
+    pub bad_element_criterion: f64,
+    // Debugger options
+    pub debug_slow_checks: bool,
+    pub debug_output: bool,
+    pub debug_halt_existing_line: bool,
+    pub debug_halt_overlap: bool,
+    pub debug_halt_success: bool,
+    pub debug_halt_no_success: bool,
+    pub debug_halt_large_qual_class: bool,
+    pub debug_halt_segment: bool,
+    pub debug_halt_segment_p1: u32,
+    pub debug_halt_segment_p2: u32,
+    pub debug_halt_node: bool,
+    pub debug_halt_face: bool,
+    pub debug_halt_face_nr: u32,
+}
+
+impl Default for NetgenOptions {
+    fn default() -> Self {
+        Self {
+            granularity: NetgenGranularity::Moderate,
+            first_step: NetgenStep::AnalyzeGeometry,
+            last_step: NetgenStep::OptimizeVolume,
+            print_msg: 1,
+            separate_thread: true,
+            second_order: false,
+            quad_dominated: false,
+            invert_volume_elements: false,
+            invert_surface_elements: false,
+            auto_z_refinement: false,
+            element_order: 1,
+            parallel_meshing: true,
+            num_threads: 4,
+            min_mesh_size: 0.0,
+            grading: 0.3,
+            mesh_size_file: String::new(),
+            use_local_h: true,
+            delaunay_3d: true,
+            check_overlap: true,
+            check_overlapping_boundary: false,
+            check_chart_boundary: true,
+            curvature_safety: 2.0,
+            segments_per_edge: 1.0,
+            try_hexes: false,
+            surface_opt_steps: 3,
+            volume_opt_steps: 5,
+            element_size_weight: 0.2,
+            worst_element_measure: 2,
+            bad_element_criterion: 175.0,
+            debug_slow_checks: false,
+            debug_output: false,
+            debug_halt_existing_line: false,
+            debug_halt_overlap: false,
+            debug_halt_success: false,
+            debug_halt_no_success: false,
+            debug_halt_large_qual_class: false,
+            debug_halt_segment: false,
+            debug_halt_segment_p1: 0,
+            debug_halt_segment_p2: 0,
+            debug_halt_node: false,
+            debug_halt_face: false,
+            debug_halt_face_nr: 0,
+        }
+    }
+}
+
+impl NetgenOptions {
+    /// Serialize all Netgen meshing and debug options into Netgen's `ng.opt` format.
+    pub fn write_ng_opt(&self, max_mesh_size: f64, order_override: u8) -> String {
+        use std::fmt::Write as _;
+        let b = |v: bool| if v { 1 } else { 0 };
+        let effective_order = self.element_order.max(order_override).clamp(1, 20);
+        let second_order = self.second_order || effective_order >= 2;
+        let mut out = String::new();
+        let _ = writeln!(out, "options.meshsize {}", max_mesh_size.max(1e-6));
+        let _ = writeln!(out, "options.minmeshsize {}", self.min_mesh_size.max(0.0));
+        let _ = writeln!(out, "options.grading {}", self.grading.clamp(0.1, 1.0));
+        let _ = writeln!(out, "options.localh {}", b(self.use_local_h));
+        let _ = writeln!(out, "options.delaunay {}", b(self.delaunay_3d));
+        let _ = writeln!(out, "options.checkoverlap {}", b(self.check_overlap));
+        let _ = writeln!(out, "options.checkoverlappingboundary {}", b(self.check_overlapping_boundary));
+        let _ = writeln!(out, "options.checkchartboundary {}", b(self.check_chart_boundary));
+        let _ = writeln!(out, "options.curvaturesafety {}", self.curvature_safety.max(0.1));
+        let _ = writeln!(out, "options.segmentsperedge {}", self.segments_per_edge.max(0.1));
+        let _ = writeln!(out, "options.parthread {}", b(self.separate_thread));
+        let _ = writeln!(out, "options.secondorder {}", b(second_order));
+        let _ = writeln!(out, "options.elementorder {}", effective_order);
+        let _ = writeln!(out, "options.quad {}", b(self.quad_dominated));
+        let _ = writeln!(out, "options.try_hexes {}", b(self.try_hexes));
+        let _ = writeln!(out, "options.inverttets {}", b(self.invert_volume_elements));
+        let _ = writeln!(out, "options.inverttrigs {}", b(self.invert_surface_elements));
+        let _ = writeln!(out, "options.autozrefine {}", b(self.auto_z_refinement));
+        let _ = writeln!(out, "options.parallel_meshing {}", b(self.parallel_meshing));
+        let _ = writeln!(out, "options.nthreads {}", self.num_threads.clamp(1, 128));
+        let _ = writeln!(out, "options.optsteps2d {}", self.surface_opt_steps);
+        let _ = writeln!(out, "options.optsteps3d {}", self.volume_opt_steps);
+        let _ = writeln!(out, "options.elsizeweight {}", self.element_size_weight.max(0.0));
+        let _ = writeln!(out, "options.opterrpow {}", self.worst_element_measure.clamp(1, 20));
+        let _ = writeln!(out, "options.badellimit {}", self.bad_element_criterion.clamp(150.0, 180.0));
+        let _ = writeln!(out, "options.printmsg {}", self.print_msg.min(5));
+        if !self.mesh_size_file.trim().is_empty() {
+            let _ = writeln!(out, "options.meshsizefilename {}", self.mesh_size_file.trim());
+        }
+        let _ = writeln!(out, "debug.slowchecks {}", b(self.debug_slow_checks));
+        let _ = writeln!(out, "debug.debugoutput {}", b(self.debug_output));
+        let _ = writeln!(out, "debug.haltexistingline {}", b(self.debug_halt_existing_line));
+        let _ = writeln!(out, "debug.haltoverlap {}", b(self.debug_halt_overlap));
+        let _ = writeln!(out, "debug.haltsuccess {}", b(self.debug_halt_success));
+        let _ = writeln!(out, "debug.haltnosuccess {}", b(self.debug_halt_no_success));
+        let _ = writeln!(out, "debug.haltlargequalclass {}", b(self.debug_halt_large_qual_class));
+        let _ = writeln!(out, "debug.haltsegment {}", b(self.debug_halt_segment));
+        let _ = writeln!(out, "debug.haltsegmentp1 {}", self.debug_halt_segment_p1);
+        let _ = writeln!(out, "debug.haltsegmentp2 {}", self.debug_halt_segment_p2);
+        let _ = writeln!(out, "debug.haltnode {}", b(self.debug_halt_node));
+        let _ = writeln!(out, "debug.haltface {}", b(self.debug_halt_face));
+        let _ = writeln!(out, "debug.haltfacenr {}", self.debug_halt_face_nr);
+        out
+    }
+}
+
+/// Gmsh-specific CLI meshing options (mirrors `gmsh --help`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct GmshOptions {
+    /// `1` = 1D, `2` = 2D, `3` = 3D.
+    pub dimension: u8,
+    pub format: String,
+    pub algo_2d: String,
+    pub algo_3d: String,
+    pub min_mesh_size: f64,
+    pub size_factor: f64,
+    pub extend_from_boundary: bool,
+    pub curvature_elements: f64,
+    pub smoothing_steps: u32,
+    pub optimize: bool,
+    pub optimize_netgen: bool,
+    pub optimize_threshold: f64,
+    pub optimize_high_order: bool,
+    pub quad_surface: bool,
+    pub hybrid_hex: bool,
+    pub refine_uniform: bool,
+    pub barycentric_refine: bool,
+    pub save_all: bool,
+    pub save_parametric: bool,
+    pub save_topology: bool,
+    pub save_views: bool,
+    pub preserve_numbering_msh2: bool,
+    pub ignore_periodicity: bool,
+    pub consistency_check: bool,
+    pub swap_angle_deg: f64,
+    pub random_factor: f64,
+    pub eps_lc_1d: f64,
+    pub aniso_max: f64,
+    pub smooth_ratio: f64,
+    pub num_partitions: u32,
+    pub overlap_layers: u32,
+    pub background_mesh: String,
+    pub binary_output: bool,
+}
+
+impl Default for GmshOptions {
+    fn default() -> Self {
+        Self {
+            dimension: 3,
+            format: "msh2".to_string(),
+            algo_2d: "auto".to_string(),
+            algo_3d: "del3d".to_string(),
+            min_mesh_size: 0.0,
+            size_factor: 1.0,
+            extend_from_boundary: true,
+            curvature_elements: 0.0,
+            smoothing_steps: 1,
+            optimize: false,
+            optimize_netgen: false,
+            optimize_threshold: 0.3,
+            optimize_high_order: false,
+            quad_surface: false,
+            hybrid_hex: false,
+            refine_uniform: false,
+            barycentric_refine: false,
+            save_all: false,
+            save_parametric: false,
+            save_topology: false,
+            save_views: false,
+            preserve_numbering_msh2: false,
+            ignore_periodicity: false,
+            consistency_check: false,
+            swap_angle_deg: 10.0,
+            random_factor: 1e-9,
+            eps_lc_1d: 1e-5,
+            aniso_max: 1e33,
+            smooth_ratio: 1.8,
+            num_partitions: 0,
+            overlap_layers: 0,
+            background_mesh: String::new(),
+            binary_output: false,
+        }
+    }
+}
+
+impl GmshOptions {
+    pub const ALGO_2D: [&'static str; 8] = [
+        "auto",
+        "meshadapt",
+        "del2d",
+        "front2d",
+        "bamg",
+        "delquad",
+        "pack",
+        "initial2d",
+    ];
+    pub const ALGO_3D: [&'static str; 8] = [
+        "auto",
+        "del3d",
+        "pdel3d",
+        "front3d",
+        "hxt",
+        "mmg3d",
+        "initial3d",
+        "rtree3d",
+    ];
+    pub const FORMATS: [&'static str; 6] = ["msh2", "msh22", "msh4", "msh40", "msh41", "msh42"];
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn append_cli_args(&self, cmd: &mut std::process::Command, max_size: f64, element_order: u8) {
+        let dim_flag = match self.dimension {
+            1 => "-1",
+            2 => "-2",
+            _ => "-3",
+        };
+        cmd.arg(dim_flag);
+        if self.quad_surface {
+            cmd.arg("-quad");
+        }
+        if self.hybrid_hex {
+            cmd.arg("-hybrid");
+        }
+        if self.algo_2d != "auto" {
+            cmd.arg("-algo").arg(&self.algo_2d);
+        }
+        if self.algo_3d != "auto" {
+            cmd.arg("-algo").arg(&self.algo_3d);
+        }
+        cmd.arg("-clmax").arg(format!("{}", max_size.max(0.1)));
+        cmd.arg("-clmin").arg(format!("{}", self.min_mesh_size.max(0.0)));
+        if (self.size_factor - 1.0).abs() > 1e-6 {
+            cmd.arg("-clscale").arg(format!("{}", self.size_factor.clamp(0.01, 100.0)));
+        }
+        if !self.extend_from_boundary {
+            cmd.arg("-clextend").arg("0");
+        }
+        if self.curvature_elements > 0.0 {
+            cmd.arg("-clcurv").arg(format!("{}", self.curvature_elements.max(1.0)));
+        }
+        cmd.arg("-order").arg(format!("{}", element_order.clamp(1, 5)));
+        if self.smoothing_steps > 0 {
+            cmd.arg("-smooth").arg(format!("{}", self.smoothing_steps));
+        }
+        if self.optimize {
+            cmd.arg("-optimize");
+            if self.optimize_threshold > 0.0 {
+                cmd.arg("-optimize_threshold").arg(format!("{}", self.optimize_threshold.clamp(0.0, 1.0)));
+            }
+        }
+        if self.optimize_netgen {
+            cmd.arg("-optimize_netgen");
+        }
+        if self.optimize_high_order {
+            cmd.arg("-optimize_ho");
+        }
+        if self.refine_uniform {
+            cmd.arg("-refine");
+        }
+        if self.barycentric_refine {
+            cmd.arg("-barycentric_refine");
+        }
+        if self.save_all {
+            cmd.arg("-save_all");
+        }
+        if self.save_parametric {
+            cmd.arg("-save_parametric");
+        }
+        if self.save_topology {
+            cmd.arg("-save_topology");
+        }
+        if self.save_views {
+            cmd.arg("-save_views");
+        }
+        if self.preserve_numbering_msh2 {
+            cmd.arg("-preserve_numbering_msh2");
+        }
+        if self.ignore_periodicity {
+            cmd.arg("-ignore_periocity");
+        }
+        if self.consistency_check {
+            cmd.arg("-check");
+        }
+        if self.num_partitions > 0 {
+            cmd.arg("-part").arg(format!("{}", self.num_partitions));
+            if self.overlap_layers > 0 {
+                cmd.arg("-overlap").arg(format!("{}", self.overlap_layers));
+            }
+        }
+        if !self.background_mesh.trim().is_empty() {
+            cmd.arg("-bgm").arg(self.background_mesh.trim());
+        }
+        if self.swap_angle_deg.is_finite() && (self.swap_angle_deg - 10.0).abs() > 1e-6 {
+            cmd.arg("-swapangle").arg(format!("{}", self.swap_angle_deg.clamp(0.0, 180.0)));
+        }
+        if self.random_factor.is_finite() && self.random_factor > 0.0 && (self.random_factor - 1e-9).abs() > 1e-12 {
+            cmd.arg("-rand").arg(format!("{}", self.random_factor));
+        }
+        if self.eps_lc_1d.is_finite() && self.eps_lc_1d > 0.0 && (self.eps_lc_1d - 1e-5).abs() > 1e-9 {
+            cmd.arg("-epslc1d").arg(format!("{}", self.eps_lc_1d));
+        }
+        if self.aniso_max.is_finite() && self.aniso_max > 0.0 && self.aniso_max < 1e30 {
+            cmd.arg("-aniso_max").arg(format!("{}", self.aniso_max));
+        }
+        if self.smooth_ratio.is_finite() && (self.smooth_ratio - 1.8).abs() > 1e-6 {
+            cmd.arg("-smooth_ratio").arg(format!("{}", self.smooth_ratio.max(1.0)));
+        }
+        let fmt = if self.format.trim().is_empty() { "msh2" } else { self.format.trim() };
+        cmd.arg("-format").arg(fmt);
+    }
+}
+
 /// Parameters passed to a [`MeshEngine`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct MeshParams {
@@ -29,11 +480,19 @@ pub struct MeshParams {
     /// `1` = linear elements, `2` = quadratic elements.
     pub element_order: u8,
     pub local_refinements: Vec<LocalRefinement>,
+    pub netgen: NetgenOptions,
+    pub gmsh: GmshOptions,
 }
 
 impl Default for MeshParams {
     fn default() -> Self {
-        Self { global_size: 5.0, element_order: 1, local_refinements: Vec::new() }
+        Self {
+            global_size: 5.0,
+            element_order: 1,
+            local_refinements: Vec::new(),
+            netgen: NetgenOptions::default(),
+            gmsh: GmshOptions::default(),
+        }
     }
 }
 
@@ -66,7 +525,7 @@ impl MeshBackend {
     pub fn binary_names(self) -> &'static [&'static str] {
         match self {
             Self::Mock => &[],
-            Self::Netgen => &["netgen"],
+            Self::Netgen => &["netgen", "netgen-mesher"],
             Self::Gmsh => &["gmsh"],
         }
     }
@@ -589,7 +1048,7 @@ pub fn parse_netgen_vol(text: &str, element_size: f64, backend_label: &str) -> R
                     }
                 }
             }
-            "volumelements" => {
+            "volumeelements" | "volumelements" => {
                 let count: usize = lines.next().and_then(|s| s.parse().ok()).unwrap_or(0);
                 for _ in 0..count {
                     let Some(row) = lines.next() else { break };
@@ -600,13 +1059,11 @@ pub fn parse_netgen_vol(text: &str, element_size: f64, backend_label: &str) -> R
                         let b = v[3].saturating_sub(1);
                         let c = v[4].saturating_sub(1);
                         let d = v[5].saturating_sub(1);
-                        if a < nodes.len() && b < nodes.len() && c < nodes.len() && d < nodes.len() {
-                            tetrahedra.push([a, b, c, d]);
-                        }
+                        tetrahedra.push([a, b, c, d]);
                     }
                 }
             }
-            "surfaceelements" => {
+            "surfaceelements" | "surfaceelementsuv" | "surfaceelementsgi" => {
                 let count: usize = lines.next().and_then(|s| s.parse().ok()).unwrap_or(0);
                 for _ in 0..count {
                     let Some(row) = lines.next() else { break };
@@ -616,9 +1073,7 @@ pub fn parse_netgen_vol(text: &str, element_size: f64, backend_label: &str) -> R
                         let a = v[5].saturating_sub(1);
                         let b = v[6].saturating_sub(1);
                         let c = v[7].saturating_sub(1);
-                        if a < nodes.len() && b < nodes.len() && c < nodes.len() {
-                            surface_tris.push([a, b, c]);
-                        }
+                        surface_tris.push([a, b, c]);
                     }
                 }
             }
@@ -629,6 +1084,9 @@ pub fn parse_netgen_vol(text: &str, element_size: f64, backend_label: &str) -> R
     if nodes.is_empty() {
         return Err("Netgen .vol file contained no nodes.".to_string());
     }
+    let n_nodes = nodes.len();
+    tetrahedra.retain(|&[a, b, c, d]| a < n_nodes && b < n_nodes && c < n_nodes && d < n_nodes);
+    surface_tris.retain(|&[a, b, c]| a < n_nodes && b < n_nodes && c < n_nodes);
     let wireframe_segments = wireframe_from_topology(&nodes, &tetrahedra, &surface_tris);
     Ok(SimMesh {
         node_count: nodes.len(),
@@ -698,8 +1156,65 @@ impl CliMeshEngine {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-impl MeshEngine for CliMeshEngine {
-    fn generate_mesh(&self, bodies: &[CadBodyLink], params: &MeshParams) -> Result<SimMesh, String> {
+fn estimate_netgen_progress(line: &str, current: f32) -> f32 {
+    let t = line.trim();
+    if let Some(rest) = t.strip_prefix("Face ") {
+        let mut parts = rest.split('/');
+        if let (Some(a), Some(b)) = (parts.next(), parts.next())
+            && let (Ok(idx), Ok(total)) = (a.trim().parse::<f32>(), b.split_whitespace().next().unwrap_or("").parse::<f32>())
+            && total > 0.0
+        {
+            return current.max(0.10 + 0.45 * (idx / total).clamp(0.0, 1.0));
+        }
+    }
+    let low = t.to_ascii_lowercase();
+    if low.contains("load step") || low.contains("load iges") || low.contains("occ module") {
+        current.max(0.08)
+    } else if low.contains("delaunay meshing") {
+        current.max(0.60)
+    } else if low.contains("volume optimization") || low.contains("optimize") {
+        current.max(0.75)
+    } else if low.contains("curve elements") {
+        current.max(0.85)
+    } else if low.contains("save mesh") {
+        current.max(0.92)
+    } else if low.contains("meshing done") || low.contains("done!") {
+        current.max(0.96)
+    } else {
+        (current + 0.005).min(0.94)
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn estimate_gmsh_progress(line: &str, current: f32) -> f32 {
+    let low = line.to_ascii_lowercase();
+    if low.contains("meshing 1d") {
+        current.max(0.15)
+    } else if low.contains("meshing 2d") {
+        current.max(0.35)
+    } else if low.contains("meshing 3d") {
+        current.max(0.60)
+    } else if low.contains("optimizing") {
+        current.max(0.80)
+    } else if low.contains("done meshing") {
+        current.max(0.90)
+    } else if low.contains("writing") {
+        current.max(0.95)
+    } else {
+        (current + 0.005).min(0.94)
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl CliMeshEngine {
+    pub fn generate_mesh_streaming(
+        &self,
+        bodies: &[CadBodyLink],
+        params: &MeshParams,
+        pid_slot: &std::sync::Arc<std::sync::Mutex<Option<u32>>>,
+        cancel_flag: &std::sync::Arc<std::sync::atomic::AtomicBool>,
+        on_progress: &(dyn Fn(f32, &str) + Send),
+    ) -> Result<SimMesh, String> {
         let Some(binary) = Self::find_binary_configured(self.backend, &self.custom_dir, &self.custom_exe) else {
             return Err(format!(
                 "{} executable not found in Settings folder, <exe_dir>/bin/, bin/, or PATH. Run scripts/bundle_sim_engines.sh or use the built-in body-conforming mesher.",
@@ -722,7 +1237,9 @@ impl MeshEngine for CliMeshEngine {
         }
 
         let mut cmd = std::process::Command::new(&binary);
-        cmd.current_dir(&work_dir);
+        cmd.current_dir(&work_dir)
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -731,23 +1248,15 @@ impl MeshEngine for CliMeshEngine {
         match self.backend {
             MeshBackend::Gmsh => {
                 let _runtime = super::ffi_gmsh::describe_gmsh_runtime(&input_step);
-                cmd.arg(&input_step)
-                    .arg("-3")
-                    .arg("-algo")
-                    .arg("del3d")
-                    .arg("-clmax")
-                    .arg(format!("{}", params.global_size.max(0.1)))
-                    .arg("-clmin")
-                    .arg("0.0")
-                    .arg("-order")
-                    .arg(format!("{}", params.element_order.clamp(1, 2)))
-                    .arg("-format")
-                    .arg("msh2")
-                    .arg("-o")
-                    .arg(&output_msh);
+                cmd.arg(&input_step);
+                params.gmsh.append_cli_args(&mut cmd, params.global_size, params.element_order);
+                cmd.arg("-o").arg(&output_msh);
             }
             MeshBackend::Netgen => {
                 let _runtime = super::ffi_gmsh::describe_nglib_runtime(&input_step);
+                let ng_opt_path = work_dir.join("ng.opt");
+                let ng_opt_text = params.netgen.write_ng_opt(params.global_size, params.element_order);
+                let _ = std::fs::write(&ng_opt_path, ng_opt_text);
                 cmd.arg(format!("-geofile={}", input_step.display()))
                     .arg(format!("-meshfile={}", output_vol.display()))
                     .arg("-batchmode");
@@ -755,13 +1264,62 @@ impl MeshEngine for CliMeshEngine {
             MeshBackend::Mock => return MockMeshEngine.generate_mesh(bodies, params),
         }
 
-        let output = cmd.output().map_err(|e| format!("failed to run {}: {e}", self.backend.label()))?;
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            let _ = std::fs::remove_dir_all(&work_dir);
-            return Err(format!("{} exited with {}: {}", self.backend.label(), output.status, stderr.trim()));
+        on_progress(0.05, &format!("Starting {} ({})...", self.backend.label(), binary.display()));
+        let mut child = cmd.spawn().map_err(|e| format!("failed to run {}: {e}", self.backend.label()))?;
+        if let Ok(mut guard) = pid_slot.lock() {
+            *guard = Some(child.id());
         }
 
+        let stderr_handle = child.stderr.take().map(|stderr| {
+            std::thread::spawn(move || {
+                use std::io::Read;
+                let mut buf = String::new();
+                let mut reader = std::io::BufReader::new(stderr);
+                let _ = reader.read_to_string(&mut buf);
+                buf
+            })
+        });
+
+        let mut progress = 0.05_f32;
+        if let Some(stdout) = child.stdout.take() {
+            use std::io::BufRead;
+            let reader = std::io::BufReader::new(stdout);
+            for line in reader.lines() {
+                if cancel_flag.load(std::sync::atomic::Ordering::Relaxed) {
+                    let _ = child.kill();
+                    break;
+                }
+                if let Ok(text) = line {
+                    let trimmed = text.trim();
+                    if !trimmed.is_empty() {
+                        progress = match self.backend {
+                            MeshBackend::Netgen => estimate_netgen_progress(trimmed, progress),
+                            MeshBackend::Gmsh => estimate_gmsh_progress(trimmed, progress),
+                            MeshBackend::Mock => progress,
+                        };
+                        on_progress(progress, trimmed);
+                    }
+                }
+            }
+        }
+
+        let status = child.wait().map_err(|e| format!("failed waiting for {}: {e}", self.backend.label()))?;
+        if let Ok(mut guard) = pid_slot.lock() {
+            *guard = None;
+        }
+        let stderr = stderr_handle.and_then(|h| h.join().ok()).unwrap_or_default();
+
+        if cancel_flag.load(std::sync::atomic::Ordering::Relaxed) {
+            let _ = std::fs::remove_dir_all(&work_dir);
+            return Err(format!("{} meshing cancelled by user.", self.backend.label()));
+        }
+
+        if !status.success() {
+            let _ = std::fs::remove_dir_all(&work_dir);
+            return Err(format!("{} exited with {}: {}", self.backend.label(), status, stderr.trim()));
+        }
+
+        on_progress(0.97, &format!("Parsing {} output...", self.backend.label()));
         let parsed = match self.backend {
             MeshBackend::Gmsh => std::fs::read_to_string(&output_msh)
                 .map_err(|e| format!("missing mesh output: {e}"))
@@ -773,5 +1331,14 @@ impl MeshEngine for CliMeshEngine {
         };
         let _ = std::fs::remove_dir_all(&work_dir);
         parsed
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl MeshEngine for CliMeshEngine {
+    fn generate_mesh(&self, bodies: &[CadBodyLink], params: &MeshParams) -> Result<SimMesh, String> {
+        let pid_slot = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let cancel_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        self.generate_mesh_streaming(bodies, params, &pid_slot, &cancel_flag, &|_, _| {})
     }
 }

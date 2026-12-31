@@ -1,0 +1,2614 @@
+{
+  "2d-boundary-layer": {
+    "mapped_path": "sim/fem_2d_boundary_layer.svg",
+    "preserved_reason": null
+  },
+  "accessibility": {
+    "mapped_path": "cad/design/inspect/check/accessibility-analysis.svg",
+    "preserved_reason": null
+  },
+  "activate": {
+    "mapped_path": "cad/design/icons/activate.svg",
+    "preserved_reason": null
+  },
+  "advanced-refinement-types": {
+    "mapped_path": "sim/fem_advanced_refinement_types.svg",
+    "preserved_reason": null
+  },
+  "agent_chat": {
+    "mapped_path": "cad/design/icons/agent_chat.svg",
+    "preserved_reason": null
+  },
+  "airfoil": {
+    "mapped_path": "cad/design/insert/3d/insert-airfoil.svg",
+    "preserved_reason": null
+  },
+  "align": {
+    "mapped_path": "cad/design/model/arrange/align.svg",
+    "preserved_reason": null
+  },
+  "ambient_occlusion": {
+    "mapped_path": "cad/design/icons/ambient_occlusion.svg",
+    "preserved_reason": null
+  },
+  "appearance": {
+    "mapped_path": "cad/design/manage/materials/appearance.svg",
+    "preserved_reason": null
+  },
+  "apply-changes-to-pipeline": {
+    "mapped_path": "sim/fem_apply_changes_to_pipeline.svg",
+    "preserved_reason": null
+  },
+  "arc3": {
+    "mapped_path": "cad/design/sketch/create/3-point-arc.svg",
+    "preserved_reason": null
+  },
+  "arc_center": {
+    "mapped_path": "cad/design/sketch/create/center-point-arc.svg",
+    "preserved_reason": null
+  },
+  "arc_slot": {
+    "mapped_path": "cad/design/icons/arc_slot.svg",
+    "preserved_reason": null
+  },
+  "arc_slot_center": {
+    "mapped_path": "cad/design/icons/arc_slot_center.svg",
+    "preserved_reason": null
+  },
+  "arc_tangent": {
+    "mapped_path": "cad/design/sketch/create/tangent-arc.svg",
+    "preserved_reason": null
+  },
+  "as_built": {
+    "mapped_path": "cad/design/assemble/joints/as-built-joint.svg",
+    "preserved_reason": null
+  },
+  "assistant": {
+    "mapped_path": "status-bar/ai-assistant.svg",
+    "preserved_reason": null
+  },
+  "auto_constrain": {
+    "mapped_path": "cad/design/sketch/constrain/autoconstrain.svg",
+    "preserved_reason": null
+  },
+  "axis": {
+    "mapped_path": "cad/design/model/construct/axes/axis.svg",
+    "preserved_reason": null
+  },
+  "axis_edge": {
+    "mapped_path": "cad/design/model/construct/axes/axis-through-edge.svg",
+    "preserved_reason": null
+  },
+  "axis_normal_to_face": {
+    "mapped_path": "cad/design/model/construct/axes/axis-perpendicular-to-face-or-plane.svg",
+    "preserved_reason": null
+  },
+  "axis_through_cylinder": {
+    "mapped_path": "cad/design/model/construct/axes/axis-through-cylinder-cone-torus.svg",
+    "preserved_reason": null
+  },
+  "axis_two_planes": {
+    "mapped_path": "cad/design/model/construct/axes/axis-through-two-planes.svg",
+    "preserved_reason": null
+  },
+  "axis_two_points": {
+    "mapped_path": "cad/design/model/construct/axes/axis-through-two-points.svg",
+    "preserved_reason": null
+  },
+  "balanced_mode": {
+    "mapped_path": "status-bar/balanced-mode.svg",
+    "preserved_reason": null
+  },
+  "battery_charging": {
+    "mapped_path": "status-bar/battery_charging.svg",
+    "preserved_reason": null
+  },
+  "battery_saver_off": {
+    "mapped_path": "status-bar/battery_saver_off.svg",
+    "preserved_reason": null
+  },
+  "battery_saver_on": {
+    "mapped_path": "status-bar/battery_saver_on.svg",
+    "preserved_reason": null
+  },
+  "beam-cross-section": {
+    "mapped_path": "sim/fem_beam_cross_section.svg",
+    "preserved_reason": null
+  },
+  "beam-rotation": {
+    "mapped_path": "sim/fem_beam_rotation.svg",
+    "preserved_reason": null
+  },
+  "bendtable": {
+    "mapped_path": "cad/design/sheet-metal/output/export-bend-table.svg",
+    "preserved_reason": null
+  },
+  "blend": {
+    "mapped_path": "cad/design/sketch/modify/blend-curve.svg",
+    "preserved_reason": null
+  },
+  "bodies": {
+    "mapped_path": "panels/browser-tree/bodies/bodies.svg",
+    "preserved_reason": null
+  },
+  "body": {
+    "mapped_path": "cad/design/icons/body.svg",
+    "preserved_reason": null
+  },
+  "body-heat-source": {
+    "mapped_path": "sim/fem_body_heat_source.svg",
+    "preserved_reason": null
+  },
+  "bom": {
+    "mapped_path": "cad/design/inspect/check/bill-of-materials.svg",
+    "preserved_reason": null
+  },
+  "boss": {
+    "mapped_path": "cad/design/model/create/boss.svg",
+    "preserved_reason": null
+  },
+  "boundary_fill": {
+    "mapped_path": "cad/design/model/create/boundary-fill.svg",
+    "preserved_reason": null
+  },
+  "bounding_solid": {
+    "mapped_path": "cad/design/model/create/bounding-solid.svg",
+    "preserved_reason": null
+  },
+  "box": {
+    "mapped_path": "cad/design/model/create/box.svg",
+    "preserved_reason": null
+  },
+  "break": {
+    "mapped_path": "cad/design/sketch/modify/break.svg",
+    "preserved_reason": null
+  },
+  "bug_report": {
+    "mapped_path": "top-bar/report-a-bug.svg",
+    "preserved_reason": null
+  },
+  "c_coincident": {
+    "mapped_path": "cad/design/sketch/constrain/coincident.svg",
+    "preserved_reason": null
+  },
+  "c_collinear": {
+    "mapped_path": "cad/design/sketch/constrain/collinear.svg",
+    "preserved_reason": null
+  },
+  "c_concentric": {
+    "mapped_path": "cad/design/sketch/constrain/concentric.svg",
+    "preserved_reason": null
+  },
+  "c_equal": {
+    "mapped_path": "cad/design/sketch/constrain/equal.svg",
+    "preserved_reason": null
+  },
+  "c_fix": {
+    "mapped_path": "cad/design/sketch/constrain/fix-unfix.svg",
+    "preserved_reason": null
+  },
+  "c_group": {
+    "mapped_path": "cad/design/sketch/constrain/make-group.svg",
+    "preserved_reason": null
+  },
+  "c_horizontal": {
+    "mapped_path": "cad/design/sketch/constrain/horizontal.svg",
+    "preserved_reason": null
+  },
+  "c_hv": {
+    "mapped_path": "cad/design/sketch/constrain/horizontal-vertical.svg",
+    "preserved_reason": null
+  },
+  "c_midpoint": {
+    "mapped_path": "cad/design/sketch/constrain/midpoint.svg",
+    "preserved_reason": null
+  },
+  "c_parallel": {
+    "mapped_path": "cad/design/sketch/constrain/parallel.svg",
+    "preserved_reason": null
+  },
+  "c_perpendicular": {
+    "mapped_path": "cad/design/sketch/constrain/perpendicular.svg",
+    "preserved_reason": null
+  },
+  "c_pierce": {
+    "mapped_path": "cad/design/icons/c_pierce.svg",
+    "preserved_reason": null
+  },
+  "c_polygon": {
+    "mapped_path": "cad/design/sketch/constrain/polygon.svg",
+    "preserved_reason": null
+  },
+  "c_smooth": {
+    "mapped_path": "cad/design/sketch/constrain/curvature.svg",
+    "preserved_reason": null
+  },
+  "c_symmetry": {
+    "mapped_path": "cad/design/sketch/constrain/symmetry.svg",
+    "preserved_reason": null
+  },
+  "c_tangent": {
+    "mapped_path": "cad/design/sketch/constrain/tangent.svg",
+    "preserved_reason": null
+  },
+  "c_vertical": {
+    "mapped_path": "cad/design/sketch/constrain/vertical.svg",
+    "preserved_reason": null
+  },
+  "calculator-filter": {
+    "mapped_path": "sim/fem_calculator_filter.svg",
+    "preserved_reason": null
+  },
+  "cam": {
+    "mapped_path": "cad/design/assemble/joints/cam.svg",
+    "preserved_reason": null
+  },
+  "camera": {
+    "mapped_path": "cad/design/view/views/restore-named-view.svg",
+    "preserved_reason": null
+  },
+  "canvas": {
+    "mapped_path": "cad/design/insert/images/canvas.svg",
+    "preserved_reason": null
+  },
+  "capture": {
+    "mapped_path": "cad/design/assemble/position/capture-position.svg",
+    "preserved_reason": null
+  },
+  "center_of_mass": {
+    "mapped_path": "cad/design/inspect/measure/center-of-mass.svg",
+    "preserved_reason": null
+  },
+  "centerline": {
+    "mapped_path": "cad/design/sketch/create/more/centerline.svg",
+    "preserved_reason": null
+  },
+  "centrifugal-load": {
+    "mapped_path": "sim/fem_centrifugal_load.svg",
+    "preserved_reason": null
+  },
+  "cfd": {
+    "mapped_path": "cad/design/icons/ws_sim_cfd.svg",
+    "preserved_reason": null
+  },
+  "chain": {
+    "mapped_path": "cad/drawing/annotate/measure/chain.svg",
+    "preserved_reason": null
+  },
+  "chamfer": {
+    "mapped_path": "cad/design/model/modify/edges/chamfer.svg",
+    "preserved_reason": null
+  },
+  "checkpoint": {
+    "mapped_path": "cad/design/manage/design/checkpoint.svg",
+    "preserved_reason": null
+  },
+  "chevron": {
+    "mapped_path": "cad/design/icons/chevron.svg",
+    "preserved_reason": null
+  },
+  "chevron_right": {
+    "mapped_path": "ribbon/group-expand-chevron.svg",
+    "preserved_reason": null
+  },
+  "circle": {
+    "mapped_path": "cad/design/sketch/create/circle.svg",
+    "preserved_reason": null
+  },
+  "circle2": {
+    "mapped_path": "cad/design/sketch/create/2-point-circle.svg",
+    "preserved_reason": null
+  },
+  "circle3": {
+    "mapped_path": "cad/design/sketch/create/3-point-circle.svg",
+    "preserved_reason": null
+  },
+  "circle_tt": {
+    "mapped_path": "cad/design/sketch/create/2-tangent-circle.svg",
+    "preserved_reason": null
+  },
+  "circle_ttt": {
+    "mapped_path": "cad/design/sketch/create/3-tangent-circle.svg",
+    "preserved_reason": null
+  },
+  "clear-fem-mesh": {
+    "mapped_path": "sim/fem_clear_fem_mesh.svg",
+    "preserved_reason": null
+  },
+  "clear-mesh-groups": {
+    "mapped_path": "sim/fem_clear_mesh_groups.svg",
+    "preserved_reason": null
+  },
+  "clipping-plane-on-face": {
+    "mapped_path": "sim/fem_clipping_plane_on_face.svg",
+    "preserved_reason": null
+  },
+  "close": {
+    "mapped_path": "panels/ai-assistant/close.svg",
+    "preserved_reason": null
+  },
+  "coil": {
+    "mapped_path": "cad/design/model/create/coil.svg",
+    "preserved_reason": null
+  },
+  "collision_auto": {
+    "mapped_path": "cad/design/icons/collision_auto.svg",
+    "preserved_reason": null
+  },
+  "colored_components": {
+    "mapped_path": "cad/design/inspect/check/component-colors.svg",
+    "preserved_reason": null
+  },
+  "combine": {
+    "mapped_path": "cad/design/model/modify/bodies/combine.svg",
+    "preserved_reason": null
+  },
+  "compare": {
+    "mapped_path": "cad/design/inspect/check/compare-bodies.svg",
+    "preserved_reason": null
+  },
+  "component": {
+    "mapped_path": "panels/browser-tree/component.svg",
+    "preserved_reason": null
+  },
+  "compute": {
+    "mapped_path": "cad/design/manage/design/compute-all.svg",
+    "preserved_reason": null
+  },
+  "cone": {
+    "mapped_path": "cad/design/model/create/cone.svg",
+    "preserved_reason": null
+  },
+  "configuration_table": {
+    "mapped_path": "cad/design/manage/configurations/display-configuration-table.svg",
+    "preserved_reason": null
+  },
+  "conic": {
+    "mapped_path": "cad/design/sketch/create/more/conic-curve.svg",
+    "preserved_reason": null
+  },
+  "constant-vacuum-permittivity": {
+    "mapped_path": "sim/fem_constant_vacuum_permittivity.svg",
+    "preserved_reason": null
+  },
+  "constrain": {
+    "mapped_path": "cad/design/assemble/joints/constrain.svg",
+    "preserved_reason": null
+  },
+  "constrainer": {
+    "mapped_path": "cad/design/icons/constrainer.svg",
+    "preserved_reason": null
+  },
+  "construction": {
+    "mapped_path": "cad/design/sketch/constrain/normal-construction.svg",
+    "preserved_reason": null
+  },
+  "construction_line": {
+    "mapped_path": "cad/design/sketch/create/construction-line.svg",
+    "preserved_reason": null
+  },
+  "construction_line_angle": {
+    "mapped_path": "cad/design/sketch/create/construction-line-at-angle.svg",
+    "preserved_reason": null
+  },
+  "construction_line_bisector": {
+    "mapped_path": "cad/design/sketch/create/angle-bisector.svg",
+    "preserved_reason": null
+  },
+  "construction_line_horizontal": {
+    "mapped_path": "cad/design/sketch/create/horizontal-construction-line.svg",
+    "preserved_reason": null
+  },
+  "construction_line_parallel": {
+    "mapped_path": "cad/design/sketch/create/parallel-construction-line.svg",
+    "preserved_reason": null
+  },
+  "construction_line_perpendicular": {
+    "mapped_path": "cad/design/sketch/create/perpendicular-construction-line.svg",
+    "preserved_reason": null
+  },
+  "construction_line_tangent_at": {
+    "mapped_path": "cad/design/sketch/create/tangent-at-curve-point.svg",
+    "preserved_reason": null
+  },
+  "construction_line_tangent_external": {
+    "mapped_path": "cad/design/sketch/create/tangent-through-external-point.svg",
+    "preserved_reason": null
+  },
+  "construction_line_tangent_two": {
+    "mapped_path": "cad/design/sketch/create/common-tangent.svg",
+    "preserved_reason": null
+  },
+  "construction_line_vertical": {
+    "mapped_path": "cad/design/sketch/create/vertical-construction-line.svg",
+    "preserved_reason": null
+  },
+  "contact-constraint": {
+    "mapped_path": "sim/fem_contact_constraint.svg",
+    "preserved_reason": null
+  },
+  "contact_all": {
+    "mapped_path": "cad/design/assemble/contact/contact.svg",
+    "preserved_reason": null
+  },
+  "contact_new": {
+    "mapped_path": "cad/design/icons/contact_new.svg",
+    "preserved_reason": null
+  },
+  "contact_off": {
+    "mapped_path": "cad/design/icons/contact_off.svg",
+    "preserved_reason": null
+  },
+  "contact_sets": {
+    "mapped_path": "cad/design/assemble/contact/contact-sets.svg",
+    "preserved_reason": null
+  },
+  "continuity": {
+    "mapped_path": "cad/design/inspect/surface-quality/continuity-analysis.svg",
+    "preserved_reason": null
+  },
+  "contours-filter": {
+    "mapped_path": "sim/fem_contours_filter.svg",
+    "preserved_reason": null
+  },
+  "convert_sheet": {
+    "mapped_path": "cad/design/sheet-metal/create/convert-to-sheet-metal.svg",
+    "preserved_reason": null
+  },
+  "copy": {
+    "mapped_path": "panels/report-log/copy.svg",
+    "preserved_reason": null
+  },
+  "corner_join": {
+    "mapped_path": "cad/design/sheet-metal/flat/corner-join.svg",
+    "preserved_reason": null
+  },
+  "create-histogram": {
+    "mapped_path": "sim/fem_create_histogram.svg",
+    "preserved_reason": null
+  },
+  "create-lineplot": {
+    "mapped_path": "sim/fem_create_lineplot.svg",
+    "preserved_reason": null
+  },
+  "create-table": {
+    "mapped_path": "sim/fem_create_table.svg",
+    "preserved_reason": null
+  },
+  "creative": {
+    "mapped_path": "status-bar/creative_mode.svg",
+    "preserved_reason": null
+  },
+  "current-density-boundary-condition": {
+    "mapped_path": "sim/fem_current_density_boundary_condition.svg",
+    "preserved_reason": null
+  },
+  "curvature_comb": {
+    "mapped_path": "cad/design/inspect/surface-quality/curvature-comb-analysis.svg",
+    "preserved_reason": null
+  },
+  "curvature_map": {
+    "mapped_path": "cad/design/inspect/surface-quality/curvature-map-analysis.svg",
+    "preserved_reason": null
+  },
+  "cut": {
+    "mapped_path": "cad/design/sketch/modify/cut-sketch-entities.svg",
+    "preserved_reason": null
+  },
+  "cylinder": {
+    "mapped_path": "cad/design/model/create/cylinder.svg",
+    "preserved_reason": null
+  },
+  "data-at-point-clip-filter": {
+    "mapped_path": "sim/fem_data_at_point_clip_filter.svg",
+    "preserved_reason": null
+  },
+  "decal": {
+    "mapped_path": "cad/design/insert/images/decal.svg",
+    "preserved_reason": null
+  },
+  "deformation-equation": {
+    "mapped_path": "sim/fem_deformation_equation.svg",
+    "preserved_reason": null
+  },
+  "delete": {
+    "mapped_path": "cad/design/model/modify/specialize/delete.svg",
+    "preserved_reason": null
+  },
+  "delete_face": {
+    "mapped_path": "cad/design/model/modify/faces/delete-face.svg",
+    "preserved_reason": null
+  },
+  "design_properties": {
+    "mapped_path": "panels/browser-tree/document-settings/design-properties.svg",
+    "preserved_reason": null
+  },
+  "dimension": {
+    "mapped_path": "cad/design/icons/dimension.svg",
+    "preserved_reason": null
+  },
+  "discord": {
+    "mapped_path": "top-bar/discord-community.svg",
+    "preserved_reason": null
+  },
+  "displacement-bc": {
+    "mapped_path": "sim/fem_displacement_boundary_condition.svg",
+    "preserved_reason": null
+  },
+  "display": {
+    "mapped_path": "cad/design/icons/display.svg",
+    "preserved_reason": null
+  },
+  "display-mesh-info": {
+    "mapped_path": "sim/fem_display_mesh_info.svg",
+    "preserved_reason": null
+  },
+  "distance-based-refinement": {
+    "mapped_path": "sim/fem_distance_based_refinement.svg",
+    "preserved_reason": null
+  },
+  "doc_certify_geometry": {
+    "mapped_path": "panels/browser-tree/document-settings/certify-geometry.svg",
+    "preserved_reason": null
+  },
+  "doc_parameters": {
+    "mapped_path": "panels/browser-tree/document-settings/parameters.svg",
+    "preserved_reason": null
+  },
+  "doc_precision": {
+    "mapped_path": "panels/browser-tree/document-settings/precision.svg",
+    "preserved_reason": null
+  },
+  "doc_units": {
+    "mapped_path": "panels/browser-tree/document-settings/units.svg",
+    "preserved_reason": null
+  },
+  "document_browser": {
+    "mapped_path": "top-bar/parts-library.svg",
+    "preserved_reason": null
+  },
+  "document_settings": {
+    "mapped_path": "panels/browser-tree/document-settings/document-settings.svg",
+    "preserved_reason": null
+  },
+  "dogbone": {
+    "mapped_path": "cad/design/model/modify/specialize/dogbone.svg",
+    "preserved_reason": null
+  },
+  "dome": {
+    "mapped_path": "cad/design/model/create/dome.svg",
+    "preserved_reason": null
+  },
+  "dots": {
+    "mapped_path": "cad/design/icons/dots.svg",
+    "preserved_reason": null
+  },
+  "draft": {
+    "mapped_path": "cad/design/model/modify/faces/draft.svg",
+    "preserved_reason": null
+  },
+  "draft_analysis": {
+    "mapped_path": "cad/design/inspect/check/draft-analysis.svg",
+    "preserved_reason": null
+  },
+  "drag_assembly": {
+    "mapped_path": "cad/design/icons/drag_assembly.svg",
+    "preserved_reason": null
+  },
+  "drag_joint": {
+    "mapped_path": "cad/design/icons/drag_joint.svg",
+    "preserved_reason": null
+  },
+  "drag_none": {
+    "mapped_path": "cad/design/icons/drag_none.svg",
+    "preserved_reason": null
+  },
+  "drag_scope_assembly": {
+    "mapped_path": "cad/design/icons/drag_scope_assembly.svg",
+    "preserved_reason": null
+  },
+  "drag_subassembly": {
+    "mapped_path": "cad/design/icons/drag_subassembly.svg",
+    "preserved_reason": null
+  },
+  "drawing_align_annotations": {
+    "mapped_path": "cad/drawing/annotate/arrange/align-annotations.svg",
+    "preserved_reason": null
+  },
+  "drawing_align_views": {
+    "mapped_path": "cad/drawing/layout/arrange/align-views.svg",
+    "preserved_reason": null
+  },
+  "drawing_auto_balloon": {
+    "mapped_path": "cad/drawing/parts-and-tables/assembly/auto-balloon.svg",
+    "preserved_reason": null
+  },
+  "drawing_balloon": {
+    "mapped_path": "cad/drawing/parts-and-tables/assembly/balloon.svg",
+    "preserved_reason": null
+  },
+  "drawing_base_view": {
+    "mapped_path": "cad/drawing/layout/views/base-view.svg",
+    "preserved_reason": null
+  },
+  "drawing_centre_line": {
+    "mapped_path": "cad/design/icons/drawing_centre_line.svg",
+    "preserved_reason": null
+  },
+  "drawing_centre_mark": {
+    "mapped_path": "cad/drawing/annotate/symbols/center-mark.svg",
+    "preserved_reason": null
+  },
+  "drawing_chamfer_note": {
+    "mapped_path": "cad/drawing/annotate/notes/chamfer-note.svg",
+    "preserved_reason": null
+  },
+  "drawing_check": {
+    "mapped_path": "cad/drawing/review/changes/check-drawing.svg",
+    "preserved_reason": null
+  },
+  "drawing_datum": {
+    "mapped_path": "cad/drawing/annotate/gd-and-t/datum-feature.svg",
+    "preserved_reason": null
+  },
+  "drawing_detail_view": {
+    "mapped_path": "cad/drawing/layout/views/detail-view.svg",
+    "preserved_reason": null
+  },
+  "drawing_dimension": {
+    "mapped_path": "cad/drawing/annotate/measure/drawing-dimension.svg",
+    "preserved_reason": null
+  },
+  "drawing_dimension_chain": {
+    "mapped_path": "cad/drawing/annotate/measure/chain.svg",
+    "preserved_reason": null
+  },
+  "drawing_dimension_suggest": {
+    "mapped_path": "cad/drawing/annotate/measure/suggest.svg",
+    "preserved_reason": null
+  },
+  "drawing_dimension_tidy": {
+    "mapped_path": "cad/drawing/annotate/arrange/tidy.svg",
+    "preserved_reason": null
+  },
+  "drawing_edit_table": {
+    "mapped_path": "cad/drawing/parts-and-tables/tables/edit-table.svg",
+    "preserved_reason": null
+  },
+  "drawing_gdt": {
+    "mapped_path": "cad/drawing/annotate/gd-and-t/feature-control-frame.svg",
+    "preserved_reason": null
+  },
+  "drawing_hatch": {
+    "mapped_path": "cad/drawing/layout/insert/hatch.svg",
+    "preserved_reason": null
+  },
+  "drawing_hole_callout": {
+    "mapped_path": "cad/drawing/annotate/measure/hole-callout.svg",
+    "preserved_reason": null
+  },
+  "drawing_image": {
+    "mapped_path": "cad/drawing/layout/insert/insert-image.svg",
+    "preserved_reason": null
+  },
+  "drawing_issue_revision": {
+    "mapped_path": "cad/drawing/review/revision/issue-revision.svg",
+    "preserved_reason": null
+  },
+  "drawing_leader": {
+    "mapped_path": "cad/drawing/annotate/notes/leader-note.svg",
+    "preserved_reason": null
+  },
+  "drawing_model_dimensions": {
+    "mapped_path": "cad/drawing/annotate/measure/model-dimensions.svg",
+    "preserved_reason": null
+  },
+  "drawing_note": {
+    "mapped_path": "cad/drawing/annotate/notes/drawing-note.svg",
+    "preserved_reason": null
+  },
+  "drawing_parts_list": {
+    "mapped_path": "cad/drawing/parts-and-tables/assembly/parts-list.svg",
+    "preserved_reason": null
+  },
+  "drawing_parts_renumber": {
+    "mapped_path": "cad/drawing/parts-and-tables/assembly/renumber.svg",
+    "preserved_reason": null
+  },
+  "drawing_replace_model": {
+    "mapped_path": "cad/drawing/review/changes/replace-model.svg",
+    "preserved_reason": null
+  },
+  "drawing_revision": {
+    "mapped_path": "cad/drawing/review/revision/add-drawing-revision.svg",
+    "preserved_reason": null
+  },
+  "drawing_revision_table": {
+    "mapped_path": "cad/drawing/parts-and-tables/tables/revision-table.svg",
+    "preserved_reason": null
+  },
+  "drawing_revision_tag": {
+    "mapped_path": "cad/drawing/review/revision/revision-tag.svg",
+    "preserved_reason": null
+  },
+  "drawing_section_view": {
+    "mapped_path": "cad/drawing/layout/views/section-view.svg",
+    "preserved_reason": null
+  },
+  "drawing_sheet_sketch": {
+    "mapped_path": "cad/drawing/layout/insert/sheet-sketch.svg",
+    "preserved_reason": null
+  },
+  "drawing_space_annotations": {
+    "mapped_path": "cad/drawing/annotate/arrange/space-annotations.svg",
+    "preserved_reason": null
+  },
+  "drawing_surface_texture": {
+    "mapped_path": "cad/drawing/annotate/symbols/surface-texture.svg",
+    "preserved_reason": null
+  },
+  "drawing_update": {
+    "mapped_path": "cad/drawing/review/changes/update-drawing.svg",
+    "preserved_reason": null
+  },
+  "drawing_view_auxiliary": {
+    "mapped_path": "cad/drawing/layout/views/auxiliary-view.svg",
+    "preserved_reason": null
+  },
+  "drawing_view_break": {
+    "mapped_path": "cad/drawing/layout/views/break-view.svg",
+    "preserved_reason": null
+  },
+  "drawing_view_copy_to_sheet": {
+    "mapped_path": "cad/drawing/layout/arrange/copy-to-sheet.svg",
+    "preserved_reason": null
+  },
+  "drawing_view_draft": {
+    "mapped_path": "cad/drawing/layout/views/draft-view.svg",
+    "preserved_reason": null
+  },
+  "drawing_view_flat_pattern": {
+    "mapped_path": "cad/drawing/layout/views/flat-pattern-view.svg",
+    "preserved_reason": null
+  },
+  "drawing_view_move_to_sheet": {
+    "mapped_path": "cad/drawing/layout/arrange/move-to-sheet.svg",
+    "preserved_reason": null
+  },
+  "drawing_view_pictorial": {
+    "mapped_path": "cad/drawing/layout/views/pictorial-view.svg",
+    "preserved_reason": null
+  },
+  "drawing_weld": {
+    "mapped_path": "cad/drawing/annotate/symbols/weld.svg",
+    "preserved_reason": null
+  },
+  "drive": {
+    "mapped_path": "cad/design/assemble/motion/drive-joints.svg",
+    "preserved_reason": null
+  },
+  "dxf": {
+    "mapped_path": "cad/design/insert/3d/insert-dxf.svg",
+    "preserved_reason": null
+  },
+  "edit": {
+    "mapped_path": "cad/design/icons/edit.svg",
+    "preserved_reason": null
+  },
+  "editsk": {
+    "mapped_path": "cad/design/model/sketch/edit-sketch.svg",
+    "preserved_reason": null
+  },
+  "elasticity-equation": {
+    "mapped_path": "sim/fem_elasticity_equation.svg",
+    "preserved_reason": null
+  },
+  "electric-charge-density": {
+    "mapped_path": "sim/fem_electric_charge_density.svg",
+    "preserved_reason": null
+  },
+  "electricforce-equation": {
+    "mapped_path": "sim/fem_electricforce_equation.svg",
+    "preserved_reason": null
+  },
+  "electromagnetic-boundary-condition": {
+    "mapped_path": "sim/fem_electromagnetic_boundary_condition.svg",
+    "preserved_reason": null
+  },
+  "electrostatic-equation": {
+    "mapped_path": "sim/fem_electrostatic_equation.svg",
+    "preserved_reason": null
+  },
+  "ellipse": {
+    "mapped_path": "cad/design/sketch/create/more/ellipse.svg",
+    "preserved_reason": null
+  },
+  "em": {
+    "mapped_path": "cad/design/icons/ws_sim_em.svg",
+    "preserved_reason": null
+  },
+  "emboss": {
+    "mapped_path": "cad/design/model/create/emboss.svg",
+    "preserved_reason": null
+  },
+  "end_cap": {
+    "mapped_path": "cad/design/weldments/create/end-cap.svg",
+    "preserved_reason": null
+  },
+  "end_cap_inward": {
+    "mapped_path": "cad/design/icons/end_cap_inward.svg",
+    "preserved_reason": null
+  },
+  "end_cap_outward": {
+    "mapped_path": "cad/design/icons/end_cap_outward.svg",
+    "preserved_reason": null
+  },
+  "end_plate": {
+    "mapped_path": "cad/design/icons/end_plate.svg",
+    "preserved_reason": null
+  },
+  "environment_map": {
+    "mapped_path": "cad/design/inspect/surface-quality/environment-map-analysis.svg",
+    "preserved_reason": null
+  },
+  "equation_curve": {
+    "mapped_path": "cad/design/sketch/create/more/equation-curve.svg",
+    "preserved_reason": null
+  },
+  "erase-elements": {
+    "mapped_path": "sim/fem_erase_elements.svg",
+    "preserved_reason": null
+  },
+  "eraser": {
+    "mapped_path": "cad/design/icons/eraser.svg",
+    "preserved_reason": null
+  },
+  "error": {
+    "mapped_path": "cad/design/icons/error.svg",
+    "preserved_reason": null
+  },
+  "explode": {
+    "mapped_path": "cad/design/assemble/motion/exploded-view.svg",
+    "preserved_reason": null
+  },
+  "export": {
+    "mapped_path": "cad/design/icons/export.svg",
+    "preserved_reason": null
+  },
+  "export_tray": {
+    "mapped_path": "cad/design/icons/export_tray.svg",
+    "preserved_reason": null
+  },
+  "extend": {
+    "mapped_path": "cad/design/sketch/modify/extend.svg",
+    "preserved_reason": null
+  },
+  "extrude": {
+    "mapped_path": "cad/design/model/create/extrude.svg",
+    "preserved_reason": null
+  },
+  "extrude_cut": {
+    "mapped_path": "cad/design/icons/extrude_cut.svg",
+    "preserved_reason": null
+  },
+  "eye": {
+    "mapped_path": "panels/browser-tree/show.svg",
+    "preserved_reason": null
+  },
+  "fastener": {
+    "mapped_path": "cad/design/insert/library/insert-fastener.svg",
+    "preserved_reason": null
+  },
+  "favorite_look": {
+    "mapped_path": "cad/design/icons/favorite_look.svg",
+    "preserved_reason": null
+  },
+  "feature_group": {
+    "mapped_path": "cad/design/icons/feature_group.svg",
+    "preserved_reason": null
+  },
+  "features": {
+    "mapped_path": "panels/browser-tree/features/features.svg",
+    "preserved_reason": null
+  },
+  "fem-examples": {
+    "mapped_path": "sim/fem_fem_examples.svg",
+    "preserved_reason": null
+  },
+  "fem-mesh-to-mesh": {
+    "mapped_path": "sim/fem_fem_mesh_to_mesh.svg",
+    "preserved_reason": null
+  },
+  "fillet": {
+    "mapped_path": "cad/design/model/modify/edges/fillet.svg",
+    "preserved_reason": null
+  },
+  "filter": {
+    "mapped_path": "cad/design/icons/filter.svg",
+    "preserved_reason": null
+  },
+  "find_kinds": {
+    "mapped_path": "cad/design/icons/find_kinds.svg",
+    "preserved_reason": null
+  },
+  "finger_joint": {
+    "mapped_path": "cad/design/model/modify/bodies/finger-joint.svg",
+    "preserved_reason": null
+  },
+  "finish": {
+    "mapped_path": "cad/design/icons/finish.svg",
+    "preserved_reason": null
+  },
+  "finish_edit": {
+    "mapped_path": "cad/design/icons/finish_edit.svg",
+    "preserved_reason": null
+  },
+  "fit": {
+    "mapped_path": "cad/design/view/views/fit.svg",
+    "preserved_reason": null
+  },
+  "fit_all_off": {
+    "mapped_path": "status-bar/fit_all_off.svg",
+    "preserved_reason": null
+  },
+  "fit_all_on": {
+    "mapped_path": "status-bar/fit_all_on.svg",
+    "preserved_reason": null
+  },
+  "fit_section": {
+    "mapped_path": "cad/design/icons/fit_section.svg",
+    "preserved_reason": null
+  },
+  "fixed-bc": {
+    "mapped_path": "sim/fem_fixed_boundary_condition.svg",
+    "preserved_reason": null
+  },
+  "flange": {
+    "mapped_path": "cad/design/sheet-metal/create/flange.svg",
+    "preserved_reason": null
+  },
+  "flat": {
+    "mapped_path": "cad/design/sheet-metal/flat/create-flat-pattern.svg",
+    "preserved_reason": null
+  },
+  "flow-equation": {
+    "mapped_path": "sim/fem_flow_equation.svg",
+    "preserved_reason": null
+  },
+  "flow-velocity-boundary-condition": {
+    "mapped_path": "sim/fem_flow_velocity_boundary_condition.svg",
+    "preserved_reason": null
+  },
+  "fluid-material": {
+    "mapped_path": "sim/fem_fluid_material.svg",
+    "preserved_reason": null
+  },
+  "fluid-section-for-1d-flow": {
+    "mapped_path": "sim/fem_fluid_section_for_1d_flow.svg",
+    "preserved_reason": null
+  },
+  "flux-equation": {
+    "mapped_path": "sim/fem_flux_equation.svg",
+    "preserved_reason": null
+  },
+  "fold": {
+    "mapped_path": "cad/design/sheet-metal/create/fold.svg",
+    "preserved_reason": null
+  },
+  "folder": {
+    "mapped_path": "panels/browser-tree/sketches/sketches.svg",
+    "preserved_reason": null
+  },
+  "force-load": {
+    "mapped_path": "sim/fem_force_load.svg",
+    "preserved_reason": null
+  },
+  "frame_cope": {
+    "mapped_path": "cad/design/icons/frame_cope.svg",
+    "preserved_reason": null
+  },
+  "frame_member": {
+    "mapped_path": "cad/design/weldments/create/frame-member.svg",
+    "preserved_reason": null
+  },
+  "frame_plate": {
+    "mapped_path": "cad/design/icons/frame_plate.svg",
+    "preserved_reason": null
+  },
+  "frame_trim": {
+    "mapped_path": "cad/design/icons/frame_trim.svg",
+    "preserved_reason": null
+  },
+  "func-box": {
+    "mapped_path": "sim/fem_box_function.svg",
+    "preserved_reason": null
+  },
+  "func-cylinder": {
+    "mapped_path": "sim/fem_cylinder_function.svg",
+    "preserved_reason": null
+  },
+  "func-plane": {
+    "mapped_path": "sim/fem_plane_function.svg",
+    "preserved_reason": null
+  },
+  "func-sphere": {
+    "mapped_path": "sim/fem_sphere_function.svg",
+    "preserved_reason": null
+  },
+  "function-cut-filter": {
+    "mapped_path": "sim/fem_function_cut_filter.svg",
+    "preserved_reason": null
+  },
+  "garage_off": {
+    "mapped_path": "status-bar/garage_off.svg",
+    "preserved_reason": null
+  },
+  "garage_on": {
+    "mapped_path": "status-bar/garage_on.svg",
+    "preserved_reason": null
+  },
+  "gear": {
+    "mapped_path": "cad/design/assemble/joints/gear.svg",
+    "preserved_reason": null
+  },
+  "glyph-filter": {
+    "mapped_path": "sim/fem_glyph_filter.svg",
+    "preserved_reason": null
+  },
+  "gmsh-refinements": {
+    "mapped_path": "sim/fem_mesh_refinement.svg",
+    "preserved_reason": null
+  },
+  "graph": {
+    "mapped_path": "cad/design/icons/graph.svg",
+    "preserved_reason": null
+  },
+  "gravity-load": {
+    "mapped_path": "sim/fem_gravity_load.svg",
+    "preserved_reason": null
+  },
+  "grid": {
+    "mapped_path": "cad/design/view/views/grid.svg",
+    "preserved_reason": null
+  },
+  "grid_off": {
+    "mapped_path": "status-bar/grid_off.svg",
+    "preserved_reason": null
+  },
+  "grid_on": {
+    "mapped_path": "status-bar/grid_on.svg",
+    "preserved_reason": null
+  },
+  "ground": {
+    "mapped_path": "cad/design/assemble/position/ground.svg",
+    "preserved_reason": null
+  },
+  "ground_shadow": {
+    "mapped_path": "cad/design/view/views/ground-shadow.svg",
+    "preserved_reason": null
+  },
+  "gusset": {
+    "mapped_path": "cad/design/weldments/create/gusset.svg",
+    "preserved_reason": null
+  },
+  "gusset_side_center": {
+    "mapped_path": "cad/design/icons/gusset_side_center.svg",
+    "preserved_reason": null
+  },
+  "gusset_side_negative": {
+    "mapped_path": "cad/design/icons/gusset_side_negative.svg",
+    "preserved_reason": null
+  },
+  "gusset_side_positive": {
+    "mapped_path": "cad/design/icons/gusset_side_positive.svg",
+    "preserved_reason": null
+  },
+  "heat-equation": {
+    "mapped_path": "sim/fem_heat_equation.svg",
+    "preserved_reason": null
+  },
+  "heat-flux-load": {
+    "mapped_path": "sim/fem_heat_flux_load.svg",
+    "preserved_reason": null
+  },
+  "help": {
+    "mapped_path": "cad/design/icons/help.svg",
+    "preserved_reason": null
+  },
+  "hem": {
+    "mapped_path": "cad/design/sheet-metal/create/hem.svg",
+    "preserved_reason": null
+  },
+  "hidden_edges_off": {
+    "mapped_path": "status-bar/hidden_edges_off.svg",
+    "preserved_reason": null
+  },
+  "hidden_edges_on": {
+    "mapped_path": "status-bar/hidden_edges_on.svg",
+    "preserved_reason": null
+  },
+  "hole": {
+    "mapped_path": "cad/design/model/create/hole.svg",
+    "preserved_reason": null
+  },
+  "home": {
+    "mapped_path": "cad/design/view/views/home-view.svg",
+    "preserved_reason": null
+  },
+  "home_off": {
+    "mapped_path": "status-bar/home_off.svg",
+    "preserved_reason": null
+  },
+  "home_on": {
+    "mapped_path": "status-bar/home_on.svg",
+    "preserved_reason": null
+  },
+  "import": {
+    "mapped_path": "cad/design/icons/import.svg",
+    "preserved_reason": null
+  },
+  "import_tray": {
+    "mapped_path": "cad/design/icons/import_tray.svg",
+    "preserved_reason": null
+  },
+  "include": {
+    "mapped_path": "cad/design/icons/include.svg",
+    "preserved_reason": null
+  },
+  "infinite": {
+    "mapped_path": "cad/design/sketch/create/more/infinite-line.svg",
+    "preserved_reason": null
+  },
+  "initial-flow-velocity-condition": {
+    "mapped_path": "sim/fem_initial_flow_velocity_condition.svg",
+    "preserved_reason": null
+  },
+  "initial-pressure-condition": {
+    "mapped_path": "sim/fem_initial_pressure_condition.svg",
+    "preserved_reason": null
+  },
+  "initial-temperature": {
+    "mapped_path": "sim/fem_initial_temperature.svg",
+    "preserved_reason": null
+  },
+  "inspect": {
+    "mapped_path": "cad/design/inspect/history/inspect-design.svg",
+    "preserved_reason": null
+  },
+  "interference": {
+    "mapped_path": "cad/design/inspect/check/interference.svg",
+    "preserved_reason": null
+  },
+  "intersect": {
+    "mapped_path": "cad/design/icons/intersect.svg",
+    "preserved_reason": null
+  },
+  "intersection_curve": {
+    "mapped_path": "cad/design/icons/intersection_curve.svg",
+    "preserved_reason": null
+  },
+  "iso_analysis": {
+    "mapped_path": "cad/design/icons/iso_analysis.svg",
+    "preserved_reason": null
+  },
+  "iso_curve": {
+    "mapped_path": "cad/design/inspect/surface-quality/isocurve-analysis.svg",
+    "preserved_reason": null
+  },
+  "isolate": {
+    "mapped_path": "cad/design/icons/isolate.svg",
+    "preserved_reason": null
+  },
+  "isolate_off": {
+    "mapped_path": "status-bar/isolate_off.svg",
+    "preserved_reason": null
+  },
+  "isolate_on": {
+    "mapped_path": "status-bar/isolate_on.svg",
+    "preserved_reason": null
+  },
+  "isometric_off": {
+    "mapped_path": "status-bar/isometric_off.svg",
+    "preserved_reason": null
+  },
+  "isometric_on": {
+    "mapped_path": "status-bar/isometric_on.svg",
+    "preserved_reason": null
+  },
+  "jog": {
+    "mapped_path": "cad/design/sheet-metal/create/jog.svg",
+    "preserved_reason": null
+  },
+  "joint": {
+    "mapped_path": "cad/design/assemble/joints/joint.svg",
+    "preserved_reason": null
+  },
+  "joint_folder": {
+    "mapped_path": "cad/design/icons/joint_folder.svg",
+    "preserved_reason": null
+  },
+  "joint_origin": {
+    "mapped_path": "cad/design/assemble/joints/joint-origin.svg",
+    "preserved_reason": null
+  },
+  "joints": {
+    "mapped_path": "panels/browser-tree/joints/joints.svg",
+    "preserved_reason": null
+  },
+  "kofi": {
+    "mapped_path": "cad/design/icons/kofi.svg",
+    "preserved_reason": null
+  },
+  "library": {
+    "mapped_path": "cad/design/manage/materials/inspect-local-library.svg",
+    "preserved_reason": null
+  },
+  "line": {
+    "mapped_path": "cad/design/sketch/create/line.svg",
+    "preserved_reason": null
+  },
+  "line-clip-filter": {
+    "mapped_path": "sim/fem_line_clip_filter.svg",
+    "preserved_reason": null
+  },
+  "line_mid": {
+    "mapped_path": "cad/design/sketch/create/midpoint-line.svg",
+    "preserved_reason": null
+  },
+  "lip": {
+    "mapped_path": "cad/design/model/create/lip.svg",
+    "preserved_reason": null
+  },
+  "list": {
+    "mapped_path": "cad/design/view/views/list-named-views.svg",
+    "preserved_reason": null
+  },
+  "living_hinge": {
+    "mapped_path": "cad/design/icons/living_hinge.svg",
+    "preserved_reason": null
+  },
+  "local-coordinate-system": {
+    "mapped_path": "sim/fem_local_coordinate_system.svg",
+    "preserved_reason": null
+  },
+  "loft": {
+    "mapped_path": "cad/design/model/create/loft.svg",
+    "preserved_reason": null
+  },
+  "log": {
+    "mapped_path": "status-bar/log.svg",
+    "preserved_reason": null
+  },
+  "lookat": {
+    "mapped_path": "cad/design/view/views/navigate-view.svg",
+    "preserved_reason": null
+  },
+  "magnetization-boundary-condition": {
+    "mapped_path": "sim/fem_magnetization_boundary_condition.svg",
+    "preserved_reason": null
+  },
+  "magnetodynamic-2d-equation": {
+    "mapped_path": "sim/fem_magnetodynamic_2d_equation.svg",
+    "preserved_reason": null
+  },
+  "magnetodynamic-equation": {
+    "mapped_path": "sim/fem_magnetodynamic_equation.svg",
+    "preserved_reason": null
+  },
+  "manipulate-refinement": {
+    "mapped_path": "sim/fem_manipulate_refinement.svg",
+    "preserved_reason": null
+  },
+  "material": {
+    "mapped_path": "cad/design/manage/materials/physical-material.svg",
+    "preserved_reason": null
+  },
+  "material-editor": {
+    "mapped_path": "sim/fem_material_editor.svg",
+    "preserved_reason": null
+  },
+  "measure": {
+    "mapped_path": "cad/design/inspect/measure/measure.svg",
+    "preserved_reason": null
+  },
+  "merge_lines": {
+    "mapped_path": "cad/design/sketch/modify/merge-lines.svg",
+    "preserved_reason": null
+  },
+  "mesh-from-shape-by-gmsh": {
+    "mapped_path": "sim/fem_mesh_from_shape_by_gmsh.svg",
+    "preserved_reason": null
+  },
+  "mesh-from-shape-by-netgen": {
+    "mapped_path": "sim/fem_mesh_from_shape_by_netgen.svg",
+    "preserved_reason": null
+  },
+  "mesh-group": {
+    "mapped_path": "sim/fem_mesh_group.svg",
+    "preserved_reason": null
+  },
+  "mesh-refinement": {
+    "mapped_path": "sim/fem_mesh_refinement.svg",
+    "preserved_reason": null
+  },
+  "mesh_body": {
+    "mapped_path": "cad/design/icons/mesh_body.svg",
+    "preserved_reason": null
+  },
+  "mesh_export": {
+    "mapped_path": "cad/design/surface/mesh/save-as-mesh.svg",
+    "preserved_reason": null
+  },
+  "mesh_import": {
+    "mapped_path": "cad/design/insert/files/insert-mesh.svg",
+    "preserved_reason": null
+  },
+  "mesh_reduce": {
+    "mapped_path": "cad/design/surface/mesh/reduce-mesh.svg",
+    "preserved_reason": null
+  },
+  "min_radius": {
+    "mapped_path": "cad/design/inspect/surface-quality/minimum-radius-analysis.svg",
+    "preserved_reason": null
+  },
+  "mirror": {
+    "mapped_path": "cad/design/model/arrange/mirror.svg",
+    "preserved_reason": null
+  },
+  "motion_link": {
+    "mapped_path": "cad/design/assemble/motion/motion-link.svg",
+    "preserved_reason": null
+  },
+  "move": {
+    "mapped_path": "cad/design/model/arrange/move-copy.svg",
+    "preserved_reason": null
+  },
+  "multiphysics": {
+    "mapped_path": "cad/design/icons/ws_sim_multiphysics.svg",
+    "preserved_reason": null
+  },
+  "named_views": {
+    "mapped_path": "panels/browser-tree/named-views/named-views.svg",
+    "preserved_reason": null
+  },
+  "nav_settings": {
+    "mapped_path": "cad/design/icons/nav_settings.svg",
+    "preserved_reason": null
+  },
+  "new": {
+    "mapped_path": "cad/design/icons/new.svg",
+    "preserved_reason": null
+  },
+  "new-analysis": {
+    "mapped_path": "sim/fem_new_analysis.svg",
+    "preserved_reason": null
+  },
+  "non-linear-mechanical-material": {
+    "mapped_path": "sim/fem_non_linear_mechanical_material.svg",
+    "preserved_reason": null
+  },
+  "normal": {
+    "mapped_path": "cad/design/icons/normal.svg",
+    "preserved_reason": null
+  },
+  "notes": {
+    "mapped_path": "status-bar/notes.svg",
+    "preserved_reason": null
+  },
+  "notes_active": {
+    "mapped_path": "status-bar/notes_active.svg",
+    "preserved_reason": null
+  },
+  "offset": {
+    "mapped_path": "cad/design/sketch/modify/offset.svg",
+    "preserved_reason": null
+  },
+  "offset_face": {
+    "mapped_path": "cad/design/model/modify/faces/offset-face.svg",
+    "preserved_reason": null
+  },
+  "open": {
+    "mapped_path": "cad/design/icons/open.svg",
+    "preserved_reason": null
+  },
+  "orbit": {
+    "mapped_path": "cad/design/view/views/continuous-orbit.svg",
+    "preserved_reason": null
+  },
+  "orbit_off": {
+    "mapped_path": "status-bar/orbit_off.svg",
+    "preserved_reason": null
+  },
+  "orbit_on": {
+    "mapped_path": "status-bar/orbit_on.svg",
+    "preserved_reason": null
+  },
+  "origin": {
+    "mapped_path": "panels/browser-tree/origin/origin.svg",
+    "preserved_reason": null
+  },
+  "overhang_analysis": {
+    "mapped_path": "cad/design/inspect/check/overhang-analysis.svg",
+    "preserved_reason": null
+  },
+  "pan": {
+    "mapped_path": "cad/design/icons/pan.svg",
+    "preserved_reason": null
+  },
+  "pan_off": {
+    "mapped_path": "status-bar/pan_off.svg",
+    "preserved_reason": null
+  },
+  "pan_on": {
+    "mapped_path": "status-bar/pan_on.svg",
+    "preserved_reason": null
+  },
+  "panel_dock_bottom": {
+    "mapped_path": "panels/history/panel-options-menu/dock-bottom.svg",
+    "preserved_reason": null
+  },
+  "panel_dock_left": {
+    "mapped_path": "panels/history/panel-options-menu/dock-left.svg",
+    "preserved_reason": null
+  },
+  "panel_dock_right": {
+    "mapped_path": "panels/history/panel-options-menu/dock-right.svg",
+    "preserved_reason": null
+  },
+  "panel_float": {
+    "mapped_path": "panels/history/panel-options-menu/dock-floating.svg",
+    "preserved_reason": null
+  },
+  "panel_popout": {
+    "mapped_path": "panels/history/panel-options-menu/pop-out-to-window.svg",
+    "preserved_reason": null
+  },
+  "panel_reset_height": {
+    "mapped_path": "cad/design/icons/panel_reset_height.svg",
+    "preserved_reason": null
+  },
+  "params": {
+    "mapped_path": "cad/design/sketch/configure/parameters.svg",
+    "preserved_reason": null
+  },
+  "paste": {
+    "mapped_path": "cad/design/sketch/modify/paste-sketch-entities.svg",
+    "preserved_reason": null
+  },
+  "path_flange": {
+    "mapped_path": "cad/design/sheet-metal/create/path-flange.svg",
+    "preserved_reason": null
+  },
+  "pattern_center": {
+    "mapped_path": "cad/design/icons/pattern_center.svg",
+    "preserved_reason": null
+  },
+  "pattern_circ": {
+    "mapped_path": "cad/design/model/arrange/circular-pattern.svg",
+    "preserved_reason": null
+  },
+  "pattern_flip": {
+    "mapped_path": "cad/design/icons/pattern_flip.svg",
+    "preserved_reason": null
+  },
+  "pattern_path": {
+    "mapped_path": "cad/design/model/arrange/pattern-on-path.svg",
+    "preserved_reason": null
+  },
+  "pattern_rect": {
+    "mapped_path": "cad/design/model/arrange/rectangular-pattern.svg",
+    "preserved_reason": null
+  },
+  "pause": {
+    "mapped_path": "panels/report-log/pause.svg",
+    "preserved_reason": null
+  },
+  "perfermance": {
+    "mapped_path": "status-bar/perfermance.svg",
+    "preserved_reason": null
+  },
+  "perforate": {
+    "mapped_path": "cad/design/sheet-metal/create/perforate.svg",
+    "preserved_reason": null
+  },
+  "performance": {
+    "mapped_path": "status-bar/performance.svg",
+    "preserved_reason": null
+  },
+  "perspective": {
+    "mapped_path": "cad/design/icons/perspective.svg",
+    "preserved_reason": null
+  },
+  "perspective_off": {
+    "mapped_path": "status-bar/perspective_off.svg",
+    "preserved_reason": null
+  },
+  "perspective_on": {
+    "mapped_path": "status-bar/perspective_on.svg",
+    "preserved_reason": null
+  },
+  "pick_filter_off": {
+    "mapped_path": "status-bar/pick_filter_off.svg",
+    "preserved_reason": null
+  },
+  "pick_filter_on": {
+    "mapped_path": "status-bar/pick_filter_on.svg",
+    "preserved_reason": null
+  },
+  "pipe": {
+    "mapped_path": "cad/design/model/create/pipe.svg",
+    "preserved_reason": null
+  },
+  "pipeline-branch": {
+    "mapped_path": "sim/fem_pipeline_branch.svg",
+    "preserved_reason": null
+  },
+  "plane": {
+    "mapped_path": "cad/design/model/construct/planes/plane.svg",
+    "preserved_reason": null
+  },
+  "plane-multi-point-constraint": {
+    "mapped_path": "sim/fem_plane_multi_point_constraint.svg",
+    "preserved_reason": null
+  },
+  "plane_along_path": {
+    "mapped_path": "cad/design/model/construct/planes/plane-along-path.svg",
+    "preserved_reason": null
+  },
+  "plane_angle": {
+    "mapped_path": "cad/design/model/construct/planes/plane-at-angle.svg",
+    "preserved_reason": null
+  },
+  "plane_auto": {
+    "mapped_path": "cad/design/model/construct/planes/plane.svg",
+    "preserved_reason": null
+  },
+  "plane_axis_point": {
+    "mapped_path": "cad/design/model/construct/planes/plane-through-axis-and-point.svg",
+    "preserved_reason": null
+  },
+  "plane_midplane": {
+    "mapped_path": "cad/design/model/construct/planes/midplane.svg",
+    "preserved_reason": null
+  },
+  "plane_perpendicular": {
+    "mapped_path": "cad/design/model/construct/planes/perpendicular-plane.svg",
+    "preserved_reason": null
+  },
+  "plane_square_to_line": {
+    "mapped_path": "cad/design/model/construct/planes/plane-through-point-square-to-line.svg",
+    "preserved_reason": null
+  },
+  "plane_tangent": {
+    "mapped_path": "cad/design/model/construct/planes/tangent-plane.svg",
+    "preserved_reason": null
+  },
+  "plane_three_points": {
+    "mapped_path": "cad/design/model/construct/planes/plane-through-three-points.svg",
+    "preserved_reason": null
+  },
+  "plane_two_edges": {
+    "mapped_path": "cad/design/model/construct/planes/plane-through-two-edges.svg",
+    "preserved_reason": null
+  },
+  "plastic_assign": {
+    "mapped_path": "cad/design/icons/plastic_assign.svg",
+    "preserved_reason": null
+  },
+  "plastic_rule": {
+    "mapped_path": "cad/design/icons/plastic_rule.svg",
+    "preserved_reason": null
+  },
+  "play": {
+    "mapped_path": "panels/history/controls/play.svg",
+    "preserved_reason": null
+  },
+  "plus": {
+    "mapped_path": "cad/design/icons/plus.svg",
+    "preserved_reason": null
+  },
+  "point": {
+    "mapped_path": "cad/design/sketch/create/more/point.svg",
+    "preserved_reason": null
+  },
+  "point_along_path": {
+    "mapped_path": "cad/design/model/construct/points/point-along-path.svg",
+    "preserved_reason": null
+  },
+  "point_center": {
+    "mapped_path": "cad/design/model/construct/points/point-at-center-of-circle-sphere-torus.svg",
+    "preserved_reason": null
+  },
+  "point_edge_plane": {
+    "mapped_path": "cad/design/model/construct/points/point-at-edge-and-plane.svg",
+    "preserved_reason": null
+  },
+  "point_three_planes": {
+    "mapped_path": "cad/design/model/construct/points/point-through-three-planes.svg",
+    "preserved_reason": null
+  },
+  "point_two_edges": {
+    "mapped_path": "cad/design/model/construct/points/point-through-two-edges.svg",
+    "preserved_reason": null
+  },
+  "point_vertex": {
+    "mapped_path": "cad/design/model/construct/points/point-at-vertex.svg",
+    "preserved_reason": null
+  },
+  "polygon": {
+    "mapped_path": "cad/design/sketch/create/more/polygon.svg",
+    "preserved_reason": null
+  },
+  "polygon_circumscribed": {
+    "mapped_path": "cad/design/icons/polygon_circumscribed.svg",
+    "preserved_reason": null
+  },
+  "polygon_edge": {
+    "mapped_path": "cad/design/icons/polygon_edge.svg",
+    "preserved_reason": null
+  },
+  "post": {
+    "mapped_path": "cad/design/icons/ws_sim_post.svg",
+    "preserved_reason": null
+  },
+  "post-pipeline-from-result": {
+    "mapped_path": "sim/fem_post_pipeline_from_result.svg",
+    "preserved_reason": null
+  },
+  "prefs_appearance": {
+    "mapped_path": "cad/design/icons/prefs_appearance.svg",
+    "preserved_reason": null
+  },
+  "prefs_assistant": {
+    "mapped_path": "cad/design/icons/prefs_assistant.svg",
+    "preserved_reason": null
+  },
+  "prefs_design": {
+    "mapped_path": "cad/design/icons/prefs_design.svg",
+    "preserved_reason": null
+  },
+  "prefs_general": {
+    "mapped_path": "cad/design/icons/prefs_general.svg",
+    "preserved_reason": null
+  },
+  "prefs_graphics": {
+    "mapped_path": "cad/design/icons/prefs_graphics.svg",
+    "preserved_reason": null
+  },
+  "prefs_layout": {
+    "mapped_path": "cad/design/icons/prefs_layout.svg",
+    "preserved_reason": null
+  },
+  "prefs_mouse3d": {
+    "mapped_path": "cad/design/icons/prefs_mouse3d.svg",
+    "preserved_reason": null
+  },
+  "prefs_navigation": {
+    "mapped_path": "cad/design/icons/prefs_navigation.svg",
+    "preserved_reason": null
+  },
+  "prefs_pen": {
+    "mapped_path": "cad/design/icons/prefs_pen.svg",
+    "preserved_reason": null
+  },
+  "prefs_plugins": {
+    "mapped_path": "cad/design/icons/prefs_plugins.svg",
+    "preserved_reason": null
+  },
+  "prefs_shortcuts": {
+    "mapped_path": "cad/design/icons/prefs_shortcuts.svg",
+    "preserved_reason": null
+  },
+  "prefs_sketch": {
+    "mapped_path": "cad/design/icons/prefs_sketch.svg",
+    "preserved_reason": null
+  },
+  "prefs_tools": {
+    "mapped_path": "cad/design/icons/prefs_tools.svg",
+    "preserved_reason": null
+  },
+  "press_in_hardware": {
+    "mapped_path": "cad/design/sheet-metal/create/press-in-hardware.svg",
+    "preserved_reason": null
+  },
+  "presspull": {
+    "mapped_path": "cad/design/model/modify/faces/press-pull.svg",
+    "preserved_reason": null
+  },
+  "pressure-load": {
+    "mapped_path": "sim/fem_pressure_load.svg",
+    "preserved_reason": null
+  },
+  "print_face": {
+    "mapped_path": "cad/design/icons/print_face.svg",
+    "preserved_reason": null
+  },
+  "project": {
+    "mapped_path": "cad/design/sketch/reference/project.svg",
+    "preserved_reason": null
+  },
+  "project_surface": {
+    "mapped_path": "cad/design/icons/project_surface.svg",
+    "preserved_reason": null
+  },
+  "purge-results": {
+    "mapped_path": "sim/fem_purge_results.svg",
+    "preserved_reason": null
+  },
+  "quality": {
+    "mapped_path": "status-bar/quality.svg",
+    "preserved_reason": null
+  },
+  "rack_pinion": {
+    "mapped_path": "cad/design/assemble/joints/rack-and-pinion.svg",
+    "preserved_reason": null
+  },
+  "reach": {
+    "mapped_path": "cad/design/assemble/joints/reach-point.svg",
+    "preserved_reason": null
+  },
+  "rect": {
+    "mapped_path": "cad/design/sketch/create/rectangle.svg",
+    "preserved_reason": null
+  },
+  "rect3": {
+    "mapped_path": "cad/design/sketch/create/3-point-rectangle.svg",
+    "preserved_reason": null
+  },
+  "rect_center": {
+    "mapped_path": "cad/design/sketch/create/center-rectangle.svg",
+    "preserved_reason": null
+  },
+  "rect_edge_center": {
+    "mapped_path": "cad/design/sketch/create/edge-center-rectangle.svg",
+    "preserved_reason": null
+  },
+  "rect_rounded": {
+    "mapped_path": "cad/design/sketch/create/rounded-rectangle.svg",
+    "preserved_reason": null
+  },
+  "reddit": {
+    "mapped_path": "top-bar/reddit.svg",
+    "preserved_reason": null
+  },
+  "redo": {
+    "mapped_path": "top-bar/redo.svg",
+    "preserved_reason": null
+  },
+  "refold": {
+    "mapped_path": "cad/design/sheet-metal/flat/refold.svg",
+    "preserved_reason": null
+  },
+  "refresh": {
+    "mapped_path": "cad/design/manage/design/compute-all.svg",
+    "preserved_reason": null
+  },
+  "region-clip-filter": {
+    "mapped_path": "sim/fem_region_clip_filter.svg",
+    "preserved_reason": null
+  },
+  "reinforced-material": {
+    "mapped_path": "sim/fem_reinforced_material_concrete.svg",
+    "preserved_reason": null
+  },
+  "remove-all-clipping-planes": {
+    "mapped_path": "sim/fem_remove_all_clipping_planes.svg",
+    "preserved_reason": null
+  },
+  "rename": {
+    "mapped_path": "document-tabs/rename.svg",
+    "preserved_reason": null
+  },
+  "render_image": {
+    "mapped_path": "cad/design/icons/render_image.svg",
+    "preserved_reason": null
+  },
+  "render_pick_up": {
+    "mapped_path": "cad/design/icons/render_pick_up.svg",
+    "preserved_reason": null
+  },
+  "render_scene": {
+    "mapped_path": "cad/design/icons/render_scene.svg",
+    "preserved_reason": null
+  },
+  "rendered_off": {
+    "mapped_path": "status-bar/rendered_off.svg",
+    "preserved_reason": null
+  },
+  "rendered_on": {
+    "mapped_path": "status-bar/rendered_on.svg",
+    "preserved_reason": null
+  },
+  "reorder": {
+    "mapped_path": "cad/design/icons/reorder.svg",
+    "preserved_reason": null
+  },
+  "replace_face": {
+    "mapped_path": "cad/design/model/modify/faces/replace-face.svg",
+    "preserved_reason": null
+  },
+  "rest": {
+    "mapped_path": "cad/design/model/create/rest.svg",
+    "preserved_reason": null
+  },
+  "restore": {
+    "mapped_path": "cad/design/manage/design/restore-checkpoint.svg",
+    "preserved_reason": null
+  },
+  "revert": {
+    "mapped_path": "cad/design/assemble/position/revert-position.svg",
+    "preserved_reason": null
+  },
+  "review_mark": {
+    "mapped_path": "cad/design/icons/review_mark.svg",
+    "preserved_reason": null
+  },
+  "revolve": {
+    "mapped_path": "cad/design/model/create/revolve.svg",
+    "preserved_reason": null
+  },
+  "rib": {
+    "mapped_path": "cad/design/model/create/rib.svg",
+    "preserved_reason": null
+  },
+  "rigid-body-constraint": {
+    "mapped_path": "sim/fem_rigid_body_constraint.svg",
+    "preserved_reason": null
+  },
+  "rigid_group": {
+    "mapped_path": "cad/design/assemble/joints/rigid-group.svg",
+    "preserved_reason": null
+  },
+  "rollback": {
+    "mapped_path": "cad/design/icons/rollback.svg",
+    "preserved_reason": null
+  },
+  "rotate_member": {
+    "mapped_path": "cad/design/weldments/modify/rotate-member.svg",
+    "preserved_reason": null
+  },
+  "run-solver": {
+    "mapped_path": "sim/fem_run_solver.svg",
+    "preserved_reason": null
+  },
+  "sample_plate": {
+    "mapped_path": "panels/browser-tree/sample-plate.svg",
+    "preserved_reason": null
+  },
+  "save": {
+    "mapped_path": "top-bar/save.svg",
+    "preserved_reason": null
+  },
+  "scalar-clip-filter": {
+    "mapped_path": "sim/fem_scalar_clip_filter.svg",
+    "preserved_reason": null
+  },
+  "scale": {
+    "mapped_path": "cad/design/model/modify/bodies/scale.svg",
+    "preserved_reason": null
+  },
+  "screw": {
+    "mapped_path": "cad/design/assemble/joints/screw.svg",
+    "preserved_reason": null
+  },
+  "section": {
+    "mapped_path": "cad/design/inspect/section/section-analysis.svg",
+    "preserved_reason": null
+  },
+  "section-print-feature": {
+    "mapped_path": "sim/fem_section_print_feature.svg",
+    "preserved_reason": null
+  },
+  "select": {
+    "mapped_path": "cad/design/icons/select.svg",
+    "preserved_reason": null
+  },
+  "select_bodies": {
+    "mapped_path": "cad/design/icons/select_bodies.svg",
+    "preserved_reason": null
+  },
+  "select_bodies_on": {
+    "mapped_path": "cad/design/icons/select_bodies_on.svg",
+    "preserved_reason": null
+  },
+  "select_components": {
+    "mapped_path": "cad/design/icons/select_components.svg",
+    "preserved_reason": null
+  },
+  "select_components_on": {
+    "mapped_path": "cad/design/icons/select_components_on.svg",
+    "preserved_reason": null
+  },
+  "select_faces_edges": {
+    "mapped_path": "cad/design/icons/select_faces_edges.svg",
+    "preserved_reason": null
+  },
+  "select_faces_edges_on": {
+    "mapped_path": "cad/design/icons/select_faces_edges_on.svg",
+    "preserved_reason": null
+  },
+  "select_features": {
+    "mapped_path": "cad/design/icons/select_features.svg",
+    "preserved_reason": null
+  },
+  "select_features_on": {
+    "mapped_path": "cad/design/icons/select_features_on.svg",
+    "preserved_reason": null
+  },
+  "select_parts": {
+    "mapped_path": "cad/design/icons/select_parts.svg",
+    "preserved_reason": null
+  },
+  "select_parts_on": {
+    "mapped_path": "cad/design/icons/select_parts_on.svg",
+    "preserved_reason": null
+  },
+  "select_sketch": {
+    "mapped_path": "cad/design/icons/select_sketch.svg",
+    "preserved_reason": null
+  },
+  "select_sketch_on": {
+    "mapped_path": "cad/design/icons/select_sketch_on.svg",
+    "preserved_reason": null
+  },
+  "send": {
+    "mapped_path": "panels/ai-assistant/send.svg",
+    "preserved_reason": null
+  },
+  "settings": {
+    "mapped_path": "top-bar/settings.svg",
+    "preserved_reason": null
+  },
+  "settings_profile": {
+    "mapped_path": "cad/design/icons/settings_profile.svg",
+    "preserved_reason": null
+  },
+  "shaded_edges_off": {
+    "mapped_path": "status-bar/shaded_edges_off.svg",
+    "preserved_reason": null
+  },
+  "shaded_edges_on": {
+    "mapped_path": "status-bar/shaded_edges_on.svg",
+    "preserved_reason": null
+  },
+  "shaded_off": {
+    "mapped_path": "status-bar/shaded_off.svg",
+    "preserved_reason": null
+  },
+  "shaded_on": {
+    "mapped_path": "status-bar/shaded_on.svg",
+    "preserved_reason": null
+  },
+  "shaft_spline": {
+    "mapped_path": "cad/design/model/create/shaft-spline.svg",
+    "preserved_reason": null
+  },
+  "shape-based-refinement": {
+    "mapped_path": "sim/fem_shape_based_refinement.svg",
+    "preserved_reason": null
+  },
+  "sheet": {
+    "mapped_path": "cad/design/sheet-metal/create/flange.svg",
+    "preserved_reason": null
+  },
+  "sheet_corner_butt": {
+    "mapped_path": "cad/design/icons/sheet_corner_butt.svg",
+    "preserved_reason": null
+  },
+  "sheet_corner_overlap": {
+    "mapped_path": "cad/design/icons/sheet_corner_overlap.svg",
+    "preserved_reason": null
+  },
+  "sheet_corner_overlap_flipped": {
+    "mapped_path": "cad/design/icons/sheet_corner_overlap_flipped.svg",
+    "preserved_reason": null
+  },
+  "sheet_rules": {
+    "mapped_path": "cad/design/sheet-metal/rules/sheet-metal-rules.svg",
+    "preserved_reason": null
+  },
+  "sheet_tab": {
+    "mapped_path": "cad/design/sheet-metal/create/tab.svg",
+    "preserved_reason": null
+  },
+  "shell": {
+    "mapped_path": "cad/design/model/modify/bodies/shell.svg",
+    "preserved_reason": null
+  },
+  "shell-plate-thickness": {
+    "mapped_path": "sim/fem_shell_plate_thickness.svg",
+    "preserved_reason": null
+  },
+  "shield": {
+    "mapped_path": "cad/design/icons/shield.svg",
+    "preserved_reason": null
+  },
+  "show-result": {
+    "mapped_path": "sim/fem_show_result.svg",
+    "preserved_reason": null
+  },
+  "silhouette": {
+    "mapped_path": "cad/design/icons/silhouette.svg",
+    "preserved_reason": null
+  },
+  "sketch": {
+    "mapped_path": "cad/design/model/sketch/create-sketch.svg",
+    "preserved_reason": null
+  },
+  "sketch3d": {
+    "mapped_path": "cad/design/sketch/create/more/3d-sketch.svg",
+    "preserved_reason": null
+  },
+  "sketch_break": {
+    "mapped_path": "cad/design/sketch/modify/break.svg",
+    "preserved_reason": null
+  },
+  "sketch_cancel": {
+    "mapped_path": "cad/design/sketch/exit/cancel.svg",
+    "preserved_reason": null
+  },
+  "sketch_chamfer": {
+    "mapped_path": "cad/design/sketch/modify/chamfer.svg",
+    "preserved_reason": null
+  },
+  "sketch_chamfer_angle": {
+    "mapped_path": "cad/design/icons/sketch_chamfer_angle.svg",
+    "preserved_reason": null
+  },
+  "sketch_chamfer_equal": {
+    "mapped_path": "cad/design/icons/sketch_chamfer_equal.svg",
+    "preserved_reason": null
+  },
+  "sketch_chamfer_two": {
+    "mapped_path": "cad/design/icons/sketch_chamfer_two.svg",
+    "preserved_reason": null
+  },
+  "sketch_chamfer_two_distances": {
+    "mapped_path": "cad/design/icons/sketch_chamfer_two_distances.svg",
+    "preserved_reason": null
+  },
+  "sketch_circ_pattern": {
+    "mapped_path": "cad/design/sketch/pattern/circular-pattern.svg",
+    "preserved_reason": null
+  },
+  "sketch_dxf": {
+    "mapped_path": "cad/design/icons/sketch_dxf.svg",
+    "preserved_reason": null
+  },
+  "sketch_fillet": {
+    "mapped_path": "cad/design/sketch/modify/fillet.svg",
+    "preserved_reason": null
+  },
+  "sketch_mirror": {
+    "mapped_path": "cad/design/sketch/pattern/mirror.svg",
+    "preserved_reason": null
+  },
+  "sketch_move": {
+    "mapped_path": "cad/design/icons/sketch_move.svg",
+    "preserved_reason": null
+  },
+  "sketch_rect_pattern": {
+    "mapped_path": "cad/design/sketch/pattern/rectangular-pattern.svg",
+    "preserved_reason": null
+  },
+  "sketch_scale": {
+    "mapped_path": "cad/design/sketch/modify/sketch-scale.svg",
+    "preserved_reason": null
+  },
+  "sketch_text": {
+    "mapped_path": "cad/design/sketch/create/more/text.svg",
+    "preserved_reason": null
+  },
+  "slot": {
+    "mapped_path": "cad/design/sketch/create/more/slot.svg",
+    "preserved_reason": null
+  },
+  "slot_center": {
+    "mapped_path": "cad/design/icons/slot_center.svg",
+    "preserved_reason": null
+  },
+  "slot_overall": {
+    "mapped_path": "cad/design/icons/slot_overall.svg",
+    "preserved_reason": null
+  },
+  "snap": {
+    "mapped_path": "cad/design/model/create/snap-fit.svg",
+    "preserved_reason": null
+  },
+  "snap_fit": {
+    "mapped_path": "cad/design/model/create/snap-fit.svg",
+    "preserved_reason": null
+  },
+  "solid-material": {
+    "mapped_path": "sim/fem_solid_material.svg",
+    "preserved_reason": null
+  },
+  "solver-calculix": {
+    "mapped_path": "sim/fem_solver_calculix.svg",
+    "preserved_reason": null
+  },
+  "solver-cfd": {
+    "mapped_path": "sim/fem_solver_cfd.svg",
+    "preserved_reason": null
+  },
+  "solver-elmer": {
+    "mapped_path": "sim/fem_solver_elmer.svg",
+    "preserved_reason": null
+  },
+  "solver-job-control": {
+    "mapped_path": "sim/fem_solver_job_control.svg",
+    "preserved_reason": null
+  },
+  "solver-mystran": {
+    "mapped_path": "sim/fem_solver_mystran.svg",
+    "preserved_reason": null
+  },
+  "solver-opencourant": {
+    "mapped_path": "sim/fem_solver_opencourant.svg",
+    "preserved_reason": null
+  },
+  "solver-z88": {
+    "mapped_path": "sim/fem_solver_z88.svg",
+    "preserved_reason": null
+  },
+  "sphere": {
+    "mapped_path": "cad/design/model/create/sphere.svg",
+    "preserved_reason": null
+  },
+  "spin": {
+    "mapped_path": "cad/design/icons/spin.svg",
+    "preserved_reason": null
+  },
+  "spin_off": {
+    "mapped_path": "status-bar/spin_off.svg",
+    "preserved_reason": null
+  },
+  "spin_on": {
+    "mapped_path": "status-bar/spin_on.svg",
+    "preserved_reason": null
+  },
+  "spline": {
+    "mapped_path": "cad/design/sketch/create/more/spline.svg",
+    "preserved_reason": null
+  },
+  "spline_cv": {
+    "mapped_path": "cad/design/sketch/create/more/control-point-spline-with-knots.svg",
+    "preserved_reason": null
+  },
+  "split": {
+    "mapped_path": "cad/design/model/modify/bodies/split-body.svg",
+    "preserved_reason": null
+  },
+  "split_body": {
+    "mapped_path": "cad/design/model/modify/bodies/split-body.svg",
+    "preserved_reason": null
+  },
+  "split_face": {
+    "mapped_path": "cad/design/model/modify/faces/split-face.svg",
+    "preserved_reason": null
+  },
+  "spring-bc": {
+    "mapped_path": "sim/fem_spring_boundary_condition.svg",
+    "preserved_reason": null
+  },
+  "spun": {
+    "mapped_path": "cad/design/icons/spun.svg",
+    "preserved_reason": null
+  },
+  "star": {
+    "mapped_path": "cad/design/icons/star.svg",
+    "preserved_reason": null
+  },
+  "static-current-equation": {
+    "mapped_path": "sim/fem_static_current_equation.svg",
+    "preserved_reason": null
+  },
+  "status_error": {
+    "mapped_path": "cad/design/icons/status_error.svg",
+    "preserved_reason": null
+  },
+  "status_pin": {
+    "mapped_path": "cad/design/icons/status_pin.svg",
+    "preserved_reason": null
+  },
+  "status_recovery": {
+    "mapped_path": "cad/design/icons/status_recovery.svg",
+    "preserved_reason": null
+  },
+  "stress-linearization-plot": {
+    "mapped_path": "sim/fem_stress_linearization_plot.svg",
+    "preserved_reason": null
+  },
+  "structural": {
+    "mapped_path": "cad/design/icons/ws_sim_structural.svg",
+    "preserved_reason": null
+  },
+  "structured-transfinite-curve": {
+    "mapped_path": "sim/fem_structured_transfinite_curve.svg",
+    "preserved_reason": null
+  },
+  "structured-transfinite-surface": {
+    "mapped_path": "sim/fem_structured_transfinite_surface.svg",
+    "preserved_reason": null
+  },
+  "structured-transfinite-volume": {
+    "mapped_path": "sim/fem_structured_transfinite_volume.svg",
+    "preserved_reason": null
+  },
+  "style": {
+    "mapped_path": "cad/design/view/views/visual-style.svg",
+    "preserved_reason": null
+  },
+  "style_hidden_edges": {
+    "mapped_path": "cad/design/icons/style_hidden_edges.svg",
+    "preserved_reason": null
+  },
+  "style_shaded": {
+    "mapped_path": "viewport/solid.svg",
+    "preserved_reason": null
+  },
+  "style_shaded_edges": {
+    "mapped_path": "cad/design/icons/style_shaded_edges.svg",
+    "preserved_reason": null
+  },
+  "style_translucent": {
+    "mapped_path": "cad/design/icons/style_translucent.svg",
+    "preserved_reason": null
+  },
+  "style_wireframe": {
+    "mapped_path": "viewport/wireframe.svg",
+    "preserved_reason": null
+  },
+  "suggestions_off": {
+    "mapped_path": "status-bar/suggestions_off.svg",
+    "preserved_reason": null
+  },
+  "suggestions_on": {
+    "mapped_path": "status-bar/suggestions_on.svg",
+    "preserved_reason": null
+  },
+  "suggestions_smart": {
+    "mapped_path": "status-bar/suggestions_smart.svg",
+    "preserved_reason": null
+  },
+  "suppress": {
+    "mapped_path": "cad/design/icons/suppress.svg",
+    "preserved_reason": null
+  },
+  "surface": {
+    "mapped_path": "cad/design/icons/surface.svg",
+    "preserved_reason": null
+  },
+  "surface_blend": {
+    "mapped_path": "cad/design/surface/create/blend-surface.svg",
+    "preserved_reason": null
+  },
+  "surface_boundary": {
+    "mapped_path": "cad/design/surface/create/boundary-surface.svg",
+    "preserved_reason": null
+  },
+  "surface_extend": {
+    "mapped_path": "cad/design/surface/edit/extend.svg",
+    "preserved_reason": null
+  },
+  "surface_extend_law": {
+    "mapped_path": "cad/design/icons/surface_extend_law.svg",
+    "preserved_reason": null
+  },
+  "surface_extrude": {
+    "mapped_path": "cad/design/surface/create/surface-extrude.svg",
+    "preserved_reason": null
+  },
+  "surface_fair": {
+    "mapped_path": "cad/design/surface/edit/fair-surface.svg",
+    "preserved_reason": null
+  },
+  "surface_fillet": {
+    "mapped_path": "cad/design/surface/edit/surface-fillet.svg",
+    "preserved_reason": null
+  },
+  "surface_loft": {
+    "mapped_path": "cad/design/surface/create/surface-loft.svg",
+    "preserved_reason": null
+  },
+  "surface_midsurface": {
+    "mapped_path": "cad/design/icons/surface_midsurface.svg",
+    "preserved_reason": null
+  },
+  "surface_morph": {
+    "mapped_path": "cad/design/surface/edit/morph.svg",
+    "preserved_reason": null
+  },
+  "surface_offset": {
+    "mapped_path": "cad/design/surface/create/offset-surface.svg",
+    "preserved_reason": null
+  },
+  "surface_offset_curve": {
+    "mapped_path": "cad/design/icons/surface_offset_curve.svg",
+    "preserved_reason": null
+  },
+  "surface_patch": {
+    "mapped_path": "cad/design/surface/create/patch.svg",
+    "preserved_reason": null
+  },
+  "surface_reverse_normal": {
+    "mapped_path": "cad/design/surface/edit/reverse-normal.svg",
+    "preserved_reason": null
+  },
+  "surface_revolve": {
+    "mapped_path": "cad/design/surface/create/surface-revolve.svg",
+    "preserved_reason": null
+  },
+  "surface_ruled": {
+    "mapped_path": "cad/design/surface/create/ruled-surface.svg",
+    "preserved_reason": null
+  },
+  "surface_stitch": {
+    "mapped_path": "cad/design/surface/edit/stitch.svg",
+    "preserved_reason": null
+  },
+  "surface_sweep": {
+    "mapped_path": "cad/design/surface/create/surface-sweep.svg",
+    "preserved_reason": null
+  },
+  "surface_thicken": {
+    "mapped_path": "cad/design/surface/create/thicken.svg",
+    "preserved_reason": null
+  },
+  "surface_trim": {
+    "mapped_path": "cad/design/surface/edit/trim.svg",
+    "preserved_reason": null
+  },
+  "surface_unstitch": {
+    "mapped_path": "cad/design/surface/edit/unstitch.svg",
+    "preserved_reason": null
+  },
+  "surface_untrim": {
+    "mapped_path": "cad/design/surface/edit/untrim.svg",
+    "preserved_reason": null
+  },
+  "svg": {
+    "mapped_path": "cad/design/insert/3d/insert-svg.svg",
+    "preserved_reason": null
+  },
+  "swap": {
+    "mapped_path": "cad/design/icons/swap.svg",
+    "preserved_reason": null
+  },
+  "sweep": {
+    "mapped_path": "cad/design/model/create/sweep.svg",
+    "preserved_reason": null
+  },
+  "tab_slot": {
+    "mapped_path": "cad/design/model/modify/specialize/tab-and-slot.svg",
+    "preserved_reason": null
+  },
+  "tanit_cursor_off": {
+    "mapped_path": "status-bar/pointer_system.svg",
+    "preserved_reason": null
+  },
+  "tanit_cursor_on": {
+    "mapped_path": "status-bar/pointer_custom.svg",
+    "preserved_reason": null
+  },
+  "temperature-boundary-condition": {
+    "mapped_path": "sim/fem_temperature_boundary_condition.svg",
+    "preserved_reason": null
+  },
+  "text": {
+    "mapped_path": "cad/design/sketch/create/more/text.svg",
+    "preserved_reason": null
+  },
+  "textured_off": {
+    "mapped_path": "status-bar/textured_off.svg",
+    "preserved_reason": null
+  },
+  "textured_on": {
+    "mapped_path": "status-bar/textured_on.svg",
+    "preserved_reason": null
+  },
+  "theme_moon": {
+    "mapped_path": "top-bar/theme-moon.svg",
+    "preserved_reason": null
+  },
+  "theme_sun": {
+    "mapped_path": "top-bar/theme-sun.svg",
+    "preserved_reason": null
+  },
+  "thermal": {
+    "mapped_path": "cad/design/icons/ws_sim_thermal.svg",
+    "preserved_reason": null
+  },
+  "thread": {
+    "mapped_path": "cad/design/model/create/thread.svg",
+    "preserved_reason": null
+  },
+  "tie-constraint": {
+    "mapped_path": "sim/fem_tie_constraint.svg",
+    "preserved_reason": null
+  },
+  "timeline_2d": {
+    "mapped_path": "panels/history/panel-options-menu/show-2d-timeline.svg",
+    "preserved_reason": null
+  },
+  "timeline_back": {
+    "mapped_path": "panels/history/controls/back.svg",
+    "preserved_reason": null
+  },
+  "timeline_first": {
+    "mapped_path": "panels/history/controls/beginning.svg",
+    "preserved_reason": null
+  },
+  "timeline_forward": {
+    "mapped_path": "panels/history/controls/next.svg",
+    "preserved_reason": null
+  },
+  "timeline_last": {
+    "mapped_path": "panels/history/controls/end.svg",
+    "preserved_reason": null
+  },
+  "timeline_play": {
+    "mapped_path": "panels/history/controls/play.svg",
+    "preserved_reason": null
+  },
+  "timeline_stop": {
+    "mapped_path": "panels/report-log/pause.svg",
+    "preserved_reason": null
+  },
+  "torus": {
+    "mapped_path": "cad/design/model/create/torus.svg",
+    "preserved_reason": null
+  },
+  "trace": {
+    "mapped_path": "cad/design/assemble/motion/motion-trace.svg",
+    "preserved_reason": null
+  },
+  "trim": {
+    "mapped_path": "cad/design/sketch/modify/trim.svg",
+    "preserved_reason": null
+  },
+  "turn_around": {
+    "mapped_path": "viewport/turn-around-180-deg.svg",
+    "preserved_reason": null
+  },
+  "undo": {
+    "mapped_path": "top-bar/undo.svg",
+    "preserved_reason": null
+  },
+  "unfold": {
+    "mapped_path": "cad/design/sheet-metal/flat/unfold.svg",
+    "preserved_reason": null
+  },
+  "unisolate": {
+    "mapped_path": "cad/design/icons/unisolate.svg",
+    "preserved_reason": null
+  },
+  "update": {
+    "mapped_path": "cad/design/icons/update.svg",
+    "preserved_reason": null
+  },
+  "warning": {
+    "mapped_path": "cad/design/icons/warning.svg",
+    "preserved_reason": null
+  },
+  "warp-filter": {
+    "mapped_path": "sim/fem_warp_filter.svg",
+    "preserved_reason": null
+  },
+  "web": {
+    "mapped_path": "cad/design/model/create/web.svg",
+    "preserved_reason": null
+  },
+  "wedge": {
+    "mapped_path": "cad/design/icons/wedge.svg",
+    "preserved_reason": null
+  },
+  "weld": {
+    "mapped_path": "cad/design/weldments/create/weld.svg",
+    "preserved_reason": null
+  },
+  "weld_face_concave": {
+    "mapped_path": "cad/design/icons/weld_face_concave.svg",
+    "preserved_reason": null
+  },
+  "weld_face_convex": {
+    "mapped_path": "cad/design/icons/weld_face_convex.svg",
+    "preserved_reason": null
+  },
+  "weld_face_flat": {
+    "mapped_path": "cad/design/icons/weld_face_flat.svg",
+    "preserved_reason": null
+  },
+  "weld_flag_tack": {
+    "mapped_path": "cad/design/icons/weld_flag_tack.svg",
+    "preserved_reason": null
+  },
+  "weld_type_fillet": {
+    "mapped_path": "cad/design/icons/weld_type_fillet.svg",
+    "preserved_reason": null
+  },
+  "weld_type_groove": {
+    "mapped_path": "cad/design/icons/weld_type_groove.svg",
+    "preserved_reason": null
+  },
+  "weld_type_spot": {
+    "mapped_path": "cad/design/icons/weld_type_spot.svg",
+    "preserved_reason": null
+  },
+  "window_here": {
+    "mapped_path": "document-tabs/new-window.svg",
+    "preserved_reason": null
+  },
+  "window_other": {
+    "mapped_path": "document-tabs/cad.svg",
+    "preserved_reason": null
+  },
+  "wireframe_off": {
+    "mapped_path": "status-bar/wireframe_off.svg",
+    "preserved_reason": null
+  },
+  "wireframe_on": {
+    "mapped_path": "status-bar/wireframe_on.svg",
+    "preserved_reason": null
+  },
+  "ws_animation": {
+    "mapped_path": "cad/design/icons/ws_animation.svg",
+    "preserved_reason": null
+  },
+  "ws_assembly": {
+    "mapped_path": "cad/design/icons/ws_assembly.svg",
+    "preserved_reason": null
+  },
+  "ws_design": {
+    "mapped_path": "cad/design/icons/ws_design.svg",
+    "preserved_reason": null
+  },
+  "ws_drawing": {
+    "mapped_path": "cad/design/icons/ws_drawing.svg",
+    "preserved_reason": null
+  },
+  "ws_render": {
+    "mapped_path": "cad/design/icons/ws_render.svg",
+    "preserved_reason": null
+  },
+  "ws_sim_cfd": {
+    "mapped_path": "cad/design/icons/ws_sim_cfd.svg",
+    "preserved_reason": null
+  },
+  "ws_sim_em": {
+    "mapped_path": "cad/design/icons/ws_sim_em.svg",
+    "preserved_reason": null
+  },
+  "ws_sim_multiphysics": {
+    "mapped_path": "cad/design/icons/ws_sim_multiphysics.svg",
+    "preserved_reason": null
+  },
+  "ws_sim_post": {
+    "mapped_path": "cad/design/icons/ws_sim_post.svg",
+    "preserved_reason": null
+  },
+  "ws_sim_structural": {
+    "mapped_path": "cad/design/icons/ws_sim_structural.svg",
+    "preserved_reason": null
+  },
+  "ws_sim_thermal": {
+    "mapped_path": "cad/design/icons/ws_sim_thermal.svg",
+    "preserved_reason": null
+  },
+  "zebra": {
+    "mapped_path": "cad/design/inspect/surface-quality/zebra-analysis.svg",
+    "preserved_reason": null
+  },
+  "zoom": {
+    "mapped_path": "cad/design/icons/zoom.svg",
+    "preserved_reason": null
+  },
+  "zoom_off": {
+    "mapped_path": "status-bar/zoom_off.svg",
+    "preserved_reason": null
+  },
+  "zoom_on": {
+    "mapped_path": "status-bar/zoom_on.svg",
+    "preserved_reason": null
+  }
+}

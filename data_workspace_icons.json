@@ -1,0 +1,966 @@
+{
+  "icons": [
+    {
+      "name": "Paste",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "Cut",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "Copy",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "Brush",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "Bold",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "Italic",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "Underline",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "Strike",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "Borders",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "BorderAll",
+      "description": null,
+      "ribbon_tabs": []
+    },
+    {
+      "name": "BorderNone",
+      "description": null,
+      "ribbon_tabs": []
+    },
+    {
+      "name": "BorderOutside",
+      "description": null,
+      "ribbon_tabs": []
+    },
+    {
+      "name": "BorderThick",
+      "description": null,
+      "ribbon_tabs": []
+    },
+    {
+      "name": "Fill",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "FontColor",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "AlignTop",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "AlignMiddle",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "AlignBottom",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "AlignLeft",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "AlignCenter",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "AlignRight",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "Orientation",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "IndentDec",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "IndentInc",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "Wrap",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "Merge",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "Currency",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "Percent",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "Comma",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "DecInc",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "DecDec",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "CondFormat",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "FormatTable",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "CellStyles",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "Insert",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "Delete",
+      "description": null,
+      "ribbon_tabs": [
+        "Contextual",
+        "Home",
+        "Review"
+      ]
+    },
+    {
+      "name": "Format",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "Sum",
+      "description": null,
+      "ribbon_tabs": [
+        "Formulas",
+        "Home"
+      ]
+    },
+    {
+      "name": "FillDown",
+      "description": null,
+      "ribbon_tabs": [
+        "Data",
+        "Home"
+      ]
+    },
+    {
+      "name": "Eraser",
+      "description": null,
+      "ribbon_tabs": [
+        "Data",
+        "Home",
+        "Insert"
+      ]
+    },
+    {
+      "name": "SortFilter",
+      "description": null,
+      "ribbon_tabs": [
+        "Data",
+        "Home"
+      ]
+    },
+    {
+      "name": "Find",
+      "description": null,
+      "ribbon_tabs": [
+        "Home"
+      ]
+    },
+    {
+      "name": "Undo",
+      "description": null,
+      "ribbon_tabs": [
+        "Title_bar"
+      ]
+    },
+    {
+      "name": "Redo",
+      "description": null,
+      "ribbon_tabs": [
+        "Contextual",
+        "Data",
+        "Title_bar"
+      ]
+    },
+    {
+      "name": "Save",
+      "description": null,
+      "ribbon_tabs": [
+        "Title_bar"
+      ]
+    },
+    {
+      "name": "Home",
+      "description": null,
+      "ribbon_tabs": [
+        "Title_bar"
+      ]
+    },
+    {
+      "name": "More",
+      "description": null,
+      "ribbon_tabs": [
+        "Title_bar"
+      ]
+    },
+    {
+      "name": "Chevron",
+      "description": null,
+      "ribbon_tabs": [
+        "Contextual",
+        "Home",
+        "Title_bar"
+      ]
+    },
+    {
+      "name": "ChevronUp",
+      "description": null,
+      "ribbon_tabs": []
+    },
+    {
+      "name": "Close",
+      "description": null,
+      "ribbon_tabs": [
+        "Formulas"
+      ]
+    },
+    {
+      "name": "Check",
+      "description": null,
+      "ribbon_tabs": []
+    },
+    {
+      "name": "Fx",
+      "description": null,
+      "ribbon_tabs": [
+        "Formulas"
+      ]
+    },
+    {
+      "name": "Plus",
+      "description": null,
+      "ribbon_tabs": [
+        "Data",
+        "Home"
+      ]
+    },
+    {
+      "name": "Left",
+      "description": null,
+      "ribbon_tabs": [
+        "Review"
+      ]
+    },
+    {
+      "name": "Right",
+      "description": null,
+      "ribbon_tabs": [
+        "Review"
+      ]
+    },
+    {
+      "name": "Normal",
+      "description": null,
+      "ribbon_tabs": [
+        "View"
+      ]
+    },
+    {
+      "name": "PageLayout",
+      "description": null,
+      "ribbon_tabs": [
+        "Insert",
+        "View"
+      ]
+    },
+    {
+      "name": "PageBreak",
+      "description": null,
+      "ribbon_tabs": [
+        "Page_layout",
+        "View"
+      ]
+    },
+    {
+      "name": "Minus",
+      "description": null,
+      "ribbon_tabs": [
+        "Data",
+        "Home"
+      ]
+    },
+    {
+      "name": "Table",
+      "description": null,
+      "ribbon_tabs": [
+        "Contextual",
+        "Formulas",
+        "Insert",
+        "View"
+      ]
+    },
+    {
+      "name": "PivotTable",
+      "description": null,
+      "ribbon_tabs": [
+        "Insert"
+      ]
+    },
+    {
+      "name": "Chart",
+      "description": null,
+      "ribbon_tabs": [
+        "Contextual",
+        "Insert"
+      ]
+    },
+    {
+      "name": "ChartBar",
+      "description": null,
+      "ribbon_tabs": [
+        "Contextual",
+        "Data",
+        "Insert"
+      ]
+    },
+    {
+      "name": "ChartLine",
+      "description": null,
+      "ribbon_tabs": [
+        "Data",
+        "Insert"
+      ]
+    },
+    {
+      "name": "ChartPie",
+      "description": null,
+      "ribbon_tabs": [
+        "Insert"
+      ]
+    },
+    {
+      "name": "ChartScatter",
+      "description": null,
+      "ribbon_tabs": [
+        "Insert"
+      ]
+    },
+    {
+      "name": "Picture",
+      "description": null,
+      "ribbon_tabs": [
+        "Insert"
+      ]
+    },
+    {
+      "name": "Shapes",
+      "description": null,
+      "ribbon_tabs": [
+        "Insert"
+      ]
+    },
+    {
+      "name": "Link",
+      "description": null,
+      "ribbon_tabs": [
+        "Insert"
+      ]
+    },
+    {
+      "name": "Comment",
+      "description": null,
+      "ribbon_tabs": [
+        "Insert",
+        "Review",
+        "Title_bar"
+      ]
+    },
+    {
+      "name": "Note",
+      "description": null,
+      "ribbon_tabs": [
+        "Review"
+      ]
+    },
+    {
+      "name": "TextBox",
+      "description": null,
+      "ribbon_tabs": [
+        "Contextual",
+        "Insert"
+      ]
+    },
+    {
+      "name": "WordArt",
+      "description": null,
+      "ribbon_tabs": [
+        "Insert"
+      ]
+    },
+    {
+      "name": "Symbol",
+      "description": null,
+      "ribbon_tabs": [
+        "Insert"
+      ]
+    },
+    {
+      "name": "Equation",
+      "description": "An equation: a radical sign over an italic x.",
+      "ribbon_tabs": [
+        "Insert"
+      ]
+    },
+    {
+      "name": "Sparkline",
+      "description": null,
+      "ribbon_tabs": [
+        "Insert"
+      ]
+    },
+    {
+      "name": "Checkbox",
+      "description": null,
+      "ribbon_tabs": [
+        "Insert"
+      ]
+    },
+    {
+      "name": "Button",
+      "description": "A form button with a pointer.",
+      "ribbon_tabs": [
+        "Insert"
+      ]
+    },
+    {
+      "name": "Slider",
+      "description": "A form slider (scroll bar).",
+      "ribbon_tabs": [
+        "Insert"
+      ]
+    },
+    {
+      "name": "Spin",
+      "description": "A form spin button.",
+      "ribbon_tabs": [
+        "Insert"
+      ]
+    },
+    {
+      "name": "Function",
+      "description": null,
+      "ribbon_tabs": [
+        "Data",
+        "Formulas"
+      ]
+    },
+    {
+      "name": "Name",
+      "description": null,
+      "ribbon_tabs": [
+        "Formulas"
+      ]
+    },
+    {
+      "name": "Trace",
+      "description": null,
+      "ribbon_tabs": [
+        "Formulas"
+      ]
+    },
+    {
+      "name": "Calc",
+      "description": null,
+      "ribbon_tabs": [
+        "Data",
+        "Formulas",
+        "Review"
+      ]
+    },
+    {
+      "name": "Filter",
+      "description": null,
+      "ribbon_tabs": [
+        "Contextual",
+        "Data",
+        "Insert"
+      ]
+    },
+    {
+      "name": "SortAsc",
+      "description": null,
+      "ribbon_tabs": [
+        "Data"
+      ]
+    },
+    {
+      "name": "SortDesc",
+      "description": null,
+      "ribbon_tabs": [
+        "Data"
+      ]
+    },
+    {
+      "name": "Duplicates",
+      "description": null,
+      "ribbon_tabs": [
+        "Contextual",
+        "Data"
+      ]
+    },
+    {
+      "name": "TextColumns",
+      "description": null,
+      "ribbon_tabs": [
+        "Data"
+      ]
+    },
+    {
+      "name": "Validation",
+      "description": null,
+      "ribbon_tabs": [
+        "Data",
+        "Formulas",
+        "Review"
+      ]
+    },
+    {
+      "name": "Group",
+      "description": null,
+      "ribbon_tabs": [
+        "Data"
+      ]
+    },
+    {
+      "name": "Ungroup",
+      "description": null,
+      "ribbon_tabs": [
+        "Data"
+      ]
+    },
+    {
+      "name": "Subtotal",
+      "description": null,
+      "ribbon_tabs": [
+        "Data"
+      ]
+    },
+    {
+      "name": "Lock",
+      "description": null,
+      "ribbon_tabs": [
+        "Review"
+      ]
+    },
+    {
+      "name": "Spell",
+      "description": null,
+      "ribbon_tabs": [
+        "Review"
+      ]
+    },
+    {
+      "name": "Freeze",
+      "description": null,
+      "ribbon_tabs": [
+        "View"
+      ]
+    },
+    {
+      "name": "Zoom",
+      "description": null,
+      "ribbon_tabs": [
+        "View"
+      ]
+    },
+    {
+      "name": "Gridlines",
+      "description": null,
+      "ribbon_tabs": []
+    },
+    {
+      "name": "Theme",
+      "description": null,
+      "ribbon_tabs": [
+        "Insert",
+        "Page_layout"
+      ]
+    },
+    {
+      "name": "Margins",
+      "description": null,
+      "ribbon_tabs": [
+        "Page_layout"
+      ]
+    },
+    {
+      "name": "Orient",
+      "description": null,
+      "ribbon_tabs": [
+        "Page_layout"
+      ]
+    },
+    {
+      "name": "SheetRtl",
+      "description": null,
+      "ribbon_tabs": [
+        "Page_layout"
+      ]
+    },
+    {
+      "name": "Paper",
+      "description": null,
+      "ribbon_tabs": [
+        "Page_layout"
+      ]
+    },
+    {
+      "name": "PrintArea",
+      "description": null,
+      "ribbon_tabs": [
+        "Page_layout"
+      ]
+    },
+    {
+      "name": "Script",
+      "description": null,
+      "ribbon_tabs": [
+        "Automate"
+      ]
+    },
+    {
+      "name": "Pen",
+      "description": null,
+      "ribbon_tabs": [
+        "Insert"
+      ]
+    },
+    {
+      "name": "Share",
+      "description": null,
+      "ribbon_tabs": [
+        "Title_bar"
+      ]
+    },
+    {
+      "name": "Search",
+      "description": null,
+      "ribbon_tabs": [
+        "Formulas",
+        "Title_bar",
+        "View"
+      ]
+    },
+    {
+      "name": "Settings",
+      "description": null,
+      "ribbon_tabs": [
+        "Contextual",
+        "Data"
+      ]
+    },
+    {
+      "name": "Appearance",
+      "description": "Light/dark appearance: a circle, its right half filled.",
+      "ribbon_tabs": [
+        "Title_bar"
+      ]
+    },
+    {
+      "name": "Sheet",
+      "description": null,
+      "ribbon_tabs": [
+        "Formulas",
+        "Page_layout"
+      ]
+    },
+    {
+      "name": "SheetList",
+      "description": "All Sheets navigator next to the sheet tabs: a list of rows with a bullet each.",
+      "ribbon_tabs": []
+    },
+    {
+      "name": "Book",
+      "description": null,
+      "ribbon_tabs": [
+        "Review",
+        "View"
+      ]
+    },
+    {
+      "name": "Folder",
+      "description": null,
+      "ribbon_tabs": [
+        "Data"
+      ]
+    },
+    {
+      "name": "FnBook",
+      "description": "A book with a coloured spine and a category glyph (Formulas \u203a Function Library). The spine and glyph take the accent colour of [`paint_accent`].",
+      "ribbon_tabs": [
+        "Formulas"
+      ]
+    },
+    {
+      "name": "Header",
+      "description": "Header & Footer: a page with its top / bottom band marked.",
+      "ribbon_tabs": []
+    },
+    {
+      "name": "Footer",
+      "description": null,
+      "ribbon_tabs": []
+    },
+    {
+      "name": "PageNumber",
+      "description": null,
+      "ribbon_tabs": []
+    },
+    {
+      "name": "PageCount",
+      "description": null,
+      "ribbon_tabs": []
+    },
+    {
+      "name": "Calendar",
+      "description": null,
+      "ribbon_tabs": []
+    },
+    {
+      "name": "Clock",
+      "description": null,
+      "ribbon_tabs": []
+    },
+    {
+      "name": "FileName",
+      "description": null,
+      "ribbon_tabs": []
+    },
+    {
+      "name": "Back",
+      "description": "File \u203a Backstage navigation (line art, drawn in the navigation colour).",
+      "ribbon_tabs": []
+    },
+    {
+      "name": "NewFile",
+      "description": null,
+      "ribbon_tabs": [
+        "View"
+      ]
+    },
+    {
+      "name": "OpenFolder",
+      "description": null,
+      "ribbon_tabs": []
+    },
+    {
+      "name": "Info",
+      "description": null,
+      "ribbon_tabs": []
+    },
+    {
+      "name": "Print",
+      "description": null,
+      "ribbon_tabs": []
+    },
+    {
+      "name": "QuickAnalysis",
+      "description": "Quick Analysis: a small table with a spark.",
+      "ribbon_tabs": []
+    },
+    {
+      "name": "Macro",
+      "description": "A macro: a script page with a run arrow.",
+      "ribbon_tabs": [
+        "Automate"
+      ]
+    },
+    {
+      "name": "Record",
+      "description": "Record Macro: a ring around the recording dot.",
+      "ribbon_tabs": [
+        "Automate"
+      ]
+    },
+    {
+      "name": "Relative",
+      "description": "Use Relative References: a cell and an arrow to a cell offset from it.",
+      "ribbon_tabs": [
+        "Automate"
+      ]
+    },
+    {
+      "name": "Collapse",
+      "description": "A reference box's button: shrink the window to the box (Collapse) or restore it (Expand).",
+      "ribbon_tabs": []
+    },
+    {
+      "name": "Expand",
+      "description": null,
+      "ribbon_tabs": []
+    },
+    {
+      "name": "Play",
+      "description": "The macro debugger's Run: a play triangle.",
+      "ribbon_tabs": []
+    },
+    {
+      "name": "Step",
+      "description": "Step: an arrow down onto a line.",
+      "ribbon_tabs": []
+    },
+    {
+      "name": "Continue",
+      "description": "Continue: a bar and a play triangle.",
+      "ribbon_tabs": []
+    },
+    {
+      "name": "RunTo",
+      "description": "Run to Here: an arrow to a marked line.",
+      "ribbon_tabs": []
+    },
+    {
+      "name": "StopSquare",
+      "description": "Stop: a square.",
+      "ribbon_tabs": []
+    }
+  ],
+  "total": 138,
+  "fn_glyphs": [
+    "Star",
+    "Coins",
+    "Question",
+    "Letter",
+    "Clock",
+    "Magnifier",
+    "Theta",
+    "Dots"
+  ]
+}
