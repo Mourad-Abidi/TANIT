@@ -669,7 +669,10 @@ $EndElements
         let rad1 = write_openradioss_starter_deck(&study);
         assert!(rad1.contains("/GRNOD/NODE/1"), "must write /GRNOD/NODE/1 for ALL_NODES");
         assert!(rad1.contains("/INIVEL/TRA/1"), "must write /INIVEL/TRA/1");
-        assert!(rad1.contains("-1.500000e1") || rad1.contains("-1.500000e+01") || rad1.contains("-15.0"), "Impact Vel Z = -15.0 m/s must write -15.0 mm/ms (1 m/s = 1 mm/ms)");
+        assert!(
+            rad1.contains("-1.500000e1") || rad1.contains("-1.500000e+01") || rad1.contains("-15.0"),
+            "Impact Vel Z = -15.0 m/s must write -15.0 mm/ms (1 m/s = 1 mm/ms)"
+        );
         assert!(rad1.contains("/RWALL/PLANE/1"), "must write /RWALL/PLANE/1");
         assert!(rad1.contains("         0         0         1"), "RWALL must reference grnod_id = 1");
         assert!(!rad1.contains("/BCS/1"), "no /BCS card emitted when study.constraints is empty");
@@ -685,7 +688,10 @@ $EndElements
         });
         let rad_g = write_openradioss_starter_deck(&study);
         assert!(rad_g.contains("/GRAV/10"), "must write /GRAV/10 card for gravity load");
-        assert!(rad_g.contains("-9.810000e-3") || rad_g.contains("-9.810000e-03") || rad_g.contains("0.00981"), "gravity magnitude in (kg, mm, ms) must be 0.00981 mm/ms²");
+        assert!(
+            rad_g.contains("-9.810000e-3") || rad_g.contains("-9.810000e-03") || rad_g.contains("0.00981"),
+            "gravity magnitude in (kg, mm, ms) must be 0.00981 mm/ms²"
+        );
         study.loads.clear();
 
         // 2. ProjectileImpact Event

@@ -270,7 +270,13 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
         SimTaskPanel::Mesher | SimTaskPanel::Solver => 320.0,
     };
     let max_w = if panel == SimTaskPanel::MaterialEditor { editor_width } else { (docked.x - drag_bounds.left()).max(crate::frame::DIALOG_MIN_W) };
-    let desired_w = if panel == SimTaskPanel::MaterialEditor { editor_width } else if app.sim.panel_width > 0.0 { app.sim.panel_width } else { default_w };
+    let desired_w = if panel == SimTaskPanel::MaterialEditor {
+        editor_width
+    } else if app.sim.panel_width > 0.0 {
+        app.sim.panel_width
+    } else {
+        default_w
+    };
     let width = if panel == SimTaskPanel::MaterialEditor { editor_width } else { crate::frame::DIALOG_MIN_W.max(desired_w).min(max_w) };
     let ui_panel = ui_kit::Panel::new(title, egui::Id::unique(card_key), anchor, drag_bounds, side, frame).width(width);
     let header = ToolHeader { icon, title };
@@ -587,15 +593,9 @@ fn draw_material_body(app: &mut SolveApp, ui: &mut egui::Ui) {
         let group_matches = |m: &materials::SimMaterialEntry| -> bool {
             let cat = &m.category;
             match app.sim.material_group {
-                crate::sim::SimMaterialGroup::Solid => {
-                    cat.contains("Metals") || cat.contains("Natural") || cat.contains("Semiconductors")
-                }
-                crate::sim::SimMaterialGroup::NonLinear => {
-                    cat.contains("Polymers") || m.johnson_cook.is_some()
-                }
-                crate::sim::SimMaterialGroup::Reinforced => {
-                    cat.contains("Composites") || cat.contains("Civil") || cat.contains("Ceramics")
-                }
+                crate::sim::SimMaterialGroup::Solid => cat.contains("Metals") || cat.contains("Natural") || cat.contains("Semiconductors"),
+                crate::sim::SimMaterialGroup::NonLinear => cat.contains("Polymers") || m.johnson_cook.is_some(),
+                crate::sim::SimMaterialGroup::Reinforced => cat.contains("Composites") || cat.contains("Civil") || cat.contains("Ceramics"),
             }
         };
 

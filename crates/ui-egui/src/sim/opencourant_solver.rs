@@ -113,7 +113,9 @@ pub fn write_openradioss_starter_deck(study: &SimulationStudy) -> String {
     let cfg = &study.explicit_settings;
     let mat = study.materials.first();
     let selected_mat_name = mat.map(|m| m.name.as_str()).unwrap_or("");
-    let cat_entry = crate::sim::materials::catalog().iter().find(|m| m.name == selected_mat_name || m.id == selected_mat_name)
+    let cat_entry = crate::sim::materials::catalog()
+        .iter()
+        .find(|m| m.name == selected_mat_name || m.id == selected_mat_name)
         .or_else(|| crate::sim::materials::match_cad_material(selected_mat_name));
 
     let rho_kg_mm3 = mat.map(|m| m.density_kg_m3 * 1.0e-9).unwrap_or(7.85e-6);
@@ -192,7 +194,10 @@ pub fn write_openradioss_starter_deck(study: &SimulationStudy) -> String {
         let v_mag_sq = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
         let needs_inivel = matches!(
             cfg.event_kind,
-            DynamicEventKind::CrashImpact | DynamicEventKind::ProjectileImpact | DynamicEventKind::ShockBlastImpulse | DynamicEventKind::CrushBuckling
+            DynamicEventKind::CrashImpact
+                | DynamicEventKind::ProjectileImpact
+                | DynamicEventKind::ShockBlastImpulse
+                | DynamicEventKind::CrushBuckling
         ) && (v_mag_sq > 1e-8 || matches!(cfg.event_kind, DynamicEventKind::CrashImpact | DynamicEventKind::ProjectileImpact));
 
         if needs_inivel && !m.nodes.is_empty() {
@@ -202,10 +207,7 @@ pub fn write_openradioss_starter_deck(study: &SimulationStudy) -> String {
         }
 
         // 4. Add rigid wall impact plane for crash/impact/crush events.
-        if matches!(
-            cfg.event_kind,
-            DynamicEventKind::CrashImpact | DynamicEventKind::ProjectileImpact | DynamicEventKind::CrushBuckling
-        ) {
+        if matches!(cfg.event_kind, DynamicEventKind::CrashImpact | DynamicEventKind::ProjectileImpact | DynamicEventKind::CrushBuckling) {
             let mut nx = f64::from(cfg.rigid_wall_normal[0]);
             let mut ny = f64::from(cfg.rigid_wall_normal[1]);
             let mut nz = f64::from(cfg.rigid_wall_normal[2]);
@@ -249,11 +251,8 @@ pub fn write_openradioss_starter_deck(study: &SimulationStudy) -> String {
         }
 
         // 5b. Add Gravity load cards if present in study.loads (acceleration in mm/ms^2 = m/s^2 * 1e-3).
-        let grav_loads: Vec<&tanit_engine::doc::sim_study::LoadCondition> = study
-            .loads
-            .iter()
-            .filter(|l| l.kind == tanit_engine::doc::sim_study::LoadKind::Gravity && l.magnitude.abs() > 0.0)
-            .collect();
+        let grav_loads: Vec<&tanit_engine::doc::sim_study::LoadCondition> =
+            study.loads.iter().filter(|l| l.kind == tanit_engine::doc::sim_study::LoadKind::Gravity && l.magnitude.abs() > 0.0).collect();
         if !grav_loads.is_empty() && !m.nodes.is_empty() {
             let mut grav_id = 10usize;
             for l in &grav_loads {
@@ -280,7 +279,12 @@ pub fn write_openradioss_starter_deck(study: &SimulationStudy) -> String {
             let bc_groups = crate::sim::solver::resolve_constraint_nodes(study, m);
             let mut fixed_nodes = std::collections::BTreeSet::new();
             for (nids, kind, _, _) in &bc_groups {
-                if matches!(kind, tanit_engine::doc::sim_study::ConstraintKind::Fixed | tanit_engine::doc::sim_study::ConstraintKind::Pin | tanit_engine::doc::sim_study::ConstraintKind::Displacement) {
+                if matches!(
+                    kind,
+                    tanit_engine::doc::sim_study::ConstraintKind::Fixed
+                        | tanit_engine::doc::sim_study::ConstraintKind::Pin
+                        | tanit_engine::doc::sim_study::ConstraintKind::Displacement
+                ) {
                     for &nid in nids {
                         fixed_nodes.insert(nid);
                     }
@@ -305,7 +309,9 @@ pub fn write_openradioss_starter_deck(study: &SimulationStudy) -> String {
         }
 
         // 7. Add self-contact interface (/INTER/TYPE7/1) when enabled.
-        if (cfg.self_contact || matches!(cfg.event_kind, DynamicEventKind::CrashImpact | DynamicEventKind::CrushBuckling)) && (!m.surface_tris.is_empty() || !m.tetrahedra.is_empty()) {
+        if (cfg.self_contact || matches!(cfg.event_kind, DynamicEventKind::CrashImpact | DynamicEventKind::CrushBuckling))
+            && (!m.surface_tris.is_empty() || !m.tetrahedra.is_empty())
+        {
             let _ = writeln!(out, "/INTER/TYPE7/1\nSelfContact");
             let _ = writeln!(out, "{:10}{:10}{:10}{:10}{:10}{:10}{:10}{:10}", 1, 1, 2, 2, 0, 0, 0, 0);
             let _ = writeln!(out, "{:20.6e}{:20.6e}{:20.6e}\n", 1.0, cfg.contact_friction, 0.5);

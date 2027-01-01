@@ -770,7 +770,9 @@ pub fn write_elmer_deck(study: &SimulationStudy) -> (String, String, String, Str
     let density = mat.map(|m| m.density_kg_m3).unwrap_or(7850.0);
 
     let selected_mat_name = mat.map(|m| m.name.as_str()).unwrap_or("");
-    let cat_entry = crate::sim::materials::catalog().iter().find(|m| m.name == selected_mat_name || m.id == selected_mat_name)
+    let cat_entry = crate::sim::materials::catalog()
+        .iter()
+        .find(|m| m.name == selected_mat_name || m.id == selected_mat_name)
         .or_else(|| crate::sim::materials::match_cad_material(selected_mat_name));
 
     let em_sigma = cat_entry.and_then(|m| m.electromagnetic.as_ref()).map(|e| e.electrical_conductivity_s_m).unwrap_or(0.0);

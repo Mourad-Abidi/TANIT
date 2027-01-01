@@ -738,10 +738,13 @@ pub(crate) fn draw_material_editor_body(app: &mut SolveApp, ui: &mut egui::Ui) {
     if restore_clicked {
         if let Some(entry) = cat_match {
             let g_cm3 = entry.density_kg_m3 / 1000.0;
-            let _ = app.run("material.create", json!({
-                "name": entry.name.clone(),
-                "density_g_cm3": g_cm3
-            }));
+            let _ = app.run(
+                "material.create",
+                json!({
+                    "name": entry.name.clone(),
+                    "density_g_cm3": g_cm3
+                }),
+            );
             app.set_status(tr!("material.editor.restored_note"), false);
         } else {
             app.set_status("Selected material properties restored.", false);
@@ -758,13 +761,18 @@ pub(crate) fn draw_material_editor_body(app: &mut SolveApp, ui: &mut egui::Ui) {
                     if let Some(arr) = items {
                         for mat in arr {
                             if let Some(name) = mat.get("name").and_then(Value::as_str) {
-                                let density = mat.get("density_g_cm3").and_then(Value::as_f64)
+                                let density = mat
+                                    .get("density_g_cm3")
+                                    .and_then(Value::as_f64)
                                     .or_else(|| mat.get("density_kg_m3").and_then(Value::as_f64).map(|d| d / 1000.0))
                                     .unwrap_or(2.7);
-                                let _ = app.run("material.create", json!({
-                                    "name": name,
-                                    "density_g_cm3": density
-                                }));
+                                let _ = app.run(
+                                    "material.create",
+                                    json!({
+                                        "name": name,
+                                        "density_g_cm3": density
+                                    }),
+                                );
                                 count += 1;
                             }
                         }
@@ -935,7 +943,11 @@ pub(crate) fn draw_material_editor_body(app: &mut SolveApp, ui: &mut egui::Ui) {
                     material_text("sim_thermal_k", &label_with_unit(tr!("material.editor.thermal_conductivity"), "W/(m·K)"), &mut k_cond),
                     material_text("sim_thermal_alpha", &label_with_unit(tr!("material.editor.expansion_coefficient"), "µm/(m·K)"), &mut alpha_exp),
                     material_text("sim_thermal_ref_temp", &label_with_unit(tr!("material.editor.reference_temperature"), "K"), &mut ref_temp),
-                    material_text("sim_thermal_spec_heat", &label_with_unit(tr!("material.editor.specific_heat_capacity"), "J/(kg·K)"), &mut spec_heat),
+                    material_text(
+                        "sim_thermal_spec_heat",
+                        &label_with_unit(tr!("material.editor.specific_heat_capacity"), "J/(kg·K)"),
+                        &mut spec_heat,
+                    ),
                 ],
             ),
             Field::section(

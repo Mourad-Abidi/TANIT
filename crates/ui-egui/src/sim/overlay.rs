@@ -1143,13 +1143,10 @@ pub fn paint_sim_overlay(
             0
         };
 
-        let frame_fields = study.results.as_ref().and_then(|r| {
-            if has_multi_frames && let Some(fr) = r.frames.get(active_frame_idx) {
-                Some(&fr.fields)
-            } else {
-                Some(&r.fields)
-            }
-        });
+        let frame_fields = study
+            .results
+            .as_ref()
+            .and_then(|r| if has_multi_frames && let Some(fr) = r.frames.get(active_frame_idx) { Some(&fr.fields) } else { Some(&r.fields) });
 
         let active_field = frame_fields.and_then(|fields| {
             app.sim.active_result_field.as_deref().and_then(|name| fields.iter().find(|f| f.name == name)).or_else(|| fields.first())
@@ -1466,39 +1463,37 @@ pub fn paint_sim_overlay(
             let mut ny = f64::from(oc.rigid_wall_normal[1]);
             let mut nz = f64::from(oc.rigid_wall_normal[2]);
             let nlen = (nx * nx + ny * ny + nz * nz).sqrt();
-            if nlen > 1e-6 { nx /= nlen; ny /= nlen; nz /= nlen; } else { nx = 0.0; ny = 0.0; nz = 1.0; }
-            let study_bounds = study.mesh_data.as_ref().and_then(|m| {
-                let mut min = [f64::INFINITY; 3];
-                let mut max = [f64::NEG_INFINITY; 3];
-                for n in &m.nodes {
-                    min[0] = min[0].min(n[0]);
-                    min[1] = min[1].min(n[1]);
-                    min[2] = min[2].min(n[2]);
-                    max[0] = max[0].max(n[0]);
-                    max[1] = max[1].max(n[1]);
-                    max[2] = max[2].max(n[2]);
-                }
-                if min[0].is_finite() {
-                    Some([min[0], min[1], min[2], max[0], max[1], max[2]])
-                } else {
-                    None
-                }
-            }).or_else(|| {
-                study.cad_links.iter().filter(|l| l.included).find_map(|l| l.bounds)
-            });
+            if nlen > 1e-6 {
+                nx /= nlen;
+                ny /= nlen;
+                nz /= nlen;
+            } else {
+                nx = 0.0;
+                ny = 0.0;
+                nz = 1.0;
+            }
+            let study_bounds = study
+                .mesh_data
+                .as_ref()
+                .and_then(|m| {
+                    let mut min = [f64::INFINITY; 3];
+                    let mut max = [f64::NEG_INFINITY; 3];
+                    for n in &m.nodes {
+                        min[0] = min[0].min(n[0]);
+                        min[1] = min[1].min(n[1]);
+                        min[2] = min[2].min(n[2]);
+                        max[0] = max[0].max(n[0]);
+                        max[1] = max[1].max(n[1]);
+                        max[2] = max[2].max(n[2]);
+                    }
+                    if min[0].is_finite() { Some([min[0], min[1], min[2], max[0], max[1], max[2]]) } else { None }
+                })
+                .or_else(|| study.cad_links.iter().filter(|l| l.included).find_map(|l| l.bounds));
 
-            let part_center = study_bounds.map(|b| [
-                (b[0] + b[3]) * 0.5,
-                (b[1] + b[4]) * 0.5,
-                (b[2] + b[5]) * 0.5,
-            ]).unwrap_or([0.0, 0.0, 0.0]);
+            let part_center = study_bounds.map(|b| [(b[0] + b[3]) * 0.5, (b[1] + b[4]) * 0.5, (b[2] + b[5]) * 0.5]).unwrap_or([0.0, 0.0, 0.0]);
 
             let dist = part_center[0] * nx + part_center[1] * ny + part_center[2] * nz - oc.rigid_wall_offset_mm;
-            let m_center = [
-                part_center[0] - dist * nx,
-                part_center[1] - dist * ny,
-                part_center[2] - dist * nz,
-            ];
+            let m_center = [part_center[0] - dist * nx, part_center[1] - dist * ny, part_center[2] - dist * nz];
 
             let u_dir = if nx.abs() < 0.9 {
                 let u_raw = [0.0, nz, -ny];
@@ -1509,11 +1504,7 @@ pub fn paint_sim_overlay(
                 let u_len = (u_raw[0] * u_raw[0] + u_raw[2] * u_raw[2]).sqrt().max(1e-6);
                 [u_raw[0] / u_len, u_raw[1] / u_len, u_raw[2] / u_len]
             };
-            let v_dir = [
-                ny * u_dir[2] - nz * u_dir[1],
-                nz * u_dir[0] - nx * u_dir[2],
-                nx * u_dir[1] - ny * u_dir[0],
-            ];
+            let v_dir = [ny * u_dir[2] - nz * u_dir[1], nz * u_dir[0] - nx * u_dir[2], nx * u_dir[1] - ny * u_dir[0]];
 
             let wall_size = (scale * 0.8).max(30.0);
             let steps = 6usize;
