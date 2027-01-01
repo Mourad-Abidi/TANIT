@@ -12737,7 +12737,13 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     // Last, so it sits over the overlays; only where a click would reach the model.
     let badge_at = hover.filter(|p| {
         inside
-            && !navigating
+            && (app.viewport.orbit_from.is_some()
+                || app.viewport.button_nav.is_some()
+                || app.viewport.primary_nav.is_some()
+                || app.viewport.hover.is_some()
+                || app.tool.is_some()
+                || app.dialog.is_some()
+                || !navigating)
             && resp.hovered()
             && ui.ctx().layer_id_at(*p).is_none_or(|layer| layer == ui.layer_id())
             && !crate::shell::covered(app, *p)

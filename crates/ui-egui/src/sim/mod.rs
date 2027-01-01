@@ -8,6 +8,7 @@ pub mod mesher;
 pub mod opencourant_solver;
 pub mod overlay;
 pub mod panels;
+pub mod param_help;
 pub mod solver;
 
 use std::sync::{Arc, Mutex};

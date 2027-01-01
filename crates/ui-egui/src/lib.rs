@@ -716,7 +716,7 @@ impl Default for UiState {
             ground_shadow: true,
             up_axis: Default::default(),
             agent_cursor: Default::default(),
-            tool_cursor: false,
+            tool_cursor: true,
             recent_colors: Vec::new(),
         }
     }

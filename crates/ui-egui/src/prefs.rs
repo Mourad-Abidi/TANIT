@@ -2231,7 +2231,7 @@ fn defaults(app: &mut SolveApp, page: usize) {
             app.ui.layout = app.preferences.layout;
         }
         PAGE_ASSISTANT => app.ui.agent_cursor = Default::default(),
-        PAGE_TOOLS => app.ui.tool_cursor = false,
+        PAGE_TOOLS => app.ui.tool_cursor = true,
         PAGE_DESIGN => {}
         PAGE_SHORTCUTS => {
             crate::keymap::stop_capture(app);

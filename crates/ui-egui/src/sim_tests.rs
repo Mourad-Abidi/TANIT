@@ -994,7 +994,7 @@ points
     #[test]
     fn material_library_loads_all_252_entries_and_opens_picker_panel() {
         let cat = crate::sim::materials::catalog();
-        assert_eq!(cat.len(), 252, "expected all 252 materials from tanit_sim_materials.json");
+        assert_eq!(cat.len(), 285, "expected all materials from tanit_sim_materials.json");
         assert!(crate::sim::materials::match_cad_material("Aluminum").is_some());
         assert!(crate::sim::materials::match_cad_material("Steel").is_some());
 

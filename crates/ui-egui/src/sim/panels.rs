@@ -11,6 +11,7 @@ use tanit_ui_kit::BackingTooltipExt as _;
 use crate::SolveApp;
 use crate::sim::materials;
 use crate::sim::mesher::MeshBackend;
+use crate::sim::param_help;
 use crate::sim::solver::SolverBackend;
 use crate::sim::{LoadDirMode, ResultComponent, ResultDisplayMode};
 use crate::tool_form::host::{SecondaryAction, ToolActions, ToolHeader, ToolHost};
@@ -645,6 +646,14 @@ fn draw_material_body(app: &mut SolveApp, ui: &mut egui::Ui) {
     }
 }
 
+fn p_row<R>(ui: &mut egui::Ui, label: &str, engine: &str, key: &str, control: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    ui_kit::settings_row_help(ui, label, param_help::get_param_help(engine, key), control)
+}
+
+fn p_check(ui: &mut egui::Ui, label: &str, engine: &str, key: &str, value: &mut bool) -> egui::Response {
+    ui_kit::settings_row_help(ui, label, param_help::get_param_help(engine, key), |ui| ui.checkbox(value, ""))
+}
+
 fn draw_mesher_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
     let t = Tokens::get();
     let mut clear_clicked = false;
@@ -654,10 +663,10 @@ fn draw_mesher_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         MeshBackend::Gmsh | MeshBackend::Mock => 1,
     };
     let engine_opts = ["Netgen", "Gmsh"];
-    ui_kit::choice_row(ui, "Mesher", "sim_mesh_backend", &mut engine_idx, &engine_opts);
+    p_row(ui, "Mesher", "netgen", "element_order", |ui| ui_kit::dropdown(ui, "sim_mesh_backend", &mut engine_idx, &engine_opts));
     app.sim.mesher_backend = if engine_idx == 0 { MeshBackend::Netgen } else { MeshBackend::Gmsh };
 
-    ui_kit::row(ui, "Max Element Size", |ui| {
+    p_row(ui, "Max Element Size", "netgen", "max_element_size", |ui| {
         ui.add(egui::DragValue::new(&mut app.sim.mesh_params.global_size).range(0.1..=500.0).speed(0.5).fixed_decimals(1).suffix(" mm"))
     });
 
@@ -747,7 +756,7 @@ fn draw_netgen_options(app: &mut SolveApp, ui: &mut egui::Ui) {
 
     let mut gran_idx = ng.granularity.index();
     let prev_gran = gran_idx;
-    ui_kit::choice_row(ui, "Mesh Granularity", "sim_ng_granularity", &mut gran_idx, &NetgenGranularity::LABELS);
+    p_row(ui, "Mesh Granularity", "netgen", "first_step", |ui| ui_kit::dropdown(ui, "sim_ng_granularity", &mut gran_idx, &NetgenGranularity::LABELS));
     if gran_idx != prev_gran {
         ng.granularity = NetgenGranularity::from_index(gran_idx);
         if let Some(g) = ng.granularity.grading() {
@@ -756,7 +765,7 @@ fn draw_netgen_options(app: &mut SolveApp, ui: &mut egui::Ui) {
     }
 
     let mut order_val = app.sim.mesh_params.element_order.max(ng.element_order).clamp(1, 20);
-    ui_kit::row(ui, "Element Order", |ui| ui.add(egui::DragValue::new(&mut order_val).range(1..=20).speed(1)));
+    p_row(ui, "Element Order", "netgen", "element_order", |ui| ui.add(egui::DragValue::new(&mut order_val).range(1..=20).speed(1)));
     app.sim.mesh_params.element_order = order_val;
     ng.element_order = order_val;
     if order_val >= 2 {
@@ -767,83 +776,93 @@ fn draw_netgen_options(app: &mut SolveApp, ui: &mut egui::Ui) {
     egui::CollapsingHeader::new("Advanced (Netgen)").id_salt("sim_ng_advanced").default_open(false).show(ui, |ui| {
         ui_kit::text(ui, "General Meshing Options", ui_kit::Text::Heading("sim_ng_gen"));
         let mut first_idx = ng.first_step.index();
-        ui_kit::choice_row(ui, "First Step", "sim_ng_first_step", &mut first_idx, &NetgenStep::LABELS);
+        p_row(ui, "First Step", "netgen", "first_step", |ui| ui_kit::dropdown(ui, "sim_ng_first_step", &mut first_idx, &NetgenStep::LABELS));
         ng.first_step = NetgenStep::from_index(first_idx);
 
         let mut last_idx = ng.last_step.index();
-        ui_kit::choice_row(ui, "Last Step", "sim_ng_last_step", &mut last_idx, &NetgenStep::LABELS);
+        p_row(ui, "Last Step", "netgen", "last_step", |ui| ui_kit::dropdown(ui, "sim_ng_last_step", &mut last_idx, &NetgenStep::LABELS));
         ng.last_step = NetgenStep::from_index(last_idx);
 
         let msg_opts = ["None", "Little", "Moderate", "Much", "More", "Very Much"];
         let mut msg_idx = usize::from(ng.print_msg.min(5));
-        ui_kit::choice_row(ui, "Print Messages", "sim_ng_print_msg", &mut msg_idx, &msg_opts);
+        p_row(ui, "Print Messages", "netgen", "print_msg", |ui| ui_kit::dropdown(ui, "sim_ng_print_msg", &mut msg_idx, &msg_opts));
         ng.print_msg = msg_idx as u8;
 
         ui.add_space(t.space_4);
         ui_kit::text(ui, "Additional Meshing Options", ui_kit::Text::Heading("sim_ng_add"));
-        ui_kit::checkbox(ui, "Separate meshing thread", &mut ng.separate_thread);
-        ui_kit::checkbox(ui, "Second order elements", &mut ng.second_order);
-        ui_kit::checkbox(ui, "Quad dominated", &mut ng.quad_dominated);
-        ui_kit::checkbox(ui, "Invert volume elements", &mut ng.invert_volume_elements);
-        ui_kit::checkbox(ui, "Invert surface elements", &mut ng.invert_surface_elements);
-        ui_kit::checkbox(ui, "Automatic Z-refinement", &mut ng.auto_z_refinement);
-        ui_kit::checkbox(ui, "Try hexes", &mut ng.try_hexes);
-        ui_kit::checkbox(ui, "Parallel meshing", &mut ng.parallel_meshing);
+        p_check(ui, "Separate meshing thread", "netgen", "separate_thread", &mut ng.separate_thread);
+        p_check(ui, "Second order elements", "netgen", "element_order", &mut ng.second_order);
+        p_check(ui, "Quad dominated", "netgen", "element_order", &mut ng.quad_dominated);
+        p_check(ui, "Invert volume elements", "netgen", "optimize_mesh", &mut ng.invert_volume_elements);
+        p_check(ui, "Invert surface elements", "netgen", "optimize_mesh", &mut ng.invert_surface_elements);
+        p_check(ui, "Automatic Z-refinement", "netgen", "max_element_size", &mut ng.auto_z_refinement);
+        p_check(ui, "Try hexes", "netgen", "element_order", &mut ng.try_hexes);
+        p_check(ui, "Parallel meshing", "netgen", "separate_thread", &mut ng.parallel_meshing);
         if ng.parallel_meshing {
-            ui_kit::row(ui, "Number of threads", |ui| ui.add(egui::DragValue::new(&mut ng.num_threads).range(1..=128).speed(1)));
+            p_row(ui, "Number of threads", "netgen", "separate_thread", |ui| {
+                ui.add(egui::DragValue::new(&mut ng.num_threads).range(1..=128).speed(1))
+            });
         }
-        ui_kit::row(ui, "Min mesh-size", |ui| {
+        p_row(ui, "Min mesh-size", "netgen", "min_element_size", |ui| {
             ui.add(egui::DragValue::new(&mut ng.min_mesh_size).range(0.0..=500.0).speed(0.1).fixed_decimals(2).suffix(" mm"))
         });
-        ui_kit::row(ui, "Mesh-size grading", |ui| ui.add(egui::DragValue::new(&mut ng.grading).range(0.1..=1.0).speed(0.05).fixed_decimals(2)));
-        ui_kit::row(ui, "Curvature safety", |ui| {
+        p_row(ui, "Mesh-size grading", "netgen", "mesh_grading", |ui| {
+            ui.add(egui::DragValue::new(&mut ng.grading).range(0.1..=1.0).speed(0.05).fixed_decimals(2))
+        });
+        p_row(ui, "Curvature safety", "netgen", "curvature", |ui| {
             ui.add(egui::DragValue::new(&mut ng.curvature_safety).range(0.1..=10.0).speed(0.1).fixed_decimals(2))
         });
-        ui_kit::row(ui, "Segments per edge", |ui| {
+        p_row(ui, "Segments per edge", "netgen", "curvature", |ui| {
             ui.add(egui::DragValue::new(&mut ng.segments_per_edge).range(0.1..=20.0).speed(0.1).fixed_decimals(2))
         });
-        ui_kit::checkbox(ui, "Use local mesh-size", &mut ng.use_local_h);
-        ui_kit::checkbox(ui, "Delaunay 3D meshing", &mut ng.delaunay_3d);
-        ui_kit::checkbox(ui, "Check overlap", &mut ng.check_overlap);
-        ui_kit::checkbox(ui, "Check overlapping boundary", &mut ng.check_overlapping_boundary);
-        ui_kit::checkbox(ui, "Check chart boundary", &mut ng.check_chart_boundary);
-        ui_kit::text_row(ui, "Mesh-size file", &mut ng.mesh_size_file, "optional path");
+        p_check(ui, "Use local mesh-size", "netgen", "min_element_size", &mut ng.use_local_h);
+        p_check(ui, "Delaunay 3D meshing", "netgen", "max_element_size", &mut ng.delaunay_3d);
+        p_check(ui, "Check overlap", "netgen", "optimize_mesh", &mut ng.check_overlap);
+        p_check(ui, "Check overlapping boundary", "netgen", "optimize_mesh", &mut ng.check_overlapping_boundary);
+        p_check(ui, "Check chart boundary", "netgen", "optimize_mesh", &mut ng.check_chart_boundary);
+        p_row(ui, "Mesh-size file", "netgen", "max_element_size", |ui| ui_kit::text_field(ui, &mut ng.mesh_size_file, "optional path"));
 
         ui.add_space(t.space_4);
         ui_kit::text(ui, "Optimization Settings", ui_kit::Text::Heading("sim_ng_opt"));
-        ui_kit::row(ui, "Surface opt steps", |ui| ui.add(egui::DragValue::new(&mut ng.surface_opt_steps).range(0..=50).speed(1)));
-        ui_kit::row(ui, "Volume opt steps", |ui| ui.add(egui::DragValue::new(&mut ng.volume_opt_steps).range(0..=50).speed(1)));
-        ui_kit::row(ui, "Elementsize weight", |ui| {
+        p_row(ui, "Surface opt steps", "netgen", "optimize_mesh", |ui| {
+            ui.add(egui::DragValue::new(&mut ng.surface_opt_steps).range(0..=50).speed(1))
+        });
+        p_row(ui, "Volume opt steps", "netgen", "optimize_mesh", |ui| ui.add(egui::DragValue::new(&mut ng.volume_opt_steps).range(0..=50).speed(1)));
+        p_row(ui, "Elementsize weight", "netgen", "max_element_size", |ui| {
             ui.add(egui::DragValue::new(&mut ng.element_size_weight).range(0.0..=1.0).speed(0.05).fixed_decimals(2))
         });
-        ui_kit::row(ui, "Worst element measure", |ui| ui.add(egui::DragValue::new(&mut ng.worst_element_measure).range(1..=20).speed(1)));
+        p_row(ui, "Worst element measure", "netgen", "optimize_mesh", |ui| {
+            ui.add(egui::DragValue::new(&mut ng.worst_element_measure).range(1..=20).speed(1))
+        });
 
         ui.add_space(t.space_4);
         ui_kit::text(ui, "Bad Elements", ui_kit::Text::Heading("sim_ng_bad"));
-        ui_kit::row(ui, "Bad element criterion", |ui| {
+        p_row(ui, "Bad element criterion", "netgen", "optimize_mesh", |ui| {
             ui.add(egui::DragValue::new(&mut ng.bad_element_criterion).range(150.0..=180.0).speed(0.5).fixed_decimals(1).suffix("°"))
         });
 
         ui.add_space(t.space_4);
         egui::CollapsingHeader::new("Debugger").id_salt("sim_ng_debug").default_open(false).show(ui, |ui| {
-            ui_kit::checkbox(ui, "Slow checks", &mut ng.debug_slow_checks);
-            ui_kit::checkbox(ui, "Debugging output", &mut ng.debug_output);
-            ui_kit::checkbox(ui, "Halt on existing line", &mut ng.debug_halt_existing_line);
-            ui_kit::checkbox(ui, "Halt on overlap", &mut ng.debug_halt_overlap);
-            ui_kit::checkbox(ui, "Halt on success", &mut ng.debug_halt_success);
-            ui_kit::checkbox(ui, "Halt on no success", &mut ng.debug_halt_no_success);
-            ui_kit::checkbox(ui, "Halt on large quality class", &mut ng.debug_halt_large_qual_class);
-            ui_kit::checkbox(ui, "Halt on segment", &mut ng.debug_halt_segment);
+            p_check(ui, "Slow checks", "netgen", "optimize_mesh", &mut ng.debug_slow_checks);
+            p_check(ui, "Debugging output", "netgen", "optimize_mesh", &mut ng.debug_output);
+            p_check(ui, "Halt on existing line", "netgen", "optimize_mesh", &mut ng.debug_halt_existing_line);
+            p_check(ui, "Halt on overlap", "netgen", "optimize_mesh", &mut ng.debug_halt_overlap);
+            p_check(ui, "Halt on success", "netgen", "optimize_mesh", &mut ng.debug_halt_success);
+            p_check(ui, "Halt on no success", "netgen", "optimize_mesh", &mut ng.debug_halt_no_success);
+            p_check(ui, "Halt on large quality class", "netgen", "optimize_mesh", &mut ng.debug_halt_large_qual_class);
+            p_check(ui, "Halt on segment", "netgen", "optimize_mesh", &mut ng.debug_halt_segment);
             if ng.debug_halt_segment {
-                ui_kit::row(ui, "Segment P1 / P2", |ui| {
+                p_row(ui, "Segment P1 / P2", "netgen", "optimize_mesh", |ui| {
                     ui.add(egui::DragValue::new(&mut ng.debug_halt_segment_p1).prefix("P1 "));
                     ui.add(egui::DragValue::new(&mut ng.debug_halt_segment_p2).prefix("P2 "));
                 });
             }
-            ui_kit::checkbox(ui, "Halt on node", &mut ng.debug_halt_node);
-            ui_kit::checkbox(ui, "Halt on face", &mut ng.debug_halt_face);
+            p_check(ui, "Halt on node", "netgen", "optimize_mesh", &mut ng.debug_halt_node);
+            p_check(ui, "Halt on face", "netgen", "optimize_mesh", &mut ng.debug_halt_face);
             if ng.debug_halt_face {
-                ui_kit::row(ui, "Face number", |ui| ui.add(egui::DragValue::new(&mut ng.debug_halt_face_nr).range(0..=1_000_000)));
+                p_row(ui, "Face number", "netgen", "optimize_mesh", |ui| {
+                    ui.add(egui::DragValue::new(&mut ng.debug_halt_face_nr).range(0..=1_000_000))
+                });
             }
         });
     });
@@ -856,11 +875,11 @@ fn draw_gmsh_options(app: &mut SolveApp, ui: &mut egui::Ui) {
 
     let mut order_idx = if app.sim.mesh_params.element_order >= 2 { 1 } else { 0 };
     let order_opts = ["1st Order - Linear", "2nd Order - Quadratic"];
-    ui_kit::choice_row(ui, "Element Order", "sim_mesh_order", &mut order_idx, &order_opts);
+    p_row(ui, "Element Order", "gmsh", "element_order", |ui| ui_kit::dropdown(ui, "sim_mesh_order", &mut order_idx, &order_opts));
     app.sim.mesh_params.element_order = if order_idx == 1 { 2 } else { 1 };
 
     let mut algo3d_idx = GmshOptions::ALGO_3D.iter().position(|&a| a == gm.algo_3d).unwrap_or(1);
-    ui_kit::choice_row(ui, "3D Algorithm", "sim_gmsh_algo3d", &mut algo3d_idx, &GmshOptions::ALGO_3D);
+    p_row(ui, "3D Algorithm", "gmsh", "algo_3d", |ui| ui_kit::dropdown(ui, "sim_gmsh_algo3d", &mut algo3d_idx, &GmshOptions::ALGO_3D));
     if let Some(&a) = GmshOptions::ALGO_3D.get(algo3d_idx) {
         gm.algo_3d = a.to_string();
     }
@@ -870,78 +889,84 @@ fn draw_gmsh_options(app: &mut SolveApp, ui: &mut egui::Ui) {
         ui_kit::text(ui, "General", ui_kit::Text::Heading("sim_gmsh_gen"));
         let dim_opts = ["1D (-1)", "2D (-2)", "3D (-3)"];
         let mut dim_idx = usize::from(gm.dimension.clamp(1, 3) - 1);
-        ui_kit::choice_row(ui, "Dimension", "sim_gmsh_dim", &mut dim_idx, &dim_opts);
+        p_row(ui, "Dimension", "gmsh", "dimension", |ui| ui_kit::dropdown(ui, "sim_gmsh_dim", &mut dim_idx, &dim_opts));
         gm.dimension = (dim_idx + 1) as u8;
 
         let mut fmt_idx = GmshOptions::FORMATS.iter().position(|&f| f == gm.format).unwrap_or(0);
-        ui_kit::choice_row(ui, "Output Format", "sim_gmsh_format", &mut fmt_idx, &GmshOptions::FORMATS);
+        p_row(ui, "Output Format", "gmsh", "format", |ui| ui_kit::dropdown(ui, "sim_gmsh_format", &mut fmt_idx, &GmshOptions::FORMATS));
         if let Some(&f) = GmshOptions::FORMATS.get(fmt_idx) {
             gm.format = f.to_string();
         }
 
         let mut algo2d_idx = GmshOptions::ALGO_2D.iter().position(|&a| a == gm.algo_2d).unwrap_or(0);
-        ui_kit::choice_row(ui, "2D Algorithm", "sim_gmsh_algo2d", &mut algo2d_idx, &GmshOptions::ALGO_2D);
+        p_row(ui, "2D Algorithm", "gmsh", "algo_2d", |ui| ui_kit::dropdown(ui, "sim_gmsh_algo2d", &mut algo2d_idx, &GmshOptions::ALGO_2D));
         if let Some(&a) = GmshOptions::ALGO_2D.get(algo2d_idx) {
             gm.algo_2d = a.to_string();
         }
 
-        ui_kit::row(ui, "Order (1-5)", |ui| ui.add(egui::DragValue::new(&mut app.sim.mesh_params.element_order).range(1..=5).speed(1)));
+        p_row(ui, "Order (1-5)", "gmsh", "element_order", |ui| {
+            ui.add(egui::DragValue::new(&mut app.sim.mesh_params.element_order).range(1..=5).speed(1))
+        });
 
         ui.add_space(t.space_4);
         ui_kit::text(ui, "Element Size", ui_kit::Text::Heading("sim_gmsh_size"));
-        ui_kit::row(ui, "Min Size (-clmin)", |ui| {
+        p_row(ui, "Min Size (-clmin)", "gmsh", "min_element_size", |ui| {
             ui.add(egui::DragValue::new(&mut gm.min_mesh_size).range(0.0..=500.0).speed(0.1).fixed_decimals(2).suffix(" mm"))
         });
-        ui_kit::row(ui, "Size Factor (-clscale)", |ui| {
+        p_row(ui, "Size Factor (-clscale)", "gmsh", "size_factor", |ui| {
             ui.add(egui::DragValue::new(&mut gm.size_factor).range(0.05..=20.0).speed(0.05).fixed_decimals(2))
         });
-        ui_kit::checkbox(ui, "Extend from boundary", &mut gm.extend_from_boundary);
-        ui_kit::row(ui, "Curvature (-clcurv)", |ui| {
+        p_check(ui, "Extend from boundary", "gmsh", "min_element_size", &mut gm.extend_from_boundary);
+        p_row(ui, "Curvature (-clcurv)", "gmsh", "curvature", |ui| {
             ui.add(egui::DragValue::new(&mut gm.curvature_elements).range(0.0..=100.0).speed(1.0).fixed_decimals(1))
         });
 
         ui.add_space(t.space_4);
         ui_kit::text(ui, "Recombination & Refinement", ui_kit::Text::Heading("sim_gmsh_recomb"));
-        ui_kit::checkbox(ui, "Quad surface (-quad)", &mut gm.quad_surface);
-        ui_kit::checkbox(ui, "Hybrid hex (-hybrid)", &mut gm.hybrid_hex);
-        ui_kit::checkbox(ui, "Uniform refine (-refine)", &mut gm.refine_uniform);
-        ui_kit::checkbox(ui, "Barycentric refine", &mut gm.barycentric_refine);
+        p_check(ui, "Quad surface (-quad)", "gmsh", "min_element_size", &mut gm.quad_surface);
+        p_check(ui, "Hybrid hex (-hybrid)", "gmsh", "min_element_size", &mut gm.hybrid_hex);
+        p_check(ui, "Uniform refine (-refine)", "gmsh", "uniform_refine", &mut gm.refine_uniform);
+        p_check(ui, "Barycentric refine", "gmsh", "uniform_refine", &mut gm.barycentric_refine);
 
         ui.add_space(t.space_4);
         ui_kit::text(ui, "Smoothing & Optimization", ui_kit::Text::Heading("sim_gmsh_opt"));
-        ui_kit::row(ui, "Smoothing steps", |ui| ui.add(egui::DragValue::new(&mut gm.smoothing_steps).range(0..=50).speed(1)));
-        ui_kit::checkbox(ui, "Optimize tets (-optimize)", &mut gm.optimize);
+        p_row(ui, "Smoothing steps", "gmsh", "smoothing_steps", |ui| ui.add(egui::DragValue::new(&mut gm.smoothing_steps).range(0..=50).speed(1)));
+        p_check(ui, "Optimize tets (-optimize)", "gmsh", "optimize_mesh", &mut gm.optimize);
         if gm.optimize {
-            ui_kit::row(ui, "Optimize threshold", |ui| {
+            p_row(ui, "Optimize threshold", "gmsh", "optimize_mesh", |ui| {
                 ui.add(egui::DragValue::new(&mut gm.optimize_threshold).range(0.0..=1.0).speed(0.05).fixed_decimals(2))
             });
         }
-        ui_kit::checkbox(ui, "Optimize Netgen", &mut gm.optimize_netgen);
-        ui_kit::checkbox(ui, "High-order optimize", &mut gm.optimize_high_order);
+        p_check(ui, "Optimize Netgen", "gmsh", "optimize_mesh", &mut gm.optimize_netgen);
+        p_check(ui, "High-order optimize", "gmsh", "optimize_mesh", &mut gm.optimize_high_order);
 
         ui.add_space(t.space_4);
         ui_kit::text(ui, "Quality & Partitioning", ui_kit::Text::Heading("sim_gmsh_qual"));
-        ui_kit::row(ui, "Swap angle (°)", |ui| ui.add(egui::DragValue::new(&mut gm.swap_angle_deg).range(0.0..=180.0).speed(1.0).fixed_decimals(1)));
-        ui_kit::row(ui, "Random factor", |ui| ui.add(egui::DragValue::new(&mut gm.random_factor).range(0.0..=1e-3).speed(1e-9)));
-        ui_kit::row(ui, "1D precision (-epslc1d)", |ui| ui.add(egui::DragValue::new(&mut gm.eps_lc_1d).range(1e-9..=1e-1).speed(1e-6)));
-        ui_kit::row(ui, "Smooth ratio (bamg)", |ui| {
+        p_row(ui, "Swap angle (°)", "gmsh", "optimize_mesh", |ui| {
+            ui.add(egui::DragValue::new(&mut gm.swap_angle_deg).range(0.0..=180.0).speed(1.0).fixed_decimals(1))
+        });
+        p_row(ui, "Random factor", "gmsh", "optimize_mesh", |ui| ui.add(egui::DragValue::new(&mut gm.random_factor).range(0.0..=1e-3).speed(1e-9)));
+        p_row(ui, "1D precision (-epslc1d)", "gmsh", "min_element_size", |ui| {
+            ui.add(egui::DragValue::new(&mut gm.eps_lc_1d).range(1e-9..=1e-1).speed(1e-6))
+        });
+        p_row(ui, "Smooth ratio (bamg)", "gmsh", "smoothing_steps", |ui| {
             ui.add(egui::DragValue::new(&mut gm.smooth_ratio).range(1.0..=10.0).speed(0.1).fixed_decimals(2))
         });
-        ui_kit::row(ui, "Partitions (-part)", |ui| ui.add(egui::DragValue::new(&mut gm.num_partitions).range(0..=256).speed(1)));
+        p_row(ui, "Partitions (-part)", "gmsh", "partitions", |ui| ui.add(egui::DragValue::new(&mut gm.num_partitions).range(0..=256).speed(1)));
         if gm.num_partitions > 0 {
-            ui_kit::row(ui, "Overlap layers", |ui| ui.add(egui::DragValue::new(&mut gm.overlap_layers).range(0..=10).speed(1)));
+            p_row(ui, "Overlap layers", "gmsh", "partitions", |ui| ui.add(egui::DragValue::new(&mut gm.overlap_layers).range(0..=10).speed(1)));
         }
-        ui_kit::text_row(ui, "Background mesh", &mut gm.background_mesh, "optional -bgm file");
+        p_row(ui, "Background mesh", "gmsh", "size_factor", |ui| ui_kit::text_field(ui, &mut gm.background_mesh, "optional -bgm file"));
 
         ui.add_space(t.space_4);
         ui_kit::text(ui, "Export Flags", ui_kit::Text::Heading("sim_gmsh_export"));
-        ui_kit::checkbox(ui, "Save all (-save_all)", &mut gm.save_all);
-        ui_kit::checkbox(ui, "Save parametric", &mut gm.save_parametric);
-        ui_kit::checkbox(ui, "Save topology", &mut gm.save_topology);
-        ui_kit::checkbox(ui, "Save views", &mut gm.save_views);
-        ui_kit::checkbox(ui, "Preserve MSH2 numbering", &mut gm.preserve_numbering_msh2);
-        ui_kit::checkbox(ui, "Ignore periodicity", &mut gm.ignore_periodicity);
-        ui_kit::checkbox(ui, "Consistency check (-check)", &mut gm.consistency_check);
+        p_check(ui, "Save all (-save_all)", "gmsh", "format", &mut gm.save_all);
+        p_check(ui, "Save parametric", "gmsh", "format", &mut gm.save_parametric);
+        p_check(ui, "Save topology", "gmsh", "format", &mut gm.save_topology);
+        p_check(ui, "Save views", "gmsh", "format", &mut gm.save_views);
+        p_check(ui, "Preserve MSH2 numbering", "gmsh", "format", &mut gm.preserve_numbering_msh2);
+        p_check(ui, "Ignore periodicity", "gmsh", "format", &mut gm.ignore_periodicity);
+        p_check(ui, "Consistency check (-check)", "gmsh", "format", &mut gm.consistency_check);
     });
 }
 
@@ -959,7 +984,7 @@ fn draw_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         SolverBackend::Su2 => 6,
     };
     let solver_opts = ["CalculiX", "Elmer", "Mystran", "Z88", "OpenCourant (Explicit)", "CFD (Fluid)", "SU2 (CFD / FEM)"];
-    ui_kit::choice_row(ui, "Solver", "sim_solver_backend", &mut solver_idx, &solver_opts);
+    p_row(ui, "Solver", "calculix", "analysis_type", |ui| ui_kit::dropdown(ui, "sim_solver_backend", &mut solver_idx, &solver_opts));
     app.sim.solver_backend = match solver_idx {
         1 => SolverBackend::Elmer,
         2 => SolverBackend::Mystran,
@@ -1000,10 +1025,11 @@ fn draw_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
 
     let mut type_idx = app.sim.analysis_type.index();
     let type_opts = ["Static", "Modal / Frequency", "Thermal", "Explicit Dynamic (OpenCourant)"];
-    ui_kit::choice_row(ui, "Analysis Type", "sim_analysis_type", &mut type_idx, &type_opts);
+    p_row(ui, "Analysis Type", "calculix", "analysis_type", |ui| ui_kit::dropdown(ui, "sim_analysis_type", &mut type_idx, &type_opts));
     app.sim.analysis_type = SolverAnalysisType::from_index(type_idx);
 
-    if let Some(study) = crate::sim::overlay::active_study(app) {
+    let solver_backend = app.sim.solver_backend;
+    if let Some(study) = crate::sim::active_study_mut(app) {
         let mat_ok = !study.materials.is_empty();
         let mesh_ok = study.mesh_data.is_some();
         let bc_ok = !study.constraints.is_empty();
@@ -1015,6 +1041,61 @@ fn draw_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         ui_kit::value_row(ui, "Mesh", if mesh_ok { "Ready" } else { "Not Generated" });
         ui_kit::value_row(ui, "Constraints", if bc_ok { "Ready" } else { "Missing" });
         ui_kit::value_row(ui, "Loads", if load_ok { "Ready" } else { "Optional" });
+
+        ui.add_space(t.space_4);
+        match solver_backend {
+            SolverBackend::Calculix | SolverBackend::Mystran | SolverBackend::Z88 | SolverBackend::Mock => {
+                ui_kit::text(ui, "FEA Options", ui_kit::Text::Heading("sim_fea_opts"));
+                let fea = &mut study.fea_settings;
+                p_check(ui, "Nonlinear Geometry", "calculix", "nonlinear_geometry", &mut fea.nonlinear_geometry);
+                p_row(ui, "Max Iterations", "calculix", "max_iterations", |ui| {
+                    ui.add(egui::DragValue::new(&mut fea.max_iterations).range(1..=1000).speed(1))
+                });
+                p_row(ui, "Convergence Tolerance", "calculix", "convergence_tolerance", |ui| {
+                    ui.add(egui::DragValue::new(&mut fea.convergence_tol).range(1e-7..=1e-1).speed(1e-5).fixed_decimals(6))
+                });
+                p_row(ui, "Number of Modes", "calculix", "number_modes", |ui| {
+                    ui.add(egui::DragValue::new(&mut fea.number_modes).range(1..=50).speed(1))
+                });
+                p_row(ui, "Contact Stiffness", "calculix", "contact_stiffness", |ui| {
+                    ui.add(egui::DragValue::new(&mut fea.contact_stiffness).range(1e3..=1e10).speed(1e4))
+                });
+            }
+            SolverBackend::Elmer => {
+                ui_kit::text(ui, "Elmer Options", ui_kit::Text::Heading("sim_elmer_opts"));
+                let elm = &mut study.elmer_settings;
+                p_check(ui, "Transient Mode", "elmer", "transient", &mut elm.transient);
+                p_check(ui, "Coupled Physics", "elmer", "coupled_physics", &mut elm.coupled_physics);
+                if elm.transient {
+                    p_row(ui, "Time Step Size", "elmer", "time_step_size", |ui| {
+                        ui.add(egui::DragValue::new(&mut elm.time_step_s).range(0.001..=100.0).speed(0.01).suffix(" s"))
+                    });
+                }
+                p_row(ui, "Linear Tolerance", "elmer", "linear_tolerance", |ui| {
+                    ui.add(egui::DragValue::new(&mut elm.linear_tol).range(1e-8..=1e-2).speed(1e-6).fixed_decimals(7))
+                });
+                p_row(ui, "Nonlinear Tolerance", "elmer", "nonlinear_tolerance", |ui| {
+                    ui.add(egui::DragValue::new(&mut elm.nonlinear_tol).range(1e-7..=1e-2).speed(1e-5).fixed_decimals(6))
+                });
+            }
+            SolverBackend::Su2 => {
+                ui_kit::text(ui, "SU2 Options", ui_kit::Text::Heading("sim_su2_opts"));
+                let su2 = &mut study.su2_settings;
+                p_row(ui, "Mach Number", "su2", "mach_number", |ui| {
+                    ui.add(egui::DragValue::new(&mut su2.mach_number).range(0.0..=5.0).speed(0.05).fixed_decimals(2))
+                });
+                p_row(ui, "Angle of Attack (°)", "su2", "angle_of_attack", |ui| {
+                    ui.add(egui::DragValue::new(&mut su2.angle_of_attack_deg).range(-90.0..=90.0).speed(0.5).fixed_decimals(1))
+                });
+                p_row(ui, "CFL Limit", "su2", "cfl_limit", |ui| {
+                    ui.add(egui::DragValue::new(&mut su2.cfl_limit).range(0.05..=10.0).speed(0.05).fixed_decimals(2))
+                });
+                p_row(ui, "Max Iterations", "su2", "max_iterations", |ui| {
+                    ui.add(egui::DragValue::new(&mut su2.max_iterations).range(25..=10_000).speed(10))
+                });
+            }
+            _ => {}
+        }
     }
 
     if app.sim.job.running {
@@ -1034,7 +1115,9 @@ fn draw_cfd_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
     }
 
     let mut cfd_engine_idx = usize::from(app.sim.solver_backend == SolverBackend::Su2);
-    ui_kit::choice_row(ui, "CFD Engine", "sim_cfd_engine", &mut cfd_engine_idx, &["OpenFOAM", "SU2 (SU2_CFD)"]);
+    p_row(ui, "CFD Engine", "openfoam", "flow_regime", |ui| {
+        ui_kit::dropdown(ui, "sim_cfd_engine", &mut cfd_engine_idx, &["OpenFOAM", "SU2 (SU2_CFD)"])
+    });
     app.sim.solver_backend = if cfd_engine_idx == 1 { SolverBackend::Su2 } else { SolverBackend::Cfd };
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -1059,7 +1142,7 @@ fn draw_cfd_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         }
         let fluid_names: Vec<&str> = fluids.iter().map(|f| f.name.as_str()).collect();
         let prev_idx = app.sim.cfd_fluid_idx;
-        ui_kit::choice_row(ui, "Working Fluid", "sim_cfd_fluid", &mut app.sim.cfd_fluid_idx, &fluid_names);
+        p_row(ui, "Working Fluid", "openfoam", "density", |ui| ui_kit::dropdown(ui, "sim_cfd_fluid", &mut app.sim.cfd_fluid_idx, &fluid_names));
         if app.sim.cfd_fluid_idx != prev_idx
             && let Some(chosen) = fluids.get(app.sim.cfd_fluid_idx).cloned()
         {
@@ -1076,33 +1159,33 @@ fn draw_cfd_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
 
         let mut reg_idx = CfdFlowRegime::ALL.iter().position(|&r| r == cfg.flow_regime).unwrap_or(0);
         let reg_labels: Vec<&str> = CfdFlowRegime::ALL.iter().map(|r| r.label()).collect();
-        ui_kit::choice_row(ui, "Flow Regime", "sim_cfd_regime", &mut reg_idx, &reg_labels);
+        p_row(ui, "Flow Regime", "openfoam", "flow_regime", |ui| ui_kit::dropdown(ui, "sim_cfd_regime", &mut reg_idx, &reg_labels));
         if let Some(&r) = CfdFlowRegime::ALL.get(reg_idx) {
             cfg.flow_regime = r;
         }
 
         let mut turb_idx = CfdTurbulenceModel::ALL.iter().position(|&m| m == cfg.turbulence_model).unwrap_or(1);
         let turb_labels: Vec<&str> = CfdTurbulenceModel::ALL.iter().map(|m| m.label()).collect();
-        ui_kit::choice_row(ui, "Turbulence", "sim_cfd_turb", &mut turb_idx, &turb_labels);
+        p_row(ui, "Turbulence", "openfoam", "turbulence_model", |ui| ui_kit::dropdown(ui, "sim_cfd_turb", &mut turb_idx, &turb_labels));
         if let Some(&m) = CfdTurbulenceModel::ALL.get(turb_idx) {
             cfg.turbulence_model = m;
         }
 
-        ui_kit::row(ui, "Density", |ui| {
+        p_row(ui, "Density", "openfoam", "density", |ui| {
             ui.add(egui::DragValue::new(&mut cfg.fluid.density_kg_m3).range(0.01..=25_000.0).speed(0.5).suffix(" kg/m³"))
         });
-        ui_kit::row(ui, "Viscosity", |ui| {
+        p_row(ui, "Viscosity", "openfoam", "viscosity", |ui| {
             ui.add(egui::DragValue::new(&mut cfg.fluid.dynamic_viscosity_pa_s).range(1e-7..=100.0).speed(1e-5).fixed_decimals(6).suffix(" Pa·s"))
         });
         if cfg.flow_regime == CfdFlowRegime::Compressible {
-            ui_kit::row(ui, "Mach Number", |ui| {
+            p_row(ui, "Mach Number", "openfoam", "mach_number", |ui| {
                 ui.add(egui::DragValue::new(&mut cfg.compressibility_mach).range(0.0..=5.0).speed(0.05).fixed_decimals(2))
             });
         }
 
         ui.add_space(t.space_4);
         ui_kit::text(ui, "Reference Velocity (m/s)", ui_kit::Text::Heading("sim_cfd_refvel"));
-        ui_kit::row(ui, "Ux / Uy / Uz", |ui| {
+        p_row(ui, "Ux / Uy / Uz", "openfoam", "inlet_velocity", |ui| {
             ui.add(egui::DragValue::new(&mut cfg.reference_velocity_ms[0]).speed(0.5).prefix("X "));
             ui.add(egui::DragValue::new(&mut cfg.reference_velocity_ms[1]).speed(0.5).prefix("Y "));
             ui.add(egui::DragValue::new(&mut cfg.reference_velocity_ms[2]).speed(0.5).prefix("Z "));
@@ -1110,15 +1193,21 @@ fn draw_cfd_solver_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
 
         ui.add_space(t.space_4);
         ui_kit::text(ui, "Solver Controls", ui_kit::Text::Heading("sim_cfd_ctrl"));
-        ui_kit::row(ui, "Max Iterations", |ui| ui.add(egui::DragValue::new(&mut cfg.max_iterations).range(25..=10_000).speed(10)));
+        p_row(ui, "Max Iterations", "openfoam", "max_iterations", |ui| {
+            ui.add(egui::DragValue::new(&mut cfg.max_iterations).range(25..=10_000).speed(10))
+        });
         if matches!(cfg.flow_regime, CfdFlowRegime::TransientIncompressible | CfdFlowRegime::Compressible) {
-            ui_kit::row(ui, "End Time", |ui| ui.add(egui::DragValue::new(&mut cfg.end_time_s).range(0.001..=1000.0).speed(0.05).suffix(" s")));
-            ui_kit::row(ui, "Time Step", |ui| {
+            p_row(ui, "End Time", "openfoam", "time_step", |ui| {
+                ui.add(egui::DragValue::new(&mut cfg.end_time_s).range(0.001..=1000.0).speed(0.05).suffix(" s"))
+            });
+            p_row(ui, "Time Step", "openfoam", "time_step", |ui| {
                 ui.add(egui::DragValue::new(&mut cfg.time_step_s).range(1e-6..=10.0).speed(0.001).fixed_decimals(4).suffix(" s"))
             });
         }
-        ui_kit::row(ui, "CFL Limit", |ui| ui.add(egui::DragValue::new(&mut cfg.cfl_limit).range(0.05..=5.0).speed(0.05).fixed_decimals(2)));
-        ui_kit::row(ui, "Relax (p / U)", |ui| {
+        p_row(ui, "CFL Limit", "openfoam", "cfl_limit", |ui| {
+            ui.add(egui::DragValue::new(&mut cfg.cfl_limit).range(0.05..=5.0).speed(0.05).fixed_decimals(2))
+        });
+        p_row(ui, "Relax (p / U)", "openfoam", "relaxation_factor", |ui| {
             ui.add(egui::DragValue::new(&mut cfg.relax_pressure).range(0.05..=0.95).speed(0.02).fixed_decimals(2).prefix("p "));
             ui.add(egui::DragValue::new(&mut cfg.relax_velocity).range(0.05..=0.95).speed(0.02).fixed_decimals(2).prefix("U "));
         });
@@ -1198,7 +1287,7 @@ fn draw_opencourant_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         ui_kit::text(ui, "Dynamic Event", ui_kit::Text::Heading("sim_oc_event"));
         let mut ev_idx = DynamicEventKind::ALL.iter().position(|&e| e == cfg.event_kind).unwrap_or(0);
         let ev_labels: Vec<&str> = DynamicEventKind::ALL.iter().map(|e| e.label()).collect();
-        ui_kit::choice_row(ui, "Event Type", "sim_oc_event_kind", &mut ev_idx, &ev_labels);
+        p_row(ui, "Event Type", "opencourant", "event_kind", |ui| ui_kit::dropdown(ui, "sim_oc_event_kind", &mut ev_idx, &ev_labels));
         if let Some(&ev) = DynamicEventKind::ALL.get(ev_idx) {
             cfg.event_kind = ev;
         }
@@ -1207,76 +1296,88 @@ fn draw_opencourant_body(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         if is_blast {
             let mut bm_idx = BlastEquationModel::ALL.iter().position(|&b| b == cfg.blast_model).unwrap_or(0);
             let bm_labels: Vec<&str> = BlastEquationModel::ALL.iter().map(|b| b.label()).collect();
-            ui_kit::choice_row(ui, "Blast Model", "sim_oc_blast_model", &mut bm_idx, &bm_labels);
+            p_row(ui, "Blast Model", "opencourant", "blast_model", |ui| ui_kit::dropdown(ui, "sim_oc_blast_model", &mut bm_idx, &bm_labels));
             if let Some(&bm) = BlastEquationModel::ALL.get(bm_idx) {
                 cfg.blast_model = bm;
             }
-            ui_kit::row(ui, "TNT Charge", |ui| ui.add(egui::DragValue::new(&mut cfg.blast_tnt_kg).range(0.01..=100_000.0).speed(0.25).suffix(" kg")));
-            ui_kit::row(ui, "Detonation (mm)", |ui| {
+            p_row(ui, "TNT Charge", "opencourant", "tnt_charge", |ui| {
+                ui.add(egui::DragValue::new(&mut cfg.blast_tnt_kg).range(0.01..=100_000.0).speed(0.25).suffix(" kg"))
+            });
+            p_row(ui, "Detonation (mm)", "opencourant", "detonation_origin", |ui| {
                 ui.add(egui::DragValue::new(&mut cfg.blast_origin_mm[0]).speed(5.0).prefix("X "));
                 ui.add(egui::DragValue::new(&mut cfg.blast_origin_mm[1]).speed(5.0).prefix("Y "));
                 ui.add(egui::DragValue::new(&mut cfg.blast_origin_mm[2]).speed(5.0).prefix("Z "));
             });
         } else {
-            ui_kit::row(ui, "Impact Vel (m/s)", |ui| {
+            p_row(ui, "Impact Vel (m/s)", "opencourant", "initial_velocity", |ui| {
                 ui.add(egui::DragValue::new(&mut cfg.initial_velocity_ms[0]).speed(0.5).prefix("X "));
                 ui.add(egui::DragValue::new(&mut cfg.initial_velocity_ms[1]).speed(0.5).prefix("Y "));
                 ui.add(egui::DragValue::new(&mut cfg.initial_velocity_ms[2]).speed(0.5).prefix("Z "));
             });
-            ui_kit::row(ui, "Wall Friction", |ui| {
+            p_row(ui, "Wall Friction", "opencourant", "wall_friction", |ui| {
                 ui.add(egui::DragValue::new(&mut cfg.contact_friction).range(0.0..=1.5).speed(0.02).fixed_decimals(2))
             });
-            ui_kit::checkbox(ui, "Enable Self-Contact", &mut cfg.self_contact);
+            p_check(ui, "Enable Self-Contact", "opencourant", "self_contact", &mut cfg.self_contact);
         }
 
         ui.add_space(t.space_4);
         ui_kit::text(ui, "Courant Stability & Integration", ui_kit::Text::Heading("sim_oc_cfl"));
-        ui_kit::row(ui, "Duration", |ui| ui.add(egui::DragValue::new(&mut cfg.end_time_ms).range(0.05..=5000.0).speed(0.5).suffix(" ms")));
-        ui_kit::row(ui, "CFL Factor", |ui| ui.add(egui::DragValue::new(&mut cfg.cfl_safety_factor).range(0.1..=0.98).speed(0.02).fixed_decimals(2)));
-        ui_kit::row(ui, "Output Frames", |ui| ui.add(egui::DragValue::new(&mut cfg.output_frames).range(4..=200).speed(1)));
-        ui_kit::checkbox(ui, "Mass Scaling (min Δt)", &mut cfg.mass_scaling_enabled);
+        p_row(ui, "Duration", "opencourant", "duration", |ui| {
+            ui.add(egui::DragValue::new(&mut cfg.end_time_ms).range(0.05..=5000.0).speed(0.5).suffix(" ms"))
+        });
+        p_row(ui, "CFL Factor", "opencourant", "cfl_factor", |ui| {
+            ui.add(egui::DragValue::new(&mut cfg.cfl_safety_factor).range(0.1..=0.98).speed(0.02).fixed_decimals(2))
+        });
+        p_row(ui, "Output Frames", "opencourant", "output_frames", |ui| ui.add(egui::DragValue::new(&mut cfg.output_frames).range(4..=200).speed(1)));
+        p_check(ui, "Mass Scaling (min Δt)", "opencourant", "mass_scaling", &mut cfg.mass_scaling_enabled);
         if cfg.mass_scaling_enabled {
-            ui_kit::row(ui, "Target Min Δt", |ui| {
+            p_row(ui, "Target Min Δt", "opencourant", "target_min_dt", |ui| {
                 ui.add(egui::DragValue::new(&mut cfg.min_time_step_us).range(0.01..=500.0).speed(0.05).fixed_decimals(2).suffix(" µs"))
             });
         }
-        ui_kit::row(ui, "Erosion Strain", |ui| {
+        p_row(ui, "Erosion Strain", "opencourant", "erosion_strain", |ui| {
             ui.add(egui::DragValue::new(&mut cfg.erosion_strain_limit).range(0.02..=5.0).speed(0.02).fixed_decimals(2))
         });
-        ui_kit::row(ui, "Bulk Visc (Lin/Q)", |ui| {
+        p_row(ui, "Bulk Visc (Lin/Q)", "opencourant", "bulk_viscosity", |ui| {
             ui.add(egui::DragValue::new(&mut cfg.bulk_viscosity_linear).range(0.0..=1.0).speed(0.01).fixed_decimals(2));
             ui.add(egui::DragValue::new(&mut cfg.bulk_viscosity_quadratic).range(0.0..=4.0).speed(0.05).fixed_decimals(2));
         });
-        ui_kit::row(ui, "Damping Ratio", |ui| ui.add(egui::DragValue::new(&mut cfg.damping_ratio).range(0.0..=1.0).speed(0.01).fixed_decimals(2)));
+        p_row(ui, "Damping Ratio", "opencourant", "damping_ratio", |ui| {
+            ui.add(egui::DragValue::new(&mut cfg.damping_ratio).range(0.0..=1.0).speed(0.01).fixed_decimals(2))
+        });
 
         ui.add_space(t.space_4);
         egui::CollapsingHeader::new("Advanced (OpenCourant)").id_salt("sim_oc_advanced").default_open(false).show(ui, |ui| {
             ui_kit::text(ui, "Execution & Precision", ui_kit::Text::Heading("sim_oc_exec"));
-            ui_kit::row(ui, "SMP Threads (-nt)", |ui| ui.add(egui::DragValue::new(&mut cfg.num_threads).range(1..=128).speed(1)));
-            ui_kit::row(ui, "SPMD Domains (-np)", |ui| ui.add(egui::DragValue::new(&mut cfg.num_domains).range(1..=256).speed(1)));
-            ui_kit::checkbox(ui, "Single Precision (_sp)", &mut cfg.single_precision);
-            ui_kit::checkbox(ui, "Run Starter Only (-check)", &mut cfg.starter_only);
-            ui_kit::checkbox(ui, "Disable Error Trapping (-notrap)", &mut cfg.disable_error_trapping);
-            ui_kit::checkbox(ui, "No Restart Files (-norst)", &mut cfg.no_restart_files);
+            p_row(ui, "SMP Threads (-nt)", "opencourant", "num_threads", |ui| {
+                ui.add(egui::DragValue::new(&mut cfg.num_threads).range(1..=128).speed(1))
+            });
+            p_row(ui, "SPMD Domains (-np)", "opencourant", "num_threads", |ui| {
+                ui.add(egui::DragValue::new(&mut cfg.num_domains).range(1..=256).speed(1))
+            });
+            p_check(ui, "Single Precision (_sp)", "opencourant", "single_precision", &mut cfg.single_precision);
+            p_check(ui, "Run Starter Only (-check)", "opencourant", "starter_only", &mut cfg.starter_only);
+            p_check(ui, "Disable Error Trapping (-notrap)", "opencourant", "disable_error_trapping", &mut cfg.disable_error_trapping);
+            p_check(ui, "No Restart Files (-norst)", "opencourant", "no_restart_files", &mut cfg.no_restart_files);
 
             ui.add_space(t.space_4);
             ui_kit::text(ui, "Post-Processing Converters", ui_kit::Text::Heading("sim_oc_conv"));
-            ui_kit::checkbox(ui, "Convert Anim to VTK", &mut cfg.anim_to_vtk);
-            ui_kit::checkbox(ui, "Convert TH to CSV", &mut cfg.th_to_csv);
+            p_check(ui, "Convert Anim to VTK", "opencourant", "output_frames", &mut cfg.anim_to_vtk);
+            p_check(ui, "Convert TH to CSV", "opencourant", "output_frames", &mut cfg.th_to_csv);
 
             ui.add_space(t.space_4);
             ui_kit::text(ui, "Rigid Wall & Noise", ui_kit::Text::Heading("sim_oc_rwall"));
-            ui_kit::row(ui, "Wall Offset (mm)", |ui| ui.add(egui::DragValue::new(&mut cfg.rigid_wall_offset_mm).speed(1.0)));
-            ui_kit::row(ui, "Wall Normal", |ui| {
+            p_row(ui, "Wall Offset (mm)", "opencourant", "wall_offset", |ui| ui.add(egui::DragValue::new(&mut cfg.rigid_wall_offset_mm).speed(1.0)));
+            p_row(ui, "Wall Normal", "opencourant", "wall_normal", |ui| {
                 ui.add(egui::DragValue::new(&mut cfg.rigid_wall_normal[0]).speed(0.1).prefix("X "));
                 ui.add(egui::DragValue::new(&mut cfg.rigid_wall_normal[1]).speed(0.1).prefix("Y "));
                 ui.add(egui::DragValue::new(&mut cfg.rigid_wall_normal[2]).speed(0.1).prefix("Z "));
             });
-            ui_kit::row(ui, "Random Noise (-rxalea)", |ui| {
+            p_row(ui, "Random Noise (-rxalea)", "opencourant", "random_noise", |ui| {
                 ui.add(egui::DragValue::new(&mut cfg.random_noise).range(0.0..=1.0).speed(1e-4).fixed_decimals(5))
             });
             if cfg.random_noise > 0.0 {
-                ui_kit::row(ui, "Noise Seed (-rseed)", |ui| ui.add(egui::DragValue::new(&mut cfg.random_seed).speed(1.0)));
+                p_row(ui, "Noise Seed (-rseed)", "opencourant", "random_seed", |ui| ui.add(egui::DragValue::new(&mut cfg.random_seed).speed(1.0)));
             }
         });
 

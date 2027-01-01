@@ -491,6 +491,120 @@ impl Default for OpenCourantSettings {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FeaStudySettings {
+    #[serde(default)]
+    pub nonlinear_geometry: bool,
+    #[serde(default = "default_fea_max_iter")]
+    pub max_iterations: u32,
+    #[serde(default = "default_fea_tol")]
+    pub convergence_tol: f64,
+    #[serde(default = "default_fea_modes")]
+    pub number_modes: u32,
+    #[serde(default = "default_fea_contact_stiff")]
+    pub contact_stiffness: f64,
+}
+
+fn default_fea_max_iter() -> u32 {
+    100
+}
+fn default_fea_tol() -> f64 {
+    1.0e-4
+}
+fn default_fea_modes() -> u32 {
+    6
+}
+fn default_fea_contact_stiff() -> f64 {
+    1.0e6
+}
+
+impl Default for FeaStudySettings {
+    fn default() -> Self {
+        Self {
+            nonlinear_geometry: false,
+            max_iterations: default_fea_max_iter(),
+            convergence_tol: default_fea_tol(),
+            number_modes: default_fea_modes(),
+            contact_stiffness: default_fea_contact_stiff(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ElmerStudySettings {
+    #[serde(default)]
+    pub transient: bool,
+    #[serde(default)]
+    pub coupled_physics: bool,
+    #[serde(default = "default_elmer_dt")]
+    pub time_step_s: f64,
+    #[serde(default = "default_elmer_lin_tol")]
+    pub linear_tol: f64,
+    #[serde(default = "default_elmer_nonlin_tol")]
+    pub nonlinear_tol: f64,
+}
+
+fn default_elmer_dt() -> f64 {
+    0.1
+}
+fn default_elmer_lin_tol() -> f64 {
+    1.0e-6
+}
+fn default_elmer_nonlin_tol() -> f64 {
+    1.0e-5
+}
+
+impl Default for ElmerStudySettings {
+    fn default() -> Self {
+        Self {
+            transient: false,
+            coupled_physics: false,
+            time_step_s: default_elmer_dt(),
+            linear_tol: default_elmer_lin_tol(),
+            nonlinear_tol: default_elmer_nonlin_tol(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Su2StudySettings {
+    #[serde(default = "default_su2_mach")]
+    pub mach_number: f64,
+    #[serde(default)]
+    pub angle_of_attack_deg: f64,
+    #[serde(default = "default_su2_cfl")]
+    pub cfl_limit: f64,
+    #[serde(default = "default_su2_max_iter")]
+    pub max_iterations: u32,
+    #[serde(default = "default_su2_relax")]
+    pub relaxation_factor: f64,
+}
+
+fn default_su2_mach() -> f64 {
+    0.2
+}
+fn default_su2_cfl() -> f64 {
+    1.0
+}
+fn default_su2_max_iter() -> u32 {
+    500
+}
+fn default_su2_relax() -> f64 {
+    0.5
+}
+
+impl Default for Su2StudySettings {
+    fn default() -> Self {
+        Self {
+            mach_number: default_su2_mach(),
+            angle_of_attack_deg: 0.0,
+            cfl_limit: default_su2_cfl(),
+            max_iterations: default_su2_max_iter(),
+            relaxation_factor: default_su2_relax(),
+        }
+    }
+}
+
 /// Time-history or iterative convergence sample stored in [`SimResults`].
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TimeHistorySample {
@@ -965,6 +1079,12 @@ pub struct SimulationStudy {
     #[serde(default)]
     pub explicit_settings: OpenCourantSettings,
     #[serde(default)]
+    pub fea_settings: FeaStudySettings,
+    #[serde(default)]
+    pub elmer_settings: ElmerStudySettings,
+    #[serde(default)]
+    pub su2_settings: Su2StudySettings,
+    #[serde(default)]
     pub results: Option<SimResults>,
 }
 
@@ -1024,6 +1144,9 @@ impl SimulationStudy {
             steps,
             cfd_settings: CfdStudySettings::default(),
             explicit_settings: OpenCourantSettings::default(),
+            fea_settings: FeaStudySettings::default(),
+            elmer_settings: ElmerStudySettings::default(),
+            su2_settings: Su2StudySettings::default(),
             results: None,
         }
     }
