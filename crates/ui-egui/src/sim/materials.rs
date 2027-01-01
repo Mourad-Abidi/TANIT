@@ -28,6 +28,28 @@ pub struct ThermalProps {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct ElectromagneticProps {
+    pub relative_permittivity: f64,
+    pub electrical_conductivity_s_m: f64,
+    #[serde(default = "default_one")]
+    pub relative_permeability: f64,
+}
+
+fn default_one() -> f64 {
+    1.0
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct JohnsonCookProps {
+    pub a_mpa: f64,
+    pub b_mpa: f64,
+    pub n: f64,
+    pub c: f64,
+    pub m: f64,
+    pub melting_temperature_k: f64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct SimMaterialEntry {
     pub id: String,
     pub name: String,
@@ -35,6 +57,10 @@ pub struct SimMaterialEntry {
     pub density_kg_m3: f64,
     pub mechanical: MechanicalProps,
     pub thermal: ThermalProps,
+    #[serde(default)]
+    pub electromagnetic: Option<ElectromagneticProps>,
+    #[serde(default)]
+    pub johnson_cook: Option<JohnsonCookProps>,
 }
 
 impl SimMaterialEntry {

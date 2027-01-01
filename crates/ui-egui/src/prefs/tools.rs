@@ -127,15 +127,14 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
             });
         });
         ui_kit::settings_section(ui, "measure_pointer", tr!(app, "prefs.structure.measure_pointer"), |ui| {
-            let width = ((ui.available_width() - t.space_10 * 2.0) / 3.0).max(t.space_24 * 8.0 + t.space_16).min(ui.available_width());
-            let tiles: [(_, _, _, fn(&egui::Painter, egui::Rect)); 3] = [
+            let width = ((ui.available_width() - t.space_10) / 2.0).max(t.space_24 * 8.0 + t.space_16).min(ui.available_width());
+            let tiles: [(_, _, _, fn(&egui::Painter, egui::Rect)); 2] = [
                 (
                     "measure_axis_distances",
                     tr!(app, "settings.measure_axis_distances"),
                     app.preferences.measure_axis_distances,
                     ui_kit::paint_measure_axis_distances,
                 ),
-                ("tool_cursor", app.tr_label("Show tool at cursor"), app.ui.tool_cursor, ui_kit::paint_tool_cursor),
                 ("direct_interaction", tr!(app, "ui.direct_interaction"), app.preferences.direct_interaction, ui_kit::paint_direct_interaction),
             ];
             ui.horizontal_wrapped(|ui| {
@@ -148,17 +147,12 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
                     crate::scenario::publish_target(&format!("prefs:{key}"), response.rect);
                     crate::scenario::publish_target(&format!("dialog:{label}"), response.rect);
                     match key {
-                        "tool_cursor" => {
-                            crate::scenario::publish_target("view:tool_cursor", response.rect);
-                            crate::scenario::publish_target("dialog:Show tool at cursor", response.rect);
-                        }
                         "measure_axis_distances" => crate::scenario::publish_target("dialog:Show X/Y/Z distances", response.rect),
                         _ => {}
                     }
                     if response.clicked() {
                         match key {
                             "measure_axis_distances" => app.preferences.measure_axis_distances = !selected,
-                            "tool_cursor" => app.ui.tool_cursor = !selected,
                             _ => app.preferences.direct_interaction = !selected,
                         }
                     }

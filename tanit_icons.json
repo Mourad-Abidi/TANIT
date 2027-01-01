@@ -11,6 +11,58 @@
     "mapped_path": "cad/design/icons/activate.svg",
     "preserved_reason": null
   },
+  "arc_center": {
+    "mapped_path": "cad/design/sketch/create/center-point-arc.svg",
+    "preserved_reason": null
+  },
+  "circle_center": {
+    "mapped_path": "cad/design/icons/circle_center.svg",
+    "preserved_reason": null
+  },
+  "rect_corner": {
+    "mapped_path": "cad/design/icons/rect_corner.svg",
+    "preserved_reason": null
+  },
+  "pick_face": {
+    "mapped_path": "cad/design/icons/pick_face.svg",
+    "preserved_reason": null
+  },
+  "pick_edge": {
+    "mapped_path": "cad/design/icons/pick_edge.svg",
+    "preserved_reason": null
+  },
+  "pick_vertex": {
+    "mapped_path": "cad/design/icons/pick_vertex.svg",
+    "preserved_reason": null
+  },
+  "pick_point": {
+    "mapped_path": "cad/design/icons/pick_point.svg",
+    "preserved_reason": null
+  },
+  "pick_plane": {
+    "mapped_path": "cad/design/icons/pick_plane.svg",
+    "preserved_reason": null
+  },
+  "pick_axis": {
+    "mapped_path": "cad/design/icons/pick_axis.svg",
+    "preserved_reason": null
+  },
+  "pick_body": {
+    "mapped_path": "cad/design/icons/pick_body.svg",
+    "preserved_reason": null
+  },
+  "pick_component": {
+    "mapped_path": "cad/design/icons/pick_component.svg",
+    "preserved_reason": null
+  },
+  "pick_profile": {
+    "mapped_path": "cad/design/icons/pick_profile.svg",
+    "preserved_reason": null
+  },
+  "pick_constraint": {
+    "mapped_path": "cad/design/icons/pick_constraint.svg",
+    "preserved_reason": null
+  },
   "advanced-refinement-types": {
     "mapped_path": "sim/fem_advanced_refinement_types.svg",
     "preserved_reason": null

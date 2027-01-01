@@ -769,13 +769,23 @@ pub fn write_elmer_deck(study: &SimulationStudy) -> (String, String, String, Str
     let poisson = mat.map(|m| m.poissons_ratio).unwrap_or(0.3);
     let density = mat.map(|m| m.density_kg_m3).unwrap_or(7850.0);
 
+    let selected_mat_name = mat.map(|m| m.name.as_str()).unwrap_or("");
+    let cat_entry = crate::sim::materials::catalog()
+        .iter()
+        .find(|m| m.name == selected_mat_name || m.id == selected_mat_name)
+        .or_else(|| crate::sim::materials::match_cad_material(selected_mat_name));
+
+    let em_sigma = cat_entry.and_then(|m| m.electromagnetic.as_ref()).map(|e| e.electrical_conductivity_s_m).unwrap_or(0.0);
+    let em_eps = cat_entry.and_then(|m| m.electromagnetic.as_ref()).map(|e| e.relative_permittivity).unwrap_or(1.0);
+    let em_mu = cat_entry.and_then(|m| m.electromagnetic.as_ref()).map(|e| e.relative_permeability).unwrap_or(1.0);
+
     let sif = format!(
         "Header\n  CHECK KEYWORDS Warn\n  Mesh DB \".\" \".\"\n  Include Path \"\"\n  Results Directory \"\"\nEnd\n\n\
          Simulation\n  Max Output Level = 5\n  Coordinate System = Cartesian\n  Simulation Type = Steady state\n  Post File = case.vtu\nEnd\n\n\
          Body 1\n  Target Bodies(1) = 1\n  Equation = 1\n  Material = 1\nEnd\n\n\
          Equation 1\n  Active Solvers(1) = 1\nEnd\n\n\
          Solver 1\n  Equation = Linear elasticity\n  Procedure = \"StressSolve\" \"StressSolver\"\n  Variable = -dofs 3 Displacement\n  Calculate Stresses = True\nEnd\n\n\
-         Material 1\n  Youngs modulus = {youngs_pa:.3e}\n  Poisson ratio = {poisson:.4}\n  Density = {density:.2}\nEnd\n"
+         Material 1\n  Youngs modulus = {youngs_pa:.3e}\n  Poisson ratio = {poisson:.4}\n  Density = {density:.2}\n  Electric Conductivity = {em_sigma:.3e}\n  Relative Permittivity = {em_eps:.4}\n  Relative Permeability = {em_mu:.4}\nEnd\n"
     );
 
     let mesh = study.mesh_data.as_ref();
