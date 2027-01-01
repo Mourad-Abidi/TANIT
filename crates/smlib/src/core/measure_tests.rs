@@ -98,7 +98,7 @@ fn checks_valid(name: &str) {
 /// identities (`check_brep` has no error for it, so no error of its can turn into a refusal).
 #[test]
 fn check_refuses_only_an_unknown_naming() {
-    use solidcore::topology::NamingScheme;
+    use tanitcore::topology::NamingScheme;
     let name = |naming| {
         let (b, _) = case("box");
         b.kernel().set_naming(naming);
@@ -234,9 +234,9 @@ fn a_sealed_void_measures_its_volume() {
 /// "Suspicious Shell Count", warns of it, and the capi's check counts no warning.
 #[test]
 fn faces_apart_with_a_shell_each_check_valid() {
-    use solidcore::geom::axis2_placement::Axis2Placement;
-    use solidcore::geom::vector3d::Vec3;
-    use solidcore::primitive::primitive_creation::p1::create_rectangle;
+    use tanitcore::geom::axis2_placement::Axis2Placement;
+    use tanitcore::geom::vector3d::Vec3;
+    use tanitcore::primitive::primitive_creation::p1::create_rectangle;
 
     use super::boolean::boolean2d;
     use super::run;
@@ -295,9 +295,9 @@ fn points_classify_as_the_capi() {
 /// 100, not the cube's boundary alone; its volume the cube's.
 #[test]
 fn a_sheet_hung_on_a_solid_counts_in_the_area() {
-    use solidcore::boolean::api_brep::boolean_merge;
-    use solidcore::geom::vector3d::Vec3;
-    use solidcore::primitive::api_primitives::{create_box, create_plane};
+    use tanitcore::boolean::api_brep::boolean_merge;
+    use tanitcore::geom::vector3d::Vec3;
+    use tanitcore::primitive::api_primitives::{create_box, create_plane};
     let both = super::run("cube and flap", |k| {
         let cube = create_box(k, Vec3::new(0.0, 0.0, 0.0), 10.0, 10.0, 10.0)?;
         let flap = create_plane(k, Vec3::new(10.0, 0.0, 10.0), 10.0, 10.0)?;

@@ -77,14 +77,14 @@ description = "Report what this environment resolves: Rust against rust-toolchai
 cmd = "python scripts/dev/doctor.py"
 
 [tasks.clean]
-description = "Remove build output: the root target/ and solidcore's bin/"
-cmd = "cargo clean && cargo clean --manifest-path solidcore/Cargo.toml"
+description = "Remove build output: the root target/ and tanitcore's bin/"
+cmd = "cargo clean && cargo clean --manifest-path tanitcore/Cargo.toml"
 
 # --- Build ------------------------------------------------------------------------------
 
 [tasks.build]
 description = "Debug build of the desktop app (profile dev: opt-level 1, line tables)"
-cmd = "cargo build -p solidcraft"
+cmd = "cargo build -p tanit"
 
 [tasks.build-cli]
 description = "Debug build of solidcraft-cli"

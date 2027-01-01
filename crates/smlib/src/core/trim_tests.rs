@@ -190,11 +190,11 @@ fn the_body_stays_as_it_was() {
 }
 
 /// A one-face sheet on `surface` over `domain`, the face its whole box.
-fn whole_face(surface: solidcore::surface::surface::Surface) -> Body {
-    use solidcore::topology::brep::p3::new_brep;
-    use solidcore::topology::brep::p8::create_face_from_surface;
+fn whole_face(surface: tanitcore::surface::surface::Surface) -> Body {
+    use tanitcore::topology::brep::p3::new_brep;
+    use tanitcore::topology::brep::p8::create_face_from_surface;
     super::run("sheet", |k| {
-        let mut b = new_brep(k, solidcore::geom::tol::USE_DEFAULT, solidcore::geom::tol::USE_DEFAULT)?;
+        let mut b = new_brep(k, tanitcore::geom::tol::USE_DEFAULT, tanitcore::geom::tol::USE_DEFAULT)?;
         let domain = surface.natural_uv_domain_with_nurb(k)?;
         super::sweep::build_faces(&mut b, |b, fenv| create_face_from_surface(k, b, Some(surface), &domain, fenv))?;
         b.refresh_cached_topology();
@@ -214,12 +214,12 @@ enum Sheet {
 
 impl Sheet {
     fn core(self) -> Body {
-        use solidcore::geom::extent2d::Extent2d;
-        use solidcore::geom::vector2d::Vec2;
-        use solidcore::geom::vector3d::Vec3;
-        use solidcore::surface::cone::p1::Cone;
-        use solidcore::surface::plane::p1::Plane;
-        use solidcore::surface::surface::Surface;
+        use tanitcore::geom::extent2d::Extent2d;
+        use tanitcore::geom::vector2d::Vec2;
+        use tanitcore::geom::vector3d::Vec3;
+        use tanitcore::surface::cone::p1::Cone;
+        use tanitcore::surface::plane::p1::Plane;
+        use tanitcore::surface::surface::Surface;
         let (o, x, y) = (Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0));
         match self {
             Sheet::Square => whole_face(Surface::from(Plane::new(o, x, y, Vec2::new(1.0, 1.0), &Extent2d::from_bounds(0.0, 0.0, 10.0, 10.0)))),

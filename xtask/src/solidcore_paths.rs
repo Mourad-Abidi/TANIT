@@ -4,7 +4,7 @@
 //! at all; it says nothing about how much of the kernel's inside that crate names. This check
 //! counts, per SolidCraft crate, every path into a solidcore crate that is not public
 //! (xtask/solidcore-public.txt, or solidcore/public-crates.txt once solidcore owns it): each
-//! `solidcore::a::b` in code, each leaf of a `use solidcore::a::{b, c::d}` tree, inside macro
+//! `tanitcore::a::b` in code, each leaf of a `use tanitcore::a::{b, c::d}` tree, inside macro
 //! calls too. Comments and strings are not code and do not count. solidcore's own tree
 //! (solidcore/), vendor/ and build output are not scanned.
 //!
@@ -50,15 +50,15 @@ pub fn solidcore_idents(manifests: &[(String, String)]) -> Vec<String> {
     out
 }
 
-/// Whether a full path (`solidcore::eval::plan`) is public. A public-list entry is a crate name
-/// (`solidcore-ops`, matching every path into that crate) or a module path (`solidcore::foo`,
+/// Whether a full path (`tanitcore::eval::plan`) is public. A public-list entry is a crate name
+/// (`solidcore-ops`, matching every path into that crate) or a module path (`tanitcore::foo`,
 /// matching that module and everything under it).
 pub fn is_public(path: &str, public: &[String]) -> bool {
     let krate = path.split("::").next().unwrap_or(path).replace('_', "-");
     public.iter().any(|p| if p.contains("::") { path == p || path.starts_with(&format!("{p}::")) } else { *p == krate })
 }
 
-/// Keywords a crate-root path (`::solidcore::x`) can follow; any other identifier before `::` is a
+/// Keywords a crate-root path (`::tanitcore::x`) can follow; any other identifier before `::` is a
 /// module, so `x::solidcore` is not the crate.
 const PATH_KEYWORDS: &[&str] = &[
     "as", "box", "break", "const", "dyn", "else", "for", "if", "impl", "in", "let", "match", "move", "mut", "pub", "ref", "return", "static", "type",
@@ -101,8 +101,8 @@ fn use_group_leaves(prefix: &str, group: TokenStream, out: &mut Vec<String>) {
     }
 }
 
-/// Every path into a solidcore crate in a token stream, with its line: `solidcore::a::b`, and
-/// each leaf of a `solidcore::a::{b, c}` tree. Recurses into groups (macro bodies included).
+/// Every path into a solidcore crate in a token stream, with its line: `tanitcore::a::b`, and
+/// each leaf of a `tanitcore::a::{b, c}` tree. Recurses into groups (macro bodies included).
 fn scan_tokens(stream: TokenStream, idents: &[String], out: &mut Vec<(usize, String)>) {
     let tokens: Vec<TokenTree> = stream.into_iter().collect();
     let mut i = 0;
@@ -110,7 +110,7 @@ fn scan_tokens(stream: TokenStream, idents: &[String], out: &mut Vec<(usize, Str
         match &tokens[i] {
             TokenTree::Group(g) => scan_tokens(g.stream(), idents, out),
             TokenTree::Ident(id) if idents.iter().any(|n| id == n) => {
-                // `x::solidcore::...` is some other module of that name, not the crate.
+                // `x::tanitcore::...` is some other module of that name, not the crate.
                 // A leading `::solidcore` is still the crate.
                 let after_sep = i >= 2 && is_path_sep(&tokens, i - 2);
                 let rooted = !after_sep
@@ -140,7 +140,7 @@ fn scan_tokens(stream: TokenStream, idents: &[String], out: &mut Vec<(usize, Str
                             j += 3;
                             break;
                         }
-                        // `solidcore::<T>` and the like: the path ends here.
+                        // `tanitcore::<T>` and the like: the path ends here.
                         _ => break,
                     }
                 }
@@ -313,40 +313,40 @@ mod tests {
 
     #[test]
     fn use_trees_count_each_leaf() {
-        let src = "use solidcore::blend::fillet_executive::p3::{ErrorInfo, FitKind, NoRoomReason};\n\
-                   use solidcore::eval::{plan::basis::{basis_derivatives, local_basis}, self};\n\
-                   use solidcore::geom::*;";
+        let src = "use tanitcore::blend::fillet_executive::p3::{ErrorInfo, FitKind, NoRoomReason};\n\
+                   use tanitcore::eval::{plan::basis::{basis_derivatives, local_basis}, self};\n\
+                   use tanitcore::geom::*;";
         assert_eq!(
             paths(src),
             [
-                "solidcore::blend::fillet_executive::p3::ErrorInfo",
-                "solidcore::blend::fillet_executive::p3::FitKind",
-                "solidcore::blend::fillet_executive::p3::NoRoomReason",
-                "solidcore::eval::plan::basis::basis_derivatives",
-                "solidcore::eval::plan::basis::local_basis",
-                "solidcore::eval",
-                "solidcore::geom::*",
+                "tanitcore::blend::fillet_executive::p3::ErrorInfo",
+                "tanitcore::blend::fillet_executive::p3::FitKind",
+                "tanitcore::blend::fillet_executive::p3::NoRoomReason",
+                "tanitcore::eval::plan::basis::basis_derivatives",
+                "tanitcore::eval::plan::basis::local_basis",
+                "tanitcore::eval",
+                "tanitcore::geom::*",
             ]
         );
     }
 
     #[test]
     fn expression_type_and_macro_paths_count() {
-        let src = "fn f(x: solidcore::Body) -> solidcore::topo::Face {\n\
-                   let y = ::solidcore::eval::point(&x);\n\
-                   assert!(solidcore::check::valid(&y));\n\
-                   solidcore::topo::Face { id: 1 }\n}";
+        let src = "fn f(x: tanitcore::Body) -> tanitcore::topo::Face {\n\
+                   let y = ::tanitcore::eval::point(&x);\n\
+                   assert!(tanitcore::check::valid(&y));\n\
+                   tanitcore::topo::Face { id: 1 }\n}";
         assert_eq!(
             paths(src),
-            ["solidcore::Body", "solidcore::topo::Face", "solidcore::eval::point", "solidcore::check::valid", "solidcore::topo::Face"]
+            ["tanitcore::Body", "tanitcore::topo::Face", "tanitcore::eval::point", "tanitcore::check::valid", "tanitcore::topo::Face"]
         );
     }
 
     #[test]
     fn public_crates_comments_strings_and_other_modules_do_not_count() {
         let src = "use solidcore_ops::Order;\nuse solidcore_tess::{a, b};\n\
-                   // solidcore::eval::plan in a comment\n/// docs: solidcore::x\n\
-                   const S: &str = \"solidcore::eval\";\nuse crate::solidcore::local;\nlet solidcore = 1;\n\
+                   // tanitcore::eval::plan in a comment\n/// docs: tanitcore::x\n\
+                   const S: &str = \"tanitcore::eval\";\nuse crate::tanitcore::local;\nlet solidcore = 1;\n\
                    solidcore_paths::scan(); use super::solidcore_extra::X;";
         assert!(paths(src).is_empty(), "{:?}", paths(src));
     }
@@ -355,15 +355,15 @@ mod tests {
     fn non_public_solidcore_crates_and_crate_aliases_count() {
         let src = "use solidcore_convert::Order;\nuse solidcore as kernel;\nextern crate solidcore;";
         assert_eq!(paths(src), ["solidcore_convert::Order", "solidcore", "solidcore"]);
-        assert_eq!(paths("use ::solidcore::eval::Foo;\nfn f() -> impl ::solidcore::T { x }"), ["solidcore::eval::Foo", "solidcore::T"]);
+        assert_eq!(paths("use ::tanitcore::eval::Foo;\nfn f() -> impl ::tanitcore::T { x }"), ["tanitcore::eval::Foo", "tanitcore::T"]);
     }
 
     #[test]
     fn public_list_may_name_a_module() {
         let mut p = public();
-        p.push("solidcore::api".to_owned());
-        let got = file_paths("use solidcore::api::{A, b::C}; use solidcore::apis::D;", &idents(), &p).unwrap();
-        assert_eq!(got, [(1, "solidcore::apis::D".to_owned())]);
+        p.push("tanitcore::api".to_owned());
+        let got = file_paths("use tanitcore::api::{A, b::C}; use tanitcore::apis::D;", &idents(), &p).unwrap();
+        assert_eq!(got, [(1, "tanitcore::apis::D".to_owned())]);
     }
 
     fn counts_of(pairs: &[(&str, usize)]) -> BTreeMap<String, usize> {

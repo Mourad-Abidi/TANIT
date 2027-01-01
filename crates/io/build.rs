@@ -71,12 +71,12 @@ pub(crate) const EVALUATION_CRATES: &[&str] = &[
 /// The other files the saved model depends on, relative to the workspace root.
 pub(crate) const EVALUATION_FILES: &[&str] = &["crates/io/build.rs", "crates/io/src/design/native_cache.rs", ".cargo/config.toml"];
 /// The committed trees whose every file computes models, hashed as one tree id each: the vendored
-/// kernel, so any change under `solidcore/` invalidates the models the old kernel computed.
-pub(crate) const EVALUATION_TREES: &[&str] = &["solidcore"];
+/// kernel, so any change under `tanitcore/` invalidates the models the old kernel computed.
+pub(crate) const EVALUATION_TREES: &[&str] = &["tanitcore"];
 /// What under `vendor/` does not compute models: notes, and the interface's renderer. The kernel is
-/// not under `vendor/`; it is `solidcore/`, in [`EVALUATION_TREES`].
+/// not under `vendor/`; it is `tanitcore/`, in [`EVALUATION_TREES`].
 pub(crate) const VENDOR_OUTSIDE: &[&str] = &["README.md", "egui-wgpu"];
-/// What under `solidcore/` is not compiled into the kernel: the site, its plans and reports, its
+/// What under `tanitcore/` is not compiled into the kernel: the site, its plans and reports, its
 /// fixtures and the tests and goldens that read them, and the rest of its repository's own files.
 /// A commit there computes the same model, so it does not invalidate a cache. Matched against the
 /// path's first segment, or as a directory anywhere in it ([`DIRECTORY_OUTSIDE`]).
@@ -338,8 +338,8 @@ pub(crate) fn watched(root: &Path) -> Vec<String> {
     }
     paths.extend(EVALUATION_FILES.iter().map(|f| (*f).to_string()));
 
-    let solidcore_crates = root.join("solidcore/crates");
-    if let Some(crates) = sorted_dir(&solidcore_crates) {
+    let tanitcore_crates = root.join("tanitcore/crates");
+    if let Some(crates) = sorted_dir(&tanitcore_crates) {
         let mut added = false;
         for (krate, krate_path) in crates {
             if krate.starts_with('.') || DIRECTORY_OUTSIDE.contains(&krate.as_str()) {
@@ -348,20 +348,20 @@ pub(crate) fn watched(root: &Path) -> Vec<String> {
             if let Some(sub_entries) = sorted_dir(&krate_path) {
                 for (name, _) in sub_entries {
                     if !name.starts_with('.') && !DIRECTORY_OUTSIDE.contains(&name.as_str()) {
-                        paths.push(format!("solidcore/crates/{krate}/{name}"));
+                        paths.push(format!("tanitcore/crates/{krate}/{name}"));
                         added = true;
                     }
                 }
             }
         }
         if !added {
-            paths.push("solidcore/crates".into());
+            paths.push("tanitcore/crates".into());
         }
     } else {
-        paths.push("solidcore/crates".into());
+        paths.push("tanitcore/crates".into());
     }
 
-    paths.extend(["solidcore/Cargo.toml", "solidcore/Cargo.lock", "vendor", "Cargo.lock", "Cargo.toml"].map(String::from));
+    paths.extend(["tanitcore/Cargo.toml", "tanitcore/Cargo.lock", "vendor", "Cargo.lock", "Cargo.toml"].map(String::from));
     paths.sort();
     paths.dedup();
     paths

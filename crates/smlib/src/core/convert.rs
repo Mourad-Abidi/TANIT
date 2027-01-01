@@ -28,38 +28,38 @@ use cad_geom::det::DetMath;
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use solidcore::curve::curve::p1::ApproximateCurveOptions;
-use solidcore::curve::curve::{Curve, CurveKind};
-use solidcore::curve::ellipse::{Ellipse, EllipseOptions};
-use solidcore::curve::line::Line;
-use solidcore::geom::attribute::{AttributeStore, ObjectKey};
-use solidcore::geom::axis2_placement::Axis2Placement;
-use solidcore::geom::extent1d::Extent1d;
-use solidcore::geom::extent2d::Extent2d;
-use solidcore::geom::object::ObjectRef;
-use solidcore::geom::tol::approx_tol3d;
-use solidcore::nurbs::b_spline_curve::{BSplineCurve, BSplineCurveForm, CanonicalData, KnotType};
-use solidcore::nurbs::b_spline_surface::{BSplineSurface, BSplineSurfaceForm, CanonicalSurfaceData};
-use solidcore::nurbs::crv_basic::Curve as NurbCurve;
-use solidcore::nurbs::math::{CPoint, NOW, NOZ};
-use solidcore::nurbs::srf_basic::Surface as NurbSurface;
-use solidcore::query::brep::{BoundingBoxOptions, calculate_bounding_box};
-use solidcore::surface::ball_patch::BallPatch;
-use solidcore::surface::cone::Cone;
-use solidcore::surface::plane::Plane;
-use solidcore::surface::sphere::Sphere;
-use solidcore::surface::surface::{Surface, SurfaceKind};
-use solidcore::surface::torus::{Torus, TorusOptions};
-use solidcore::topology::brep::p1 as bl;
-use solidcore::topology::brep::p10::{HEALER_VERSION, MakeTopologyOptions, TopologyEnv, make_topology_from_data};
-use solidcore::topology::brep_data::{
+use tanitcore::curve::curve::p1::ApproximateCurveOptions;
+use tanitcore::curve::curve::{Curve, CurveKind};
+use tanitcore::curve::ellipse::{Ellipse, EllipseOptions};
+use tanitcore::curve::line::Line;
+use tanitcore::geom::attribute::{AttributeStore, ObjectKey};
+use tanitcore::geom::axis2_placement::Axis2Placement;
+use tanitcore::geom::extent1d::Extent1d;
+use tanitcore::geom::extent2d::Extent2d;
+use tanitcore::geom::object::ObjectRef;
+use tanitcore::geom::tol::approx_tol3d;
+use tanitcore::nurbs::b_spline_curve::{BSplineCurve, BSplineCurveForm, CanonicalData, KnotType};
+use tanitcore::nurbs::b_spline_surface::{BSplineSurface, BSplineSurfaceForm, CanonicalSurfaceData};
+use tanitcore::nurbs::crv_basic::Curve as NurbCurve;
+use tanitcore::nurbs::math::{CPoint, NOW, NOZ};
+use tanitcore::nurbs::srf_basic::Surface as NurbSurface;
+use tanitcore::query::brep::{BoundingBoxOptions, calculate_bounding_box};
+use tanitcore::surface::ball_patch::BallPatch;
+use tanitcore::surface::cone::Cone;
+use tanitcore::surface::plane::Plane;
+use tanitcore::surface::sphere::Sphere;
+use tanitcore::surface::surface::{Surface, SurfaceKind};
+use tanitcore::surface::torus::{Torus, TorusOptions};
+use tanitcore::topology::brep::p1 as bl;
+use tanitcore::topology::brep::p10::{HEALER_VERSION, MakeTopologyOptions, TopologyEnv, make_topology_from_data};
+use tanitcore::topology::brep_data::{
     BrepData, DataSourceType, EdgeData, EuData, FaceData, FaceuseData, Keyed, LoopData, NO_OBJECT, RegionData, ShellData, UNDEF_ULONG, UNSURE,
     VertexData,
 };
-use solidcore::topology::brep_data_write::FromBrepEnv;
-use solidcore::topology::topology::NotifyRecords;
-use solidcore::topology::{Brep, EdgeId, EdgeuseId, FaceId, ShellId, VertexId, edge, shell, vertex};
-use solidcore::{EntityRef, Kernel, Point2, Point3, SolidError, Vec3};
+use tanitcore::topology::brep_data_write::FromBrepEnv;
+use tanitcore::topology::topology::NotifyRecords;
+use tanitcore::topology::{Brep, EdgeId, EdgeuseId, FaceId, ShellId, VertexId, edge, shell, vertex};
+use tanitcore::{EntityRef, Kernel, Point2, Point3, SolidError, Vec3};
 use solidcore_ops::face_surface::AnalyticSupport;
 use solidcore_ops::pcurve::drop_unsupported_knots;
 use solidcore_record::brep::approximation_tolerance;
@@ -289,7 +289,7 @@ pub(crate) fn to_arrays(body: &Body) -> Result<Arrays> {
 
 /// [`to_arrays`] of a body made to read a file's trims from: the trims it builds raise their
 /// edges by upstream's sampled distance, not a proved one, through
-/// [`solidcore::Kernel::with_sampled_trim_raise`], which restores the proved raise after the
+/// [`tanitcore::Kernel::with_sampled_trim_raise`], which restores the proved raise after the
 /// call: proving every trim of every face a file translates cost many times the translation.
 /// The body is a sheet made only for this call ([`crate::pcurves`]), so the token over this
 /// thread's work stops it ([`with_own_body`]): a work limit there stops a trim whose edge never
@@ -724,7 +724,7 @@ fn write_edge_curve(k: &Kernel, o: &mut Out, ids: &EdgeIds, e: &EdgeExport, c: O
 
 /// `SmFace::GetTolerance`: the face's own zone tolerance.
 fn face_tolerance(b: &Brep, f: FaceId) -> Result<f64> {
-    solidcore::topology::face::p2::tolerance(b, f).map_err(sc("SmFace::GetTolerance"))
+    tanitcore::topology::face::p2::tolerance(b, f).map_err(sc("SmFace::GetTolerance"))
 }
 
 /// `ZoneTolWithFaces`: `own` or, where larger, the B-rep's tolerance or that of a face round it.
@@ -850,7 +850,7 @@ pub(crate) fn key_of(e: EntityRef) -> ObjectRef {
 /// vertices and point-shell vertices, edgeuses and wire edgeuses are split apart, every index
 /// compacted for the split.
 fn flat_from_brep(k: &mut Kernel, b: &mut Brep) -> Result<Arrays> {
-    solidcore::topology::brep::create_missing_uv_trim_curves(k, b).map_err(sc("GetOrCreateUVTrimCurve"))?;
+    tanitcore::topology::brep::create_missing_uv_trim_curves(k, b).map_err(sc("GetOrCreateUVTrimCurve"))?;
     let b: &Brep = b;
 
     // the BrepData; its records keep the B-rep's lists' order
@@ -2378,7 +2378,7 @@ fn flat_to_brep_data(k: &Kernel, f: &In<'_>, s: &Shape) -> Result<BrepData> {
         ObjectKey(next_key - 1)
     };
     let (n_edges, n_wire, n_point) = (s.edges as u64, s.wire_edges as u64, s.point_shells as u64);
-    let undefined = |t: &mut solidcore::topology::brep_data::TopologyData| {
+    let undefined = |t: &mut tanitcore::topology::brep_data::TopologyData| {
         t.flags = 0;
         t.user_index1 = 0;
         t.user_index2 = 0;
@@ -2845,7 +2845,7 @@ thread_local! {
 /// solidcore errors the C++ has no counterpart for (a call without a port, a dangling id) refuse
 /// the conversion, as does a body needing more than [`MAX_CONTAINMENT_TESTS`] containment tests.
 fn put_enclosing_shells_first(k: &mut Kernel, b: &mut Brep) -> Result<bool> {
-    use solidcore::query::face::p1::calculate_shell_bounding_box;
+    use tanitcore::query::face::p1::calculate_shell_bounding_box;
     let infinite = b.infinite_region();
     let mut tests = 0usize;
     let mut proven = true;

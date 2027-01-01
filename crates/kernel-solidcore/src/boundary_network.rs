@@ -38,7 +38,7 @@ pub use tanit_kernel_api::op_values::{MAX_CHAIN_CURVES, MAX_EDGE_PICKS};
 // kernel-api repeats solidcore's number; the two must agree.
 const _: () = assert!(MAX_NETWORK_CURVES == ops_net::MAX_BOUNDARY_CURVES);
 /// The smallest and largest tangent strength of a G1 or G2 curve: kernel-api's, so every build
-/// names them (the kernel's, `solidcore::nurbs::network::{MIN_STRENGTH, MAX_STRENGTH}`).
+/// names them (the kernel's, `tanitcore::nurbs::network::{MIN_STRENGTH, MAX_STRENGTH}`).
 pub use tanit_kernel_api::op_values::{MAX_TANGENT_STRENGTH, MIN_TANGENT_STRENGTH};
 // kernel-api repeats solidcore's numbers; they must agree.
 const _: () = assert!(MIN_TANGENT_STRENGTH.to_bits() == ops_net::MIN_STRENGTH.to_bits());

@@ -150,14 +150,14 @@ fn hostile_arrays_are_refused() {
 /// `MakeNurb`.
 #[test]
 fn a_parabola_gives_its_nurb_or_says_it_cannot() {
-    use solidcore::curve::curve::Curve;
-    use solidcore::curve::parabola::Parabola;
-    use solidcore::geom::extent1d::Extent1d;
-    use solidcore::geom::vector3d::{Point3, Vec3};
+    use tanitcore::curve::curve::Curve;
+    use tanitcore::curve::parabola::Parabola;
+    use tanitcore::geom::extent1d::Extent1d;
+    use tanitcore::geom::vector3d::{Point3, Vec3};
     let (x, y) = (Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0));
     let part = |lo: f64, hi: f64| -> crate::Result<bool> {
         let c = Curve::from(Parabola::new(Point3::new(0.0, 0.0, 0.0), x, y, Extent1d::from_min_max(lo, hi), 1.0, 3));
-        let k = solidcore::kernel::Kernel::default();
+        let k = tanitcore::kernel::Kernel::default();
         Ok(super::convert::bspline_curve_part(&k, &c)?.is_some_and(|b| b.gw_nurb().is_some()))
     };
     assert_eq!(part(-1.0, 1.0), Ok(true));
@@ -320,7 +320,7 @@ fn shells_listed_inner_first_import_outer_first() {
 /// found from the points, differ from the rebuilt ones by rounding of the coordinates' size, not of 1.
 #[test]
 fn nurbs_weights_far_from_the_origin_compare_within_their_rounding() {
-    use solidcore::Vec3 as P;
+    use tanitcore::Vec3 as P;
     let cv = [
         197.06,
         33.35,
@@ -596,7 +596,7 @@ fn offset_stand_ins(body: &Body) -> Vec<StandIn> {
             for a in 0..=60 {
                 for c in 0..=60 {
                     let at = |lo: f64, hi: f64, n: i32| lo + (hi - lo) * f64::from(n) / 60.0;
-                    let uv = solidcore::Point2::new(at(d.u_min(), d.u_max(), a), at(d.v_min(), d.v_max(), c));
+                    let uv = tanitcore::Point2::new(at(d.u_min(), d.u_max(), a), at(d.v_min(), d.v_max(), c));
                     grid.push((uv, s.evaluate_point(k, uv)?));
                 }
             }
@@ -656,10 +656,10 @@ fn an_offset_face_is_written_within_the_tolerance_its_record_states() {
     // results merged)
     let shelled = Body::from_kernel(
         super::run("shell_brep", |k| {
-            use solidcore::offset::offset_executive::p2::{OffsetOptions, ShellOptions};
+            use tanitcore::offset::offset_executive::p2::{OffsetOptions, ShellOptions};
             let offset = OffsetOptions { distance: -0.2, extend_convex_edges: true, merge_results: true };
             let options = ShellOptions { offset, create_offset_solid: true, merge_sheet_side_walls: true };
-            solidcore::offset::thin_features::shell_brep(k, &fin.kernel(), options, &[])
+            tanitcore::offset::thin_features::shell_brep(k, &fin.kernel(), options, &[])
         })
         .unwrap(),
     );

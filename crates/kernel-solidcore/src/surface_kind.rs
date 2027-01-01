@@ -324,7 +324,7 @@ fn find_torus(eval: &RecordSurfaceEval, u0: f64, u1: f64, v0: f64, v1: f64, tol:
 pub(crate) fn surface_of(b: &Brep, face: usize) -> Option<FaceSurface> {
     if let Surface::Blend { definition } = &b.faces.get(face)?.surface {
         // Only a round of the exact circle class is ever a torus
-        // (`solidcore::surface::face_evaluation::circle_round_torus`). Any other blend has no
+        // (`tanitcore::surface::face_evaluation::circle_round_torus`). Any other blend has no
         // analytic surface, and building it only to say so proves its net against its definition
         // again, seconds of work for a complex fillet (#30787).
         if !matches!(definition.as_ref(), BlendDefinition::ExactRound(round) if round.class == ExactClassRecord::Circle) {

@@ -54,7 +54,7 @@ pub fn smlib_dump_dir(dir: Option<&std::path::Path>) {
 }
 
 /// The construction paths the blends tried since the last call, as JSON Lines
-/// (`solidcore::attempts`; empty unless the feature `solidcore-attempts` is on), and a fresh log.
+/// (`tanitcore::attempts`; empty unless the feature `solidcore-attempts` is on), and a fresh log.
 #[must_use]
 pub fn blend_attempts_jsonl() -> String {
     solidcore_ops::attempts::take_jsonl()

@@ -538,7 +538,7 @@ bottom to top: `solidcore-numerics`, `solidcore-base`, `solidcore-geom`, `solidc
 `solidcore-geometry`, `solidcore-intersect` and `solidcore-brep`. `solidcore-sweep`,
 `solidcore-blend` and `solidcore-offset` are cut already. Each cut moves code and changes no
 logic, and its gate is the corpus identical. The `solidcore` facade stays and re-exports them all,
-so `solidcore::<module>::...` paths keep working for anyone who wants one crate.
+so `tanitcore::<module>::...` paths keep working for anyone who wants one crate.
 
 **Who may name which crate.**
 
@@ -1394,14 +1394,14 @@ already exists on main. Where a needed entry point is missing, it is first added
 | `stop.rs`, `lib.rs` | `CancelToken`, `SolidError` (crash test) | `ops::cancel`, `ops::session` (exist) |
 | `*_tests.rs` | `FilletSession`, `boolean_difference/merge`, `create_box/plane/rectangle/line_segment`, `trim_surface_with_3d_curves`, `create_linear_sweep`, `brep_area`, `merge_brep`, `new_brep`, `copy_faces`, `points_in_face` | tests move with their code into the adapter and call ops; the kernel-level ones move to solidcore's own tests |
 
-#### `crates/geom`: the seam into `solidcore::eval::plan`
+#### `crates/geom`: the seam into `tanitcore::eval::plan`
 
 | geom file:function | Item | Plan |
 |---|---|---|
 | `bspline.rs` (top-level `pub use`) | `eval::plan::basis::{Side, basis_derivatives, binomial, local_basis, local_basis_array}` | **Add** `solidcore-ops` curve-evaluation entry points (B-spline point and derivatives at a parameter; the kernel computes, ops sequences) in a solidcore pull request. geom's B-spline evaluation then moves into the adapter, and its callers (sketch, doc) call it through `crates/kernel`. This is RFC 0003 item 1.8. |
 | `bspline.rs:interpolate`, `bspline.rs:eval` | `eval::plan::{span_of, basis_ders}` | as above |
-| `lib.rs` `mod tess` | `pub use solidcore::eval::plan::*` (`EvalCurve`, `EvalSurface`, `uv`, …) | the plan types are `solidcore-tess`'s display plan. Their users take them from the adapter's re-export, or, in the shared display crates, from `solidcore-tess` under the display exception (§13, question 2) |
-| `lib.rs` `tess::partials`, `to_kernel`, `from_kernel(3)` | `MAX_PARTIAL_ORDER`, `orders`, `trig_derivative`, `Partials`, `solidcore::Vec3` | move into the adapter with the evaluator |
+| `lib.rs` `mod tess` | `pub use tanitcore::eval::plan::*` (`EvalCurve`, `EvalSurface`, `uv`, …) | the plan types are `solidcore-tess`'s display plan. Their users take them from the adapter's re-export, or, in the shared display crates, from `solidcore-tess` under the display exception (§13, question 2) |
+| `lib.rs` `tess::partials`, `to_kernel`, `from_kernel(3)` | `MAX_PARTIAL_ORDER`, `orders`, `trig_derivative`, `Partials`, `tanitcore::Vec3` | move into the adapter with the evaluator |
 
 Through geom's `tess` re-export, these reach the plan evaluator: kernel `blend.rs:curve_derivative`,
 `bridge.rs:station`, `splitface.rs` (`tess::uv::Starts`), and tests in kernel, gpu, doc and

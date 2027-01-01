@@ -700,14 +700,14 @@ fn rounds_turning_round_a_boss_edge_mitred_or_swept() {
     // solidcore's tori, and the record's kinds of surface: its torus is a ring torus, so a horn
     // torus's face there is its exact rational form.
     let measured = |b: &Body| {
-        use solidcore::surface::surface::p2::SurfaceKind;
+        use tanitcore::surface::surface::p2::SurfaceKind;
         let (rec, _) = native(&to_arrays(b).unwrap()).unwrap();
         rec.validate().unwrap();
         let mut tori = Vec::new();
         {
             let g = b.kernel();
-            for f in solidcore::query::api_queries::get_faces(&g).unwrap() {
-                if let Some(s) = solidcore::topology::face::p2::surface(&g, f).unwrap()
+            for f in tanitcore::query::api_queries::get_faces(&g).unwrap() {
+                if let Some(s) = tanitcore::topology::face::p2::surface(&g, f).unwrap()
                     && let SurfaceKind::Torus(t) = s.kind()
                 {
                     tori.push((t.major_radius(), t.minor_radius()));
@@ -749,12 +749,12 @@ fn rounds_turning_round_a_boss_edge_mitred_or_swept() {
 /// at z = 10, and each piece keeps its edge's attribute (`Behavior::Copy`), as on the fork.
 #[test]
 fn an_edge_tag_crosses_a_cliff_overflow() {
-    use solidcore::blend::fillet_executive::session::FilletSession;
-    use solidcore::boolean::api_brep::boolean_difference;
-    use solidcore::geom::attribute::{Attribute, Behavior};
-    use solidcore::primitive::api_primitives::create_box;
-    use solidcore::topology::{Brep, EdgeId, edge, vertex};
-    use solidcore::{EntityRef, Kernel, Point3};
+    use tanitcore::blend::fillet_executive::session::FilletSession;
+    use tanitcore::boolean::api_brep::boolean_difference;
+    use tanitcore::geom::attribute::{Attribute, Behavior};
+    use tanitcore::primitive::api_primitives::create_box;
+    use tanitcore::topology::{Brep, EdgeId, edge, vertex};
+    use tanitcore::{EntityRef, Kernel, Point3};
     fn between(b: &Brep, a: Point3, q: Point3) -> Option<EdgeId> {
         b.edges().ids().find(|&e| {
             let (s, t) = edge::start_end_vertices(b, e).unwrap();
@@ -793,11 +793,11 @@ fn an_edge_tag_crosses_a_cliff_overflow() {
 /// Failure (solidcore#1981).
 #[test]
 fn pocket_chamfer_on_a_boolean_body() {
-    use solidcore::blend::fillet_executive::session::FilletSession;
-    use solidcore::boolean::api_brep::boolean_difference;
-    use solidcore::primitive::api_primitives::create_box;
-    use solidcore::topology::{EdgeId, edge, vertex};
-    use solidcore::{Kernel, Point3};
+    use tanitcore::blend::fillet_executive::session::FilletSession;
+    use tanitcore::boolean::api_brep::boolean_difference;
+    use tanitcore::primitive::api_primitives::create_box;
+    use tanitcore::topology::{EdgeId, edge, vertex};
+    use tanitcore::{Kernel, Point3};
     let p = Point3::new;
     let mut k = Kernel::default();
     k.fixes.fillet_trace_reaches_rails = true;

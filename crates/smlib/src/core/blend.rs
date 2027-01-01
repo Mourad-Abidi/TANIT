@@ -15,8 +15,8 @@
 //! The statuses below ([`status`]) are what the operation families still on the kernel crate
 //! share (tangency-labs/solidcore#3304).
 
-use solidcore::SolidError;
-use solidcore::blend::fillet_corner::p3::MIXED_CORNER_RAILS_CROSS;
+use tanitcore::SolidError;
+use tanitcore::blend::fillet_corner::p3::MIXED_CORNER_RAILS_CROSS;
 
 use super::Body;
 use crate::{Blend, ChamferSecond, Error, Hole, HoleEdge, MAX_POINTS, Result, Turn};
@@ -756,8 +756,8 @@ mod tests {
     /// replaced did; a cancellation or unported call a B-spline method passes through is not one.
     #[test]
     fn b_spline_failures_pass_on_as_their_status() {
-        use solidcore::error::Failure;
-        use solidcore::error::nurbs::{BSplineFailure, NurbsFailure};
+        use tanitcore::error::Failure;
+        use tanitcore::error::nurbs::{BSplineFailure, NurbsFailure};
         let op = "nurbs::b_spline_surface::p2::BSplineSurface::split_at";
         let failed = |b| Failure::new(op, NurbsFailure::BSpline(b)).into_error();
         assert!(matches!(status(failed(BSplineFailure::NoNurbsForm)), Error::Status(1001)));
@@ -771,8 +771,8 @@ mod tests {
     /// did; a railed loft's refusal, which replaced no status, keeps passing on as solidcore's text.
     #[test]
     fn sweep_failures_pass_on_as_their_status() {
-        use solidcore::error::Failure;
-        use solidcore::error::sweep::SweepFailure;
+        use tanitcore::error::Failure;
+        use tanitcore::error::sweep::SweepFailure;
         let sweep = |w| Failure::new("sweep::topology_sweep", w).into_error();
         assert!(matches!(status(sweep(SweepFailure::FaceAlreadySwept)), Error::Status(1001)));
         assert!(matches!(status(sweep(SweepFailure::NullTarget)), Error::Status(1006)));
@@ -786,8 +786,8 @@ mod tests {
     /// text.
     #[test]
     fn curve_failures_pass_on_as_their_status() {
-        use solidcore::error::Failure;
-        use solidcore::error::curve::CurveFailure;
+        use tanitcore::error::Failure;
+        use tanitcore::error::curve::CurveFailure;
         let curve = |c| Failure::new("curve::curve::p2::Curve::create_by_split_curve", c).into_error();
         assert!(matches!(status(curve(CurveFailure::Failed("the split parameter is at the curve's end"))), Error::Status(1001)));
         assert!(matches!(status(curve(CurveFailure::Missing("the curve's cache"))), Error::Status(1006)));
@@ -812,8 +812,8 @@ mod tests {
     /// A query's failure passes on as the status it replaced, as the `Upstream` it replaced did.
     #[test]
     fn query_failures_pass_on_as_their_status() {
-        use solidcore::error::Failure;
-        use solidcore::error::query::QueryFailure;
+        use tanitcore::error::Failure;
+        use tanitcore::error::query::QueryFailure;
         let query = |q| Failure::new("query::edge", q).into_error();
         assert!(matches!(status(query(QueryFailure::Failed("the region has no shells"))), Error::Status(1001)));
         assert!(matches!(status(query(QueryFailure::Missing("the face's surface"))), Error::Status(1006)));
@@ -824,15 +824,15 @@ mod tests {
     /// replaced did, whether or not it names an entity.
     #[test]
     fn topology_failures_pass_on_as_their_status() {
-        use solidcore::error::Failure;
-        use solidcore::error::topology::TopologyFailure;
+        use tanitcore::error::Failure;
+        use tanitcore::error::topology::TopologyFailure;
         let topology = |t| Failure::new("topology::edge", t).into_error();
         assert!(matches!(status(topology(TopologyFailure::Failed("the loop does not close"))), Error::Status(1001)));
         assert!(matches!(status(topology(TopologyFailure::Missing("the edge's curve"))), Error::Status(1006)));
         assert!(matches!(status(topology(TopologyFailure::InvalidValue("a zero normal"))), Error::Status(1007)));
         assert!(matches!(status(topology(TopologyFailure::Inconsistent("two outer loops"))), Error::Status(1005)));
         let at = Failure::new("topology::vertexuse", TopologyFailure::Failed("x"))
-            .at(solidcore::EntityRef::Vertex(solidcore::topology::VertexId::from_index(2)))
+            .at(tanitcore::EntityRef::Vertex(tanitcore::topology::VertexId::from_index(2)))
             .into_error();
         assert!(matches!(status(at), Error::Status(1001)));
     }
@@ -841,8 +841,8 @@ mod tests {
     /// replaced did.
     #[test]
     fn surface_failures_pass_on_as_their_status() {
-        use solidcore::error::Failure;
-        use solidcore::error::surface::SurfaceFailure;
+        use tanitcore::error::Failure;
+        use tanitcore::error::surface::SurfaceFailure;
         let surface = |s| Failure::new("surface::surface::p2::Surface::step_inversion", s).into_error();
         assert!(matches!(status(surface(SurfaceFailure::Failed("the point is not on the generator"))), Error::Status(1001)));
         assert!(matches!(status(surface(SurfaceFailure::Missing("the surface's cache"))), Error::Status(1006)));
@@ -868,18 +868,18 @@ mod tests {
     /// status.
     #[test]
     fn offset_failures_pass_on_as_their_status() {
-        use solidcore::error::Failure;
-        use solidcore::error::offset::OffsetFailure;
+        use tanitcore::error::Failure;
+        use tanitcore::error::offset::OffsetFailure;
         let offset = |o| Failure::new("offset::offset_executive::crossing_loops", o).into_error();
         assert!(matches!(status(offset(OffsetFailure::Failed("x"))), Error::Status(1001)));
         assert!(matches!(status(offset(OffsetFailure::Missing("the face's surface"))), Error::Status(1006)));
         assert!(matches!(status(offset(OffsetFailure::InvalidValue("x"))), Error::Status(1007)));
         assert!(matches!(status(offset(OffsetFailure::Inconsistent("x"))), Error::Status(1005)));
         let at = Failure::new("offset::draft", OffsetFailure::InvalidValue("the face has no surface or no outer face use"))
-            .at(solidcore::EntityRef::Face(solidcore::topology::FaceId::from_index(2)))
+            .at(tanitcore::EntityRef::Face(tanitcore::topology::FaceId::from_index(2)))
             .into_error();
         assert!(matches!(status(at), Error::Status(1007)));
-        let folds = offset(OffsetFailure::Folds { face: solidcore::topology::FaceId::from_index(1), distance: 2.0, largest: 1.0, at: None });
+        let folds = offset(OffsetFailure::Folds { face: tanitcore::topology::FaceId::from_index(1), distance: 2.0, largest: 1.0, at: None });
         assert!(!matches!(status(folds), Error::Status(_)));
     }
 
@@ -888,10 +888,10 @@ mod tests {
     /// refusals with kinds of their own keep their errors.
     #[test]
     fn offset_refusals_pass_on_as_ops_refusals() {
-        use solidcore::error::Failure;
-        use solidcore::error::offset::{LoopCrossing, OffsetFailure};
+        use tanitcore::error::Failure;
+        use tanitcore::error::offset::{LoopCrossing, OffsetFailure};
         use solidcore_ops::{Error as Ops, OffsetRefusal};
-        let face = solidcore::topology::FaceId::from_index(3);
+        let face = tanitcore::topology::FaceId::from_index(3);
         let offset = |o| Failure::new("offset::offset_executive::crossing_loops", o).into_error();
         let refused = |why| Error::Refused(Ops::OffsetRefused { face: None, why });
         assert_eq!(
@@ -919,8 +919,8 @@ mod tests {
     /// ([`Error::BlendFailed`]): a bare status names no cause the user or a report can act on.
     #[test]
     fn blend_failures_pass_on_as_their_status_with_their_reason() {
-        use solidcore::error::Failure;
-        use solidcore::error::blend::BlendFailure;
+        use tanitcore::error::Failure;
+        use tanitcore::error::blend::BlendFailure;
         let blend = |b| Failure::new("blend::feature_executive", b).into_error();
         // the status and the reason the failure carries, and its class (the kernel's own)
         let carried = |e: Error| match e {
@@ -942,7 +942,7 @@ mod tests {
             assert_eq!((status, phrase.as_str(), class), (want_status, want_phrase.as_str(), failure.class()), "{failure:?}");
         }
         let at = Failure::new("blend::fillet_executive::p3", BlendFailure::Failed("x"))
-            .at(solidcore::EntityRef::Edge(solidcore::topology::EdgeId::from_index(2)))
+            .at(tanitcore::EntityRef::Edge(tanitcore::topology::EdgeId::from_index(2)))
             .into_error();
         assert_eq!(carried(status(at)).0, 1001);
         // the trim of a blend whose faces leak past its rails, as the message says it

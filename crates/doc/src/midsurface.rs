@@ -1257,7 +1257,7 @@ fn met_share(w: &OffsetWall) -> f64 {
 }
 
 /// The pair the kernel's reading `w` of two faces gives (module docs of
-/// `solidcore::query::offset_wall`): a wall where points of both faces met the other, built
+/// `tanitcore::query::offset_wall`): a wall where points of both faces met the other, built
 /// when every point read met, their holes match, nothing lies between them, and one face is
 /// proved the other's offset within twice the wall's tolerance. Its sheet is then one face offset
 /// halfway into the material, as a round wall's is, within the tolerance of the true mid-surface.

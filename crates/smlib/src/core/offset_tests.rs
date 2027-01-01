@@ -9,13 +9,13 @@ use std::f64::consts::PI;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use solidcore::curve::curve::Curve;
-use solidcore::curve::ellipse::Ellipse;
-use solidcore::geom::axis2_placement::Axis2Placement;
-use solidcore::geom::extent1d::Extent1d;
-use solidcore::geom::vector3d::Vec3;
-use solidcore::primitive::api_curves::create_line_segment;
-use solidcore::sweep::api_brep::create_linear_sweep;
+use tanitcore::curve::curve::Curve;
+use tanitcore::curve::ellipse::Ellipse;
+use tanitcore::geom::axis2_placement::Axis2Placement;
+use tanitcore::geom::extent1d::Extent1d;
+use tanitcore::geom::vector3d::Vec3;
+use tanitcore::primitive::api_curves::create_line_segment;
+use tanitcore::sweep::api_brep::create_linear_sweep;
 
 use super::offset::{draft, offset_faces, offset_sheet, offset_solid, refused, shell, thicken};
 use super::{Body, area, bounds, counts, make_box, make_cylinder, make_sphere, run, to_arrays, volume};
@@ -637,18 +637,18 @@ fn the_body_stays_as_it_was() {
 
 /// The distance from `p` to each face of `b` (`SmApiFaceClosestPoint`), under `identity`.
 fn face_distances(
-    k: &mut solidcore::kernel::Kernel,
-    b: &mut solidcore::topology::Brep,
-    identity: &solidcore::query::brep::BrepIdentity<'_>,
+    k: &mut tanitcore::kernel::Kernel,
+    b: &mut tanitcore::topology::Brep,
+    identity: &tanitcore::query::brep::BrepIdentity<'_>,
     p: Vec3,
-) -> solidcore::Result<Vec<(f64, Vec3)>> {
-    use solidcore::geom::object::Shape as Sh;
-    use solidcore::query::api_queries::face_closest_point_in_shape;
-    use solidcore::query::brep::LiveBrepObjects;
-    use solidcore::topology::BrepId;
+) -> tanitcore::Result<Vec<(f64, Vec3)>> {
+    use tanitcore::geom::object::Shape as Sh;
+    use tanitcore::query::api_queries::face_closest_point_in_shape;
+    use tanitcore::query::brep::LiveBrepObjects;
+    use tanitcore::topology::BrepId;
     let one = BrepId::from_index(0);
     let mut out = Vec::new();
-    for f in solidcore::topology::brep::p1::faces(b, None)? {
+    for f in tanitcore::topology::brep::p1::faces(b, None)? {
         let shape = Sh::new(k, &(one, &*b), &[], &[(one, f)], &[], &[])?;
         let objects = LiveBrepObjects::new(b, identity, None)?;
         let c = face_closest_point_in_shape(k, &shape, &objects, (one, f), p)?;
@@ -674,7 +674,7 @@ fn box_face_distances_are_exact(what: &str, d: &[(f64, Vec3)]) {
 /// form and the top face is picked.
 #[test]
 fn faces_are_picked_on_the_box_and_on_its_working_copy() {
-    use solidcore::query::brep::{BrepIdentity, BrepQuery};
+    use tanitcore::query::brep::{BrepIdentity, BrepQuery};
     let p = Vec3::new(15.0, 10.0, 20.0);
     let on_top = [[15.0, 10.0, 10.0]];
     // the pick every operation here makes (solidcore-ops' `pick::faces`), on a body and its copy
@@ -684,8 +684,8 @@ fn faces_are_picked_on_the_box_and_on_its_working_copy() {
     assert!(faces[0].as_ref().is_some_and(|f| f.len() == 1), "the body: {faces:?}");
     assert_eq!(faces[0], faces[1], "the body and its copy pick the same face");
     run("pick", |k| {
-        let mut b = solidcore::primitive::api_primitives::create_box(k, Vec3::new(0.0, 0.0, 0.0), 30.0, 20.0, 10.0)?;
-        let mut w = solidcore::topology::brep::p3::brep_copy(k, &b)?;
+        let mut b = tanitcore::primitive::api_primitives::create_box(k, Vec3::new(0.0, 0.0, 0.0), 30.0, 20.0, 10.0)?;
+        let mut w = tanitcore::topology::brep::p3::brep_copy(k, &b)?;
         for (what, x) in [("the body", &mut b), ("its copy", &mut w)] {
             let query = BrepQuery::of_brep(x);
             let identity = query.effective_identity();

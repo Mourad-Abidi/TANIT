@@ -30,6 +30,6 @@ Tolerances as the app asks for them: display is `MeshTolerance::display_of(size)
 diagonal/1000 and a 20 degree facet angle), export is `export_of(size)` (diagonal/5000, chord only).
 
 Deviation is sampled (up to 60 triangles per face, at the centroid, edge midpoints and interior
-points, projected to the face's exact surface with `solidcore::eval::SurfaceEval::project`), so a
+points, projected to the face's exact surface with `tanitcore::eval::SurfaceEval::project`), so a
 miss between samples is not seen. Vertices are welded at 1e-7 of the body's diagonal; a true gap is an
 open edge whose midpoint is not within 1e-6 of the diagonal of another open edge.

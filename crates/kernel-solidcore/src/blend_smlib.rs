@@ -920,7 +920,7 @@ mod imp {
     /// `h` with each blend face still without origin (a corner patch where blends meet) made in
     /// place of all the edges of the blend faces next to it, and every edge of a face new to the
     /// blend recorded as where its faces meet (two chamfers' mitre is where the two chamfers
-    /// meet). Multi-face setback corners ([`solidcore::blend::blend_setback`]) share one edge-origin
+    /// meet). Multi-face setback corners ([`tanitcore::blend::blend_setback`]) share one edge-origin
     /// set across their interior quadrilateral component and each adjacent setback ramp face, so
     /// the ramps are corner patches rather than split pieces of their round strips.
     fn with_corners(mut h: History) -> History {

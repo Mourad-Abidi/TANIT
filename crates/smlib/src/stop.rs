@@ -1,7 +1,7 @@
 //! Stopping the kernel calls of work nobody waits for any more: the jobs of a design that closed,
 //! a feature whose dialog was cancelled (#10577). Work runs [`Stop::within`] its token; once the
 //! token is stopped, each operation under it refuses to start, and one running stops when
-//! solidcore next checks ([`solidcore::kernel::Kernel::cancel`]).
+//! solidcore next checks ([`tanitcore::kernel::Kernel::cancel`]).
 //!
 //! Tokens nest: work entered under one token while another is over it runs under a token of its
 //! own that stops when either does. A design's job a dialog started stops when the dialog is
@@ -90,7 +90,7 @@ impl Stop {
 }
 
 /// Run `f` with a limit on its kernel work: the kernel counts the times it checks for a stop
-/// ([`solidcore::kernel::CancelToken::after_polls`]), a count of work, not of time, so the limit
+/// ([`tanitcore::kernel::CancelToken::after_polls`]), a count of work, not of time, so the limit
 /// is the same on every machine, and `f` is stopped at the `polls`-th check. Under another token
 /// already, that one stops `f` too. Returns `f`'s answer and whether the limit, rather than that
 /// token, stopped it.

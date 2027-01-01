@@ -129,7 +129,7 @@ The cause is the per-area enum variant a site builds (`BlendFailure::RailEndMiss
 About 1,770 exist in 74 enums (Brett §2; not recounted). Nothing changes here except what #21566
 deletes: the phrase causes, `StageFailed`, `Reason::Failed`.
 
-The path `solidcore::error::blend::BlendFailure` keeps upstream's meaning: the enum of blend causes
+The path `tanitcore::error::blend::BlendFailure` keeps upstream's meaning: the enum of blend causes
 (158 variants: the arms of `class()`, **RAN**). A refusal record with class, cause, site and remedy is `Failure` plus
 `Failure::remedy()`; it needs no type of its own.
 

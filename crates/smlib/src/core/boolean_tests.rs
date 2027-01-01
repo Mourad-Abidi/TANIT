@@ -9,10 +9,10 @@ use std::f64::consts::PI;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use solidcore::geom::axis2_placement::Axis2Placement;
-use solidcore::geom::vector3d::Vec3;
-use solidcore::mass::integrator::properties::brep_area;
-use solidcore::primitive::primitive_creation::p1::create_rectangle;
+use tanitcore::geom::axis2_placement::Axis2Placement;
+use tanitcore::geom::vector3d::Vec3;
+use tanitcore::mass::integrator::properties::brep_area;
+use tanitcore::primitive::primitive_creation::p1::create_rectangle;
 
 use super::boolean::{boolean, boolean2d, imprint, union_all};
 use super::{Body, counts, make_box, make_cylinder, make_sphere, run, solid_count, to_arrays, volume, with_body};
@@ -314,7 +314,7 @@ fn operands_stay_as_they_were() {
 /// capi (smlib_history.cpp:246): the face is Modified, the operation stands.
 #[test]
 fn a_failed_closest_point_counts_as_off_the_piece() {
-    use solidcore::query::api_queries::edge_closest_point;
+    use tanitcore::query::api_queries::edge_closest_point;
     let body = A.core();
     let order = body.own_order();
     let adjacency = body.adjacency(&order).unwrap();
@@ -326,7 +326,7 @@ fn a_failed_closest_point_counts_as_off_the_piece() {
     super::with_body("moved", &body, |k, b| {
         let e = b.edge_list()[0];
         b.edge_mut(e)?.curve = None;
-        let q = solidcore::geom::vector3d::Point3::new(at[2][0], at[2][1], at[2][2]);
+        let q = tanitcore::geom::vector3d::Point3::new(at[2][0], at[2][1], at[2][2]);
         assert!(edge_closest_point(k, b, e, q).is_err_and(|e| e.sm_status().is_none()), "fails with no status");
         Ok(())
     })
@@ -639,8 +639,8 @@ mod history {
 /// chain fails when `answer` reads only the error on top.)
 #[test]
 fn a_status_error_with_a_port_failure_or_cancellation_as_cause_fails_the_call() {
-    use solidcore::SolidError;
-    use solidcore::error::{Failure, Reason};
+    use tanitcore::SolidError;
+    use tanitcore::error::{Failure, Reason};
 
     use super::answer;
 
@@ -669,8 +669,8 @@ fn a_status_error_with_a_port_failure_or_cancellation_as_cause_fails_the_call() 
 /// its message.
 #[test]
 fn a_boolean_failure_from_another_operation_keeps_its_status() {
-    use solidcore::SolidError;
-    use solidcore::error::{Failure, Reason};
+    use tanitcore::SolidError;
+    use tanitcore::error::{Failure, Reason};
 
     use super::blend::status;
 
@@ -688,12 +688,12 @@ fn a_boolean_failure_from_another_operation_keeps_its_status() {
     let offset = Failure::new("offset::offset_executive::p2", Reason::Failed("the offset could not be built")).into_error();
     assert!(matches!(status(offset), Error::Solidcore(_)));
     // an intersection or classification failure passes on as the status it replaced
-    use solidcore::error::intersect::IntersectFailure;
+    use tanitcore::error::intersect::IntersectFailure;
     let intersect = |f| Failure::new("intersect::point_class", f).into_error();
     assert!(matches!(status(intersect(IntersectFailure::Failed("no point"))), Error::Status(1001)));
     assert!(matches!(status(intersect(IntersectFailure::Missing("the face's surface"))), Error::Status(1006)));
     // a primitive, extrusion, revolution, skin or taper failure passes on as the status it replaced
-    use solidcore::error::primitive::PrimitiveFailure;
+    use tanitcore::error::primitive::PrimitiveFailure;
     let primitive = |f| Failure::new("primitive::primitive_creation::p3", f).into_error();
     assert!(matches!(status(primitive(PrimitiveFailure::Failed("no profiles to sweep"))), Error::Status(1001)));
     assert!(matches!(status(primitive(PrimitiveFailure::Missing("the target region"))), Error::Status(1006)));
@@ -701,9 +701,9 @@ fn a_boolean_failure_from_another_operation_keeps_its_status() {
     let helix = PrimitiveFailure::HelixDeviates { deviation: 0.5, tolerance: 0.25 };
     assert!(matches!(status(primitive(helix)), Error::Status(1021)));
     // a mass-property, healing or geometry-utility failure passes on as the status it replaced
-    use solidcore::error::geom::GeomFailure;
-    use solidcore::error::heal::HealFailure;
-    use solidcore::error::mass::MassFailure;
+    use tanitcore::error::geom::GeomFailure;
+    use tanitcore::error::heal::HealFailure;
+    use tanitcore::error::mass::MassFailure;
     let mass = |f| Failure::new("mass::integrator", f).into_error();
     assert!(matches!(status(mass(MassFailure::StepControl)), Error::Status(1001)));
     assert!(matches!(status(mass(MassFailure::Missing("the edge's curve"))), Error::Status(1006)));

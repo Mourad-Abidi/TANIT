@@ -1,6 +1,6 @@
 [package]
 name = "tanit-smlib"
-description = "SolidCraft: the B-rep kernel, solidcore (tangency-labs/solidcore, the Rust port of NVIDIA's SMLib, Apache-2.0), behind a safe wrapper"
+description = "TANIT: the B-rep kernel, tanitcore (TANIT, the Rust port of NVIDIA's SMLib, Apache-2.0), behind a safe wrapper"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -19,14 +19,14 @@ serde_json = { workspace = true }
 tanit-geom = { workspace = true }
 tanit-kernel-services = { workspace = true }
 tanit-profile = { workspace = true }
-solidcore = { workspace = true }
+tanitcore = { workspace = true }
 
 [features]
-# Solidcore's own profiler (`Kernel::take_profile`), written as JSON Lines by
+# Tanitcore's own profiler (`Kernel::take_profile`), written as JSON Lines by
 # `write_kernel_profiles` when the app asks for a file. Off, every scope in the kernel
 # compiles to nothing. `solidcore-ops/profile` scopes each of its calls' profiles.
-solidcore-profile = ["solidcore/profile", "solidcore-ops/profile"]
-# The log of the paths each blend tries (`solidcore::attempts`), for finding the right path early.
+solidcore-profile = ["tanitcore/profile", "solidcore-ops/profile"]
+# The log of the paths each blend tries (`tanitcore::attempts`), for finding the right path early.
 solidcore-attempts = ["solidcore-ops/attempts"]
 
 [dev-dependencies]

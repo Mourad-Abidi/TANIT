@@ -325,7 +325,7 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// The crate a function name belongs to: `solidcore::x::y::h12` and `<solidcore::A as T>::f`
+/// The crate a function name belongs to: `tanitcore::x::y::h12` and `<tanitcore::A as T>::f`
 /// -> `solidcore`; a legacy-mangled `_ZN9solidcore...` too.
 fn crate_of(name: &str) -> String {
     if let Some(rest) = name.strip_prefix("_ZN") {
@@ -412,7 +412,7 @@ mod tests {
         if with_names {
             let mut funcs = vec![2];
             leb(1, &mut funcs);
-            name("solidcore::ops::fillet::h0123", &mut funcs);
+            name("tanitcore::ops::fillet::h0123", &mut funcs);
             leb(2, &mut funcs);
             name("<egui::Ui as core::fmt::Debug>::fmt", &mut funcs);
             let mut custom = Vec::new();

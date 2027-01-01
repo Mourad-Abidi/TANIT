@@ -16,7 +16,7 @@ thread's flanks and crest, a coil) is written as its rational B-spline net alone
 - **It hits the record's caps.** The record takes at most 4096 control points along a
   direction, and solidcore reads a face that winds round its axis for at most 511 turns.
 - **It loses what the wall is.** solidcore's walls keep their definition at run time
-  (`solidcore::surface::procedural_sweep::ProceduralSweep`, #2572): the profile under a screw
+  (`tanitcore::surface::procedural_sweep::ProceduralSweep`, #2572): the profile under a screw
   motion, and the net's certified distance from it. The record drops it, so a wall read back
   from a design or from another kernel is a plain spline, and another kernel can only take a
   thread as that spline. A kernel with an exact helical sweep of its own cannot cross one at

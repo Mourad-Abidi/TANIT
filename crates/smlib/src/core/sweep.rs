@@ -25,29 +25,29 @@
 use cad_geom::det::DetMath;
 use std::f64::consts::{PI, TAU};
 
-use solidcore::curve::arc::ArcDefinition;
-use solidcore::curve::curve::p3::compute_crvs_normal;
-use solidcore::curve::curve::{Curve, CurveKind};
-use solidcore::curve::ellipse::Ellipse;
-use solidcore::curve::line::Line;
-use solidcore::geom::axis2_placement::Axis2Placement;
-use solidcore::geom::tol::USE_DEFAULT;
-use solidcore::geom::vector3d::{Point3, Vec3};
-use solidcore::heal::stitch::p1::api_stitch_into_solid;
-use solidcore::kernel::Kernel;
-use solidcore::nurbs::b_spline_curve::{BSplineCurve, BSplineCurveForm, CanonicalData, KnotType};
-use solidcore::sweep::api_brep::{
+use tanitcore::curve::arc::ArcDefinition;
+use tanitcore::curve::curve::p3::compute_crvs_normal;
+use tanitcore::curve::curve::{Curve, CurveKind};
+use tanitcore::curve::ellipse::Ellipse;
+use tanitcore::curve::line::Line;
+use tanitcore::geom::axis2_placement::Axis2Placement;
+use tanitcore::geom::tol::USE_DEFAULT;
+use tanitcore::geom::vector3d::{Point3, Vec3};
+use tanitcore::heal::stitch::p1::api_stitch_into_solid;
+use tanitcore::kernel::Kernel;
+use tanitcore::nurbs::b_spline_curve::{BSplineCurve, BSplineCurveForm, CanonicalData, KnotType};
+use tanitcore::sweep::api_brep::{
     CornerRefusal, OffsetCornerType, TaperExtrude, create_linear_sweep, create_rotational_sweep, create_taper_extrude_along,
 };
-use solidcore::topology::brep::p1 as brep_p1;
-use solidcore::topology::brep::p2::{ArenaNotifyState, is_manifold_solid};
-use solidcore::topology::brep::p3::new_brep;
-use solidcore::topology::brep::p5::{StitchAndOrientOptions, stitch_and_orient};
-use solidcore::topology::brep::p7::copy_faces;
-use solidcore::topology::brep::p8::{FaceBuildEnv, create_planar_faces_with_3d_curves};
-use solidcore::topology::topology_traverser::Marks;
-use solidcore::topology::{Brep, FaceId};
-use solidcore::{EntityRef, SolidError};
+use tanitcore::topology::brep::p1 as brep_p1;
+use tanitcore::topology::brep::p2::{ArenaNotifyState, is_manifold_solid};
+use tanitcore::topology::brep::p3::new_brep;
+use tanitcore::topology::brep::p5::{StitchAndOrientOptions, stitch_and_orient};
+use tanitcore::topology::brep::p7::copy_faces;
+use tanitcore::topology::brep::p8::{FaceBuildEnv, create_planar_faces_with_3d_curves};
+use tanitcore::topology::topology_traverser::Marks;
+use tanitcore::topology::{Brep, FaceId};
+use tanitcore::{EntityRef, SolidError};
 use solidcore_ops::sweep::skin_with_round_walls;
 
 use super::blend::status;
@@ -91,7 +91,7 @@ fn unit(v: [f64; 3]) -> Option<Vec3> {
 }
 
 /// An SMLib call's own status passed on (`status(...)` in the capi), else the value.
-fn called<T>(r: solidcore::Result<T>) -> Out<T> {
+fn called<T>(r: tanitcore::Result<T>) -> Out<T> {
     r.map_err(status)
 }
 
@@ -248,7 +248,7 @@ fn ends_clear(
 }
 
 /// `finish`: the result must have faces, and be a closed manifold solid when `solid`.
-fn finish(b: Brep, solid: bool) -> solidcore::Result<Out<Brep>> {
+fn finish(b: Brep, solid: bool) -> tanitcore::Result<Out<Brep>> {
     if b.face_list().is_empty() {
         return Ok(Err(Error::Empty));
     }
@@ -259,13 +259,13 @@ fn finish(b: Brep, solid: bool) -> solidcore::Result<Out<Brep>> {
 }
 
 /// Both ends of `c` (`GetEnds`).
-fn ends(k: &Kernel, c: &Curve) -> solidcore::Result<(Point3, Point3)> {
+fn ends(k: &Kernel, c: &Curve) -> tanitcore::Result<(Point3, Point3)> {
     let e = c.ends(k)?;
     Ok((e.start, e.end))
 }
 
 /// Runs a call that makes a new body: the kernel locked, its own status as the capi passes it.
-fn making(call: &'static str, f: impl FnOnce(&mut Kernel) -> solidcore::Result<Out<Brep>>) -> Result<Body> {
+fn making(call: &'static str, f: impl FnOnce(&mut Kernel) -> tanitcore::Result<Out<Brep>>) -> Result<Body> {
     run(call, f)?.map(Body::from_kernel)
 }
 
@@ -411,7 +411,7 @@ pub(crate) fn revolve(profile: &[Profile], origin: [f64; 3], axis: [f64; 3], ang
 
 /// `straight`: whether the path is lines end to end along one direction; then that unit
 /// direction and the path's length.
-fn straight(k: &Kernel, path: &[Curve]) -> solidcore::Result<Option<(Vec3, f64)>> {
+fn straight(k: &Kernel, path: &[Curve]) -> tanitcore::Result<Option<(Vec3, f64)>> {
     let (mut dir, mut distance, mut prev) = (None::<Vec3>, 0.0, None::<Point3>);
     for c in path {
         if !matches!(c.kind(), CurveKind::Line(_)) {
@@ -440,7 +440,7 @@ fn straight(k: &Kernel, path: &[Curve]) -> solidcore::Result<Option<(Vec3, f64)>
 
 /// `circular`: whether the path is arcs end to end about one axis; then the centre, the unit axis
 /// they turn about counter-clockwise and the total angle (radians).
-fn circular(k: &Kernel, given: &[Profile], path: &[Curve]) -> solidcore::Result<Option<(Point3, Vec3, f64)>> {
+fn circular(k: &Kernel, given: &[Profile], path: &[Curve]) -> tanitcore::Result<Option<(Point3, Vec3, f64)>> {
     if given.len() != path.len() || path.is_empty() {
         return Ok(None);
     }
@@ -470,7 +470,7 @@ fn circular(k: &Kernel, given: &[Profile], path: &[Curve]) -> solidcore::Result<
 
 /// A curve's B-spline (`SM_CAST_PTR(SmBSplineCurve, c)`: SMLib's lines and circles are
 /// B-splines too); `None` for another kind.
-fn bspline(c: &Curve) -> solidcore::Result<Option<BSplineCurve>> {
+fn bspline(c: &Curve) -> tanitcore::Result<Option<BSplineCurve>> {
     Ok(match c.kind() {
         CurveKind::BSpline(b) => Some(b.clone()),
         CurveKind::Line(l) => Some(l.base_with_nurb()?.into_owned()),
@@ -544,7 +544,7 @@ impl Segment {
 
 /// `segmented`: whether `path` (parsed from `given`) is two or more lines and arcs end to end,
 /// each leaving in the direction the one before arrives in, and not closed: then its segments.
-fn segmented(k: &Kernel, given: &[Profile], path: &[Curve]) -> solidcore::Result<Option<Vec<Segment>>> {
+fn segmented(k: &Kernel, given: &[Profile], path: &[Curve]) -> tanitcore::Result<Option<Vec<Segment>>> {
     if given.len() != path.len() || path.len() < 2 {
         return Ok(None);
     }
@@ -591,7 +591,7 @@ fn segmented(k: &Kernel, given: &[Profile], path: &[Curve]) -> solidcore::Result
 }
 
 /// `carried`: copies of the profile's curves carried by `m`.
-fn carried(k: &Kernel, profile: &[Curve], m: &Rigid) -> solidcore::Result<Vec<Curve>> {
+fn carried(k: &Kernel, profile: &[Curve], m: &Rigid) -> tanitcore::Result<Vec<Curve>> {
     let at = m.placement();
     let mut out = Vec::with_capacity(profile.len());
     for c in profile {
@@ -606,7 +606,7 @@ fn carried(k: &Kernel, profile: &[Curve], m: &Rigid) -> solidcore::Result<Vec<Cu
 /// swept on its own, exactly (a line by SM_API's linear sweep, an arc by its rotational sweep), the
 /// profile carried from each to the next, and the walls sewn along the sections they share; with
 /// the motions to the first section, the one half-way along and the last.
-fn piecewise(k: &mut Kernel, profile: &[Curve], segs: &[Segment], cap: bool) -> solidcore::Result<Out<(Brep, [Affine; 3])>> {
+fn piecewise(k: &mut Kernel, profile: &[Curve], segs: &[Segment], cap: bool) -> tanitcore::Result<Out<(Brep, [Affine; 3])>> {
     let mut b = new_brep(k, USE_DEFAULT, USE_DEFAULT)?;
     let mut m = Rigid::IDENTITY;
     let mut starts = Vec::with_capacity(segs.len());
@@ -791,7 +791,7 @@ pub(crate) fn loft(sections: &[Vec<Profile>], degree: u32, cap: bool) -> Result<
 }
 
 /// `one_loop`: whether the curves, in order, run end to end round one closed loop (within `tol`).
-fn one_loop(k: &Kernel, curves: &[Curve], tol: f64) -> solidcore::Result<bool> {
+fn one_loop(k: &Kernel, curves: &[Curve], tol: f64) -> tanitcore::Result<bool> {
     let (mut first, mut prev) = (None, None);
     for c in curves {
         let (a, b) = ends(k, c)?;

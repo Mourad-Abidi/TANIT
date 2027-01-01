@@ -3,7 +3,7 @@
 //! straightest path on the surface) of that length leaving the source square to it, so the band
 //! between the source and its offset has the same width along the face everywhere.
 //!
-//! The geometry is the kernel's: `solidcore::curve::geodesic_offset`, through
+//! The geometry is the kernel's: `tanitcore::curve::geodesic_offset`, through
 //! `solidcore_ops::curve::offset_on_surface_over`, on the face alone as a one-face sheet. It
 //! integrates the geodesic equation in the surface's own (u, v) with its metric, fits a cubic
 //! B-spline through the geodesics' ends and measures it against the geodesic shot at the middle of

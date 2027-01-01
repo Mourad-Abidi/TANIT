@@ -7496,25 +7496,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "solidcore"
-version = "1.0.1"
-dependencies = [
- "solidcore-blend",
- "solidcore-deform",
- "solidcore-develop",
- "solidcore-faceted",
- "solidcore-forms",
- "solidcore-hlr",
- "solidcore-kernel",
- "solidcore-local",
- "solidcore-meshfit",
- "solidcore-numerics",
- "solidcore-offset",
- "solidcore-sweep",
- "solidcore-threads",
-]
-
-[[package]]
 name = "solidcore-blend"
 version = "1.0.1"
 dependencies = [
@@ -7528,18 +7509,18 @@ name = "solidcore-cadir"
 version = "0.1.0"
 dependencies = [
  "cadmpeg-ir",
- "solidcore",
  "solidcore-ops",
  "solidcore-record",
  "solidcore-step",
+ "tanitcore",
 ]
 
 [[package]]
 name = "solidcore-convert"
 version = "0.1.0"
 dependencies = [
- "solidcore",
  "solidcore-record",
+ "tanitcore",
 ]
 
 [[package]]
@@ -7650,12 +7631,12 @@ dependencies = [
  "cad-geom",
  "cad-refusals",
  "serde",
- "solidcore",
  "solidcore-convert",
  "solidcore-failure",
  "solidcore-nurbs",
  "solidcore-record",
  "solidcore-weld-values",
+ "tanitcore",
 ]
 
 [[package]]
@@ -7676,10 +7657,10 @@ dependencies = [
 name = "solidcore-step"
 version = "0.1.0"
 dependencies = [
- "solidcore",
  "solidcore-convert",
  "solidcore-ops",
  "solidcore-record",
+ "tanitcore",
 ]
 
 [[package]]
@@ -7698,11 +7679,11 @@ dependencies = [
  "cad-mesh",
  "rayon",
  "serde",
- "solidcore",
  "solidcore-convert",
  "solidcore-par",
  "solidcore-record",
  "spade",
+ "tanitcore",
  "thiserror 2.0.21",
 ]
 
@@ -8730,12 +8711,12 @@ dependencies = [
  "flate2",
  "log",
  "serde_json",
- "solidcore",
  "solidcore-ops",
  "solidcore-record",
  "tanit-geom",
  "tanit-kernel-services",
  "tanit-profile",
+ "tanitcore",
 ]
 
 [[package]]
@@ -8992,6 +8973,25 @@ dependencies = [
  "web-time",
  "wgpu",
  "winit",
+]
+
+[[package]]
+name = "tanitcore"
+version = "1.0.1"
+dependencies = [
+ "solidcore-blend",
+ "solidcore-deform",
+ "solidcore-develop",
+ "solidcore-faceted",
+ "solidcore-forms",
+ "solidcore-hlr",
+ "solidcore-kernel",
+ "solidcore-local",
+ "solidcore-meshfit",
+ "solidcore-numerics",
+ "solidcore-offset",
+ "solidcore-sweep",
+ "solidcore-threads",
 ]
 
 [[package]]

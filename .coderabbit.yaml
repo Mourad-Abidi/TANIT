@@ -24,29 +24,29 @@ reviews:
         Not defaults: bug fixes (fixing janky or unintended behaviour, e.g. a drag that cancelled now floats, is a fix; don't ask for a setting to keep the old behaviour) and more correct results, kernel or geometry result changes, new options that are off by default, and CI or tooling config. Don't flag purely additive changes: a new command, a new setting whose default keeps today's behaviour, or a new option that appears only when someone chooses it. Don't flag bug fixes that only turn a crash or an error into the result the feature always promised.
         When you flag one, start the comment with "Changes a default:", say what a user sees before and after, whether a setting keeps the old behaviour, and whether the PR description's `Changes a default:` line says so.
 
-    # Where code goes, SolidCraft or SolidCore: solidcore/docs/layers.md.
+    # Where code goes, TANIT or TanitCore: tanitcore/docs/layers.md.
     - path: "{apps,crates}/**"
       instructions: |
-        Layers (solidcore/docs/layers.md): SolidCraft is a consumer of solidcore. It holds state,
+        Layers (tanitcore/docs/layers.md): TANIT is a consumer of tanitcore. It holds state,
         selection, commands, settings, history and UI, and computes no geometry.
         - Flag any new geometric computation here: a dot or cross product, normalising, sqrt or trig
           on coordinates, a solve, a derivative, an intersection, a fit, a distance or area. Say which
-          layer it belongs in: a kernel primitive in solidcore/crates/solidcore if it computes
-          geometry, or a recipe in solidcore/crates/solidcore-ops if it only sequences kernel calls.
-        - Flag a new dependency on any solidcore crate other than solidcore-ops, solidcore-tess and
+          layer it belongs in: a kernel primitive in tanitcore/crates/tanitcore if it computes
+          geometry, or a recipe in tanitcore/crates/solidcore-ops if it only sequences kernel calls.
+        - Flag a new dependency on any tanitcore crate other than solidcore-ops, solidcore-tess and
           solidcore-record.
         - Flag a new file in xtask/mesh-decisions/; that list only shrinks.
-        - Flag a second implementation of something solidcore already has (STEP, meshing, SSI,
+        - Flag a second implementation of something tanitcore already has (STEP, meshing, SSI,
           tangent chains, frames).
 
-    # The vendored SolidCore kernel: its own review rules (from solidcore/.coderabbit.yaml, which
-    # CodeRabbit reads only at the repository root), with its paths under solidcore/.
-    - path: "solidcore/**"
+    # The vendored TanitCore kernel: its own review rules (from tanitcore/.coderabbit.yaml, which
+    # CodeRabbit reads only at the repository root), with its paths under tanitcore/.
+    - path: "tanitcore/**"
       instructions: |
-        The vendored SolidCore kernel (solidcore/). Paths in these instructions (AGENTS.md, docs/,
-        crates/) are under solidcore/.
+        The vendored TanitCore kernel (tanitcore/). Paths in these instructions (AGENTS.md, docs/,
+        crates/) are under tanitcore/.
 
-        Review for design quality as well as correctness. solidcore's rules are in AGENTS.md;
+        Review for design quality as well as correctness. tanitcore's rules are in AGENTS.md;
         read the reference doc for the area a change touches before judging it.
 
         - Flag code smells: logic duplicated from elsewhere in the kernel, special cases

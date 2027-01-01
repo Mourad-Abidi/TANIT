@@ -7,22 +7,22 @@
 
 use std::collections::BTreeMap;
 
-use solidcore::curve::curve::Curve;
-use solidcore::curve::line::Line;
-use solidcore::geom::extent2d::Extent2d;
-use solidcore::geom::vector2d::Vec2;
-use solidcore::geom::vector3d::Vec3;
-use solidcore::kernel::Kernel;
-use solidcore::nurbs::b_spline_curve::p1::KnotType;
-use solidcore::nurbs::b_spline_surface::p1::{BSplineSurface, BSplineSurfaceForm, CanonicalSurfaceData};
-use solidcore::primitive::api_primitives::{create_box, create_plane};
-use solidcore::primitive::api_trim_ops::trim_surface_with_3d_curves;
-use solidcore::surface::plane::p1::Plane;
-use solidcore::surface::surface::Surface;
-use solidcore::topology::Brep;
-use solidcore::topology::brep::p2::{ArenaNotifyState, copy_source_ref};
-use solidcore::topology::brep::p3::{merge_brep, new_brep};
-use solidcore::topology::brep::p8::create_face_from_surface;
+use tanitcore::curve::curve::Curve;
+use tanitcore::curve::line::Line;
+use tanitcore::geom::extent2d::Extent2d;
+use tanitcore::geom::vector2d::Vec2;
+use tanitcore::geom::vector3d::Vec3;
+use tanitcore::kernel::Kernel;
+use tanitcore::nurbs::b_spline_curve::p1::KnotType;
+use tanitcore::nurbs::b_spline_surface::p1::{BSplineSurface, BSplineSurfaceForm, CanonicalSurfaceData};
+use tanitcore::primitive::api_primitives::{create_box, create_plane};
+use tanitcore::primitive::api_trim_ops::trim_surface_with_3d_curves;
+use tanitcore::surface::plane::p1::Plane;
+use tanitcore::surface::surface::Surface;
+use tanitcore::topology::Brep;
+use tanitcore::topology::brep::p2::{ArenaNotifyState, copy_source_ref};
+use tanitcore::topology::brep::p3::{merge_brep, new_brep};
+use tanitcore::topology::brep::p8::create_face_from_surface;
 
 use super::merge::{merge_faces, stitch};
 use super::sweep::build_faces;
@@ -49,7 +49,7 @@ fn v3(p: [f64; 3]) -> Vec3 {
 /// The sides `sides` of the cube as separate faces of one body, the top lifted by `lift`.
 fn loose_faces(sides: &[usize], lift: f64) -> Body {
     run("loose faces", |k| {
-        let mut b = new_brep(k, solidcore::geom::tol::USE_DEFAULT, solidcore::geom::tol::USE_DEFAULT)?;
+        let mut b = new_brep(k, tanitcore::geom::tol::USE_DEFAULT, tanitcore::geom::tol::USE_DEFAULT)?;
         for &i in sides {
             let Some(&(mut o, u, v)) = SIDES.get(i) else { continue };
             if i == 5 {
@@ -240,7 +240,7 @@ fn hostile_arguments_are_refused() {
 }
 
 /// A 10 mm cube and, unsewn in the same body (`MergeBrep`), a sheet made on the kernel.
-fn cube_and_sheet(sheet: impl FnOnce(&mut Kernel) -> solidcore::Result<Brep>) -> Body {
+fn cube_and_sheet(sheet: impl FnOnce(&mut Kernel) -> tanitcore::Result<Brep>) -> Body {
     run("cube and sheet", |k| {
         let mut cube = create_box(k, Vec3::new(0.0, 0.0, 0.0), 10.0, 10.0, 10.0)?;
         let sheet = sheet(k)?;

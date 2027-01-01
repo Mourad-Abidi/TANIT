@@ -246,7 +246,7 @@ are SMLib's, the edge's parameter SMLib's or an affine image of it). SMLib keeps
 an analytic face's trims on its internal rational B-spline, whose angle
 parameter is not the record's angle, and a circle's or ellipse's on its NURBS
 parameter, not its angle; neither is an exact B-spline in the record's
-parameters. The rest come from `solidcore_ops::pcurve::pcurves` (the kernel's `solidcore::eval::pcurve`), which computes them from
+parameters. The rest come from `solidcore_ops::pcurve::pcurves` (the kernel's `tanitcore::eval::pcurve`), which computes them from
 a face's surface record and each use's curve record and interval, for every
 backend (a use's `given` pcurve is taken as it is). It is exact in closed form
 for lines, polylines and whole splines on planes, circles about the axis of a

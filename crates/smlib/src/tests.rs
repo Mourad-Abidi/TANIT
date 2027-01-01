@@ -493,7 +493,7 @@ fn only_a_failing_call_serialises_its_inputs() {
     let v = core::volume(&a, 1e-8);
     let u = core::boolean::boolean(&a, &b, BooleanOp::Union);
     let answered = serialised() - before;
-    let r: Result<()> = core::with_body("smlib_test_failure", &a, |_, _| Err(solidcore::SolidError::invalid_input("test", "refused")));
+    let r: Result<()> = core::with_body("smlib_test_failure", &a, |_, _| Err(tanitcore::SolidError::invalid_input("test", "refused")));
     let failed = serialised() - before - answered;
     core::dump::set_dir(None);
     let _ = std::fs::remove_dir_all(&dir);
@@ -514,7 +514,7 @@ fn a_failing_solidcore_call_leaves_a_dump_and_names_itself() {
         let seen: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
         let r: Result<()> = core::with_body("smlib_test_failure", &a, |_, _| {
             *seen.lock().unwrap() = core::dump::current();
-            Err(solidcore::SolidError::invalid_input("test", "refused"))
+            Err(tanitcore::SolidError::invalid_input("test", "refused"))
         });
         core::dump::set_dir(None);
         assert!(r.is_err());
@@ -936,8 +936,8 @@ fn a_work_limit_stops_a_call_at_its_count_and_says_so() {
 /// dithered by a random draw, after the call has sampled the box's other faces.)
 #[test]
 fn every_call_starts_clean_on_any_kernel() {
-    use solidcore::topology::brep::p3::brep_copy;
-    use solidcore::topology::face::p2::points_in_face;
+    use tanitcore::topology::brep::p3::brep_copy;
+    use tanitcore::topology::face::p2::points_in_face;
     let body = core::make_box([0.0; 3], [1.0, 2.0, 3.0]).unwrap();
     let draw = |k: &mut _| {
         brep_copy(k, &body.kernel())

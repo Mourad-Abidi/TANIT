@@ -1270,7 +1270,7 @@ mod curve_n_tests {
 
     #[test]
     fn cubic_nurbs_matches_the_geom_surface() {
-        // Cross-check the plan evaluator (the kernel's, solidcore::eval::plan) against `bspline::NurbsSurface::eval` on a weighted patch.
+        // Cross-check the plan evaluator (the kernel's, tanitcore::eval::plan) against `bspline::NurbsSurface::eval` on a weighted patch.
         let knots = [vec![0.0, 0.0, 0.0, 0.0, 0.4, 1.0, 1.0, 1.0, 1.0], vec![0.0, 0.0, 0.0, 1.0, 2.0, 2.0, 2.0]];
         let (nu, nv) = (5, 4);
         let mut pts = Vec::new();

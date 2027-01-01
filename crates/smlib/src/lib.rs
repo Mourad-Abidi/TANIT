@@ -376,7 +376,7 @@ pub use solidcore_ops::session::profiled;
 /// (`diagnostics.crash_test`'s kernel mode). The crate's one deliberate panic.
 #[allow(clippy::panic)]
 pub fn crash_test() -> Result<()> {
-    core::run("crash test", |_| -> std::result::Result<(), solidcore::SolidError> {
+    core::run("crash test", |_| -> std::result::Result<(), tanitcore::SolidError> {
         std::panic::panic_any(String::from("crash test: an internal error in the kernel"))
     })
 }

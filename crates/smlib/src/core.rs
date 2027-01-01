@@ -7,7 +7,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Mutex, PoisonError};
 
-use solidcore::kernel::{CancelToken, Kernel, KernelOptions, UpstreamFixes};
+use tanitcore::kernel::{CancelToken, Kernel, KernelOptions, UpstreamFixes};
 
 use crate::{Error, Result};
 
@@ -203,7 +203,7 @@ pub(crate) fn hold_a_kernel() -> HeldKernel {
 /// Runs `f` on a kernel of its own. A panic in solidcore is caught: the kernel, which it may have
 /// left half-updated, is dropped and the call fails with [`Error::Internal`]. A token over this
 /// thread's work ([`crate::stop`]) stops it.
-pub(crate) fn run<T: dump::Answer>(call: &'static str, f: impl FnOnce(&mut Kernel) -> std::result::Result<T, solidcore::SolidError>) -> Result<T> {
+pub(crate) fn run<T: dump::Answer>(call: &'static str, f: impl FnOnce(&mut Kernel) -> std::result::Result<T, tanitcore::SolidError>) -> Result<T> {
     run_on(call, &[], f)
 }
 
@@ -223,7 +223,7 @@ pub(crate) fn in_call() -> bool {
 pub(crate) fn run_on<T: dump::Answer>(
     call: &'static str,
     inputs: dump::Inputs<'_>,
-    f: impl FnOnce(&mut Kernel) -> std::result::Result<T, solidcore::SolidError>,
+    f: impl FnOnce(&mut Kernel) -> std::result::Result<T, tanitcore::SolidError>,
 ) -> Result<T> {
     let stop = crate::stop::token();
     if stop.as_ref().is_some_and(CancelToken::is_cancelled) {
@@ -237,7 +237,7 @@ fn call_on<T: dump::Answer>(
     call: &'static str,
     inputs: dump::Inputs<'_>,
     stop: Option<CancelToken>,
-    f: impl FnOnce(&mut Kernel) -> std::result::Result<T, solidcore::SolidError>,
+    f: impl FnOnce(&mut Kernel) -> std::result::Result<T, tanitcore::SolidError>,
 ) -> Result<T> {
     let Some(mut k) = take_kernel() else {
         log::warn!(target: "smlib", "{call}: refused, {MOST_RUNNING} kernel calls are still running");
@@ -310,7 +310,7 @@ fn call_on<T: dump::Answer>(
 /// Use the same rule as solidcore-ops for a query that gives no answer.
 /// [`solidcore_ops::error::is_no_answer`] keeps unported calls, cancellations and
 /// exhausted blend certificates visible as errors even when another failure wraps them.
-pub(crate) fn answer<T>(r: std::result::Result<T, solidcore::SolidError>) -> std::result::Result<Option<T>, solidcore::SolidError> {
+pub(crate) fn answer<T>(r: std::result::Result<T, tanitcore::SolidError>) -> std::result::Result<Option<T>, tanitcore::SolidError> {
     match r {
         Ok(v) => Ok(Some(v)),
         Err(e) if solidcore_ops::error::is_no_answer(&e) => Ok(None),
@@ -322,7 +322,7 @@ pub(crate) fn answer<T>(r: std::result::Result<T, solidcore::SolidError>) -> std
 pub(crate) fn with_body<T: dump::Answer>(
     call: &'static str,
     body: &Body,
-    f: impl FnOnce(&mut Kernel, &mut solidcore::topology::Brep) -> std::result::Result<T, solidcore::SolidError>,
+    f: impl FnOnce(&mut Kernel, &mut tanitcore::topology::Brep) -> std::result::Result<T, tanitcore::SolidError>,
 ) -> Result<T> {
     // A body a panic interrupted may be half-edited: it is never used again.
     if body.kernel_left_unfinished() {
@@ -337,7 +337,7 @@ pub(crate) fn with_body<T: dump::Answer>(
 pub(crate) fn with_own_body<T: dump::Answer>(
     call: &'static str,
     body: &Body,
-    f: impl FnOnce(&mut Kernel, &mut solidcore::topology::Brep) -> std::result::Result<T, solidcore::SolidError>,
+    f: impl FnOnce(&mut Kernel, &mut tanitcore::topology::Brep) -> std::result::Result<T, tanitcore::SolidError>,
 ) -> Result<T> {
     if body.kernel_left_unfinished() {
         return Err(Error::Internal(format!("{call}: the body was left unfinished by an earlier panic")));

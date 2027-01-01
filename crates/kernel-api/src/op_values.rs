@@ -1506,7 +1506,7 @@ impl Default for MorphOptions {
     }
 }
 
-/// Most guide rails a loft takes. solidcore states the same limit (`solidcore::sweep::loft_rails`);
+/// Most guide rails a loft takes. solidcore states the same limit (`tanitcore::sweep::loft_rails`);
 /// kernel-api does not depend on solidcore, so the number is repeated here.
 pub const MAX_LOFT_RAILS: usize = 16;
 
@@ -1514,7 +1514,7 @@ pub const MAX_LOFT_RAILS: usize = 16;
 pub const MAX_TRIANGLES: usize = 20_000_000;
 
 /// Most curves in one direction of a boundary network: solidcore's
-/// (`solidcore::nurbs::network::MAX_NETWORK_CURVES`), repeated here since kernel-api does not depend
+/// (`tanitcore::nurbs::network::MAX_NETWORK_CURVES`), repeated here since kernel-api does not depend
 /// on solidcore; solidcore's adapter checks the two agree when it builds.
 pub const MAX_NETWORK_CURVES: usize = 64;
 
