@@ -20,6 +20,7 @@ use crate::ui_kit;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SimTaskPanel {
     Material,
+    MaterialEditor,
     Constraint,
     Load,
     Mesher,
@@ -81,11 +82,18 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
         return;
     }
     let placement = crate::shell::editor_space(app, vp);
-    let side = crate::frame::Side::Right;
+    let editor_width = (placement.width() * 0.78).clamp(720.0, 1050.0).min(placement.width() - 40.0);
+    let editor_margin_x = ((placement.width() - editor_width) / 2.0).max(0.0);
+    let side = if panel == SimTaskPanel::MaterialEditor { crate::frame::Side::Left } else { crate::frame::Side::Right };
     let top = crate::shell::panel_top(app, placement, placement.bottom(), side);
-    let docked = egui::pos2(side.anchor_x(placement), top);
+    let docked = if panel == SimTaskPanel::MaterialEditor {
+        egui::pos2(placement.min.x + editor_margin_x, placement.min.y + 12.0)
+    } else {
+        egui::pos2(side.anchor_x(placement), top)
+    };
     let card_key = match panel {
         SimTaskPanel::Material => "sc_sim_material_panel",
+        SimTaskPanel::MaterialEditor => "sc_sim_material_editor_panel",
         SimTaskPanel::Constraint => "sc_sim_constraint_panel",
         SimTaskPanel::Load => "sc_sim_load_panel",
         SimTaskPanel::Mesher => "sc_sim_mesher_panel",
@@ -103,7 +111,19 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
     let frame = ui_kit::Panel::feature_frame(ctx, app.ui.layout, side);
 
     let (cmd_id, title) = match panel {
-        SimTaskPanel::Material => ("sim.solid_material", "Solid Material"),
+        SimTaskPanel::Material => (
+            match app.sim.material_group {
+                crate::sim::SimMaterialGroup::NonLinear => "sim.non_linear_mechanical_material",
+                crate::sim::SimMaterialGroup::Reinforced => "sim.reinforced_material",
+                crate::sim::SimMaterialGroup::Solid => "sim.solid_material",
+            },
+            match app.sim.material_group {
+                crate::sim::SimMaterialGroup::NonLinear => "Non-Linear Mechanical Material",
+                crate::sim::SimMaterialGroup::Reinforced => "Reinforced Material (Concrete)",
+                crate::sim::SimMaterialGroup::Solid => "Solid Material",
+            },
+        ),
+        SimTaskPanel::MaterialEditor => ("sim.material_editor", "Material Editor"),
         SimTaskPanel::Constraint => (
             match app.sim.constraint_draft.kind {
                 ConstraintKind::Displacement => "sim.displacement_bc",
@@ -176,6 +196,13 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
                 valid: !materials::catalog().is_empty(),
                 applying: false,
             },
+            SimTaskPanel::MaterialEditor => ToolActions {
+                accept: Some("OK"),
+                cancel: "Close",
+                secondary: Some(SecondaryAction::ApplyAndContinue("Apply")),
+                valid: true,
+                applying: false,
+            },
             SimTaskPanel::Constraint | SimTaskPanel::Load => ToolActions {
                 accept: Some("OK"),
                 cancel: "Cancel",
@@ -234,6 +261,7 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
 
     let default_w = match panel {
         SimTaskPanel::Material => 316.0,
+        SimTaskPanel::MaterialEditor => 650.0,
         SimTaskPanel::Constraint | SimTaskPanel::Load => 306.0,
         SimTaskPanel::CfdSolver | SimTaskPanel::OpenCourant => 334.0,
         SimTaskPanel::ShowResult => 332.0,
@@ -241,9 +269,9 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
         SimTaskPanel::SolverData => 380.0,
         SimTaskPanel::Mesher | SimTaskPanel::Solver => 320.0,
     };
-    let max_w = (docked.x - drag_bounds.left()).max(crate::frame::DIALOG_MIN_W);
-    let desired_w = if app.sim.panel_width > 0.0 { app.sim.panel_width } else { default_w };
-    let width = crate::frame::DIALOG_MIN_W.max(desired_w).min(max_w);
+    let max_w = if panel == SimTaskPanel::MaterialEditor { editor_width } else { (docked.x - drag_bounds.left()).max(crate::frame::DIALOG_MIN_W) };
+    let desired_w = if panel == SimTaskPanel::MaterialEditor { editor_width } else if app.sim.panel_width > 0.0 { app.sim.panel_width } else { default_w };
+    let width = if panel == SimTaskPanel::MaterialEditor { editor_width } else { crate::frame::DIALOG_MIN_W.max(desired_w).min(max_w) };
     let ui_panel = ui_kit::Panel::new(title, egui::Id::unique(card_key), anchor, drag_bounds, side, frame).width(width);
     let header = ToolHeader { icon, title };
     let host = ToolHost::new(ui_panel, header, actions, drag_key, moved, docked);
@@ -265,6 +293,7 @@ pub fn draw(app: &mut SolveApp, ctx: &egui::Context) {
             } else {
                 match panel {
                     SimTaskPanel::Material => draw_material_body(app, ui),
+                    SimTaskPanel::MaterialEditor => crate::material_editor::draw_material_editor_body(app, ui),
                     SimTaskPanel::Constraint => draw_constraint_body(app, ui),
                     SimTaskPanel::Load => draw_load_body(app, ui),
                     SimTaskPanel::Mesher => {
@@ -438,6 +467,9 @@ pub(crate) fn apply_task_panel_action(app: &mut SolveApp, panel: SimTaskPanel, a
                 crate::sim::assign_material_entry(app, entry);
             }
         }
+        SimTaskPanel::MaterialEditor => {
+            // Apply or save material editor state
+        }
         SimTaskPanel::Constraint => {
             if action == ui_kit::Action::Apply {
                 ok_succeeded = crate::sim::commit_constraint_draft(app);
@@ -521,14 +553,16 @@ fn draw_material_body(app: &mut SolveApp, ui: &mut egui::Ui) {
     let t = Tokens::get();
     let cad_mats = crate::sim::cad_assigned_materials(app);
     let has_cad = !cad_mats.is_empty();
+    let total_mats = materials::catalog().len();
 
     if has_cad {
         let mut src_idx = usize::from(!app.sim.material_use_cad);
-        ui_kit::choice_row(ui, "Source", "sim_mat_source", &mut src_idx, &["CAD Model", "SIM Library (52)"]);
+        let src_label = format!("SIM Library ({total_mats})");
+        ui_kit::choice_row(ui, "Source", "sim_mat_source", &mut src_idx, &["CAD Model", &src_label]);
         app.sim.material_use_cad = src_idx == 0;
     } else {
         app.sim.material_use_cad = false;
-        ui_kit::value_row(ui, "Source", "SIM Library (52)");
+        ui_kit::value_row(ui, "Source", &format!("SIM Library ({total_mats})"));
     }
 
     if app.sim.material_use_cad && has_cad {
@@ -550,10 +584,26 @@ fn draw_material_body(app: &mut SolveApp, ui: &mut egui::Ui) {
         }
         ui_kit::choice_row(ui, "Category", "sim_mat_category", &mut app.sim.material_category_idx, &cat_labels);
 
+        let group_matches = |m: &materials::SimMaterialEntry| -> bool {
+            let cat = &m.category;
+            match app.sim.material_group {
+                crate::sim::SimMaterialGroup::Solid => {
+                    cat.contains("Metals") || cat.contains("Natural") || cat.contains("Semiconductors")
+                }
+                crate::sim::SimMaterialGroup::NonLinear => {
+                    cat.contains("Polymers") || m.johnson_cook.is_some()
+                }
+                crate::sim::SimMaterialGroup::Reinforced => {
+                    cat.contains("Composites") || cat.contains("Civil") || cat.contains("Ceramics")
+                }
+            }
+        };
+
         let selected_cat = (app.sim.material_category_idx > 0).then(|| cat_labels[app.sim.material_category_idx]);
         let query = app.sim.material_search.trim().to_ascii_lowercase();
         let filtered: Vec<&materials::SimMaterialEntry> = materials::catalog()
             .iter()
+            .filter(|m| group_matches(m))
             .filter(|m| selected_cat.is_none_or(|c| m.category == c))
             .filter(|m| query.is_empty() || m.name.to_ascii_lowercase().contains(&query) || m.category.to_ascii_lowercase().contains(&query))
             .collect();

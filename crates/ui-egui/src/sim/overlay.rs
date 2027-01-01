@@ -1195,8 +1195,15 @@ pub fn paint_sim_overlay(
         };
         let contour_values: Option<&[f32]> = dynamic_contour_vec.as_deref();
 
-        let warp_active = in_sim && contour_values.is_some() && (app.sim.warp_enabled || app.sim.anim_playing);
-        let warp_mult = if warp_active { app.sim.warp_factor * anim_scale } else { 0.0 };
+        let is_displaced = has_multi_frames || (in_sim && contour_values.is_some() && (app.sim.warp_enabled || app.sim.anim_playing));
+        let disp_scale = if has_multi_frames {
+            if app.sim.warp_enabled { app.sim.warp_factor } else { 1.0f32 }
+        } else if in_sim && contour_values.is_some() && (app.sim.warp_enabled || app.sim.anim_playing) {
+            app.sim.warp_factor * anim_scale
+        } else {
+            0.0f32
+        };
+
         let frame_offsets = study.results.as_ref().and_then(|r| {
             if has_multi_frames && let Some(fr) = r.frames.get(active_frame_idx) {
                 Some(fr.deformed_offsets.as_slice())
@@ -1206,11 +1213,11 @@ pub fn paint_sim_overlay(
         });
         let offsets = frame_offsets.unwrap_or(&[]);
         let displaced_pos = |idx: usize, base: [f64; 3]| -> [f64; 3] {
-            if warp_active && let Some(off) = offsets.get(idx) {
+            if is_displaced && let Some(off) = offsets.get(idx) {
                 [
-                    base[0] + f64::from(off[0]) * f64::from(warp_mult),
-                    base[1] + f64::from(off[1]) * f64::from(warp_mult),
-                    base[2] + f64::from(off[2]) * f64::from(warp_mult),
+                    base[0] + f64::from(off[0]) * f64::from(disp_scale),
+                    base[1] + f64::from(off[1]) * f64::from(disp_scale),
+                    base[2] + f64::from(off[2]) * f64::from(disp_scale),
                 ]
             } else {
                 base
@@ -1460,7 +1467,38 @@ pub fn paint_sim_overlay(
             let mut nz = f64::from(oc.rigid_wall_normal[2]);
             let nlen = (nx * nx + ny * ny + nz * nz).sqrt();
             if nlen > 1e-6 { nx /= nlen; ny /= nlen; nz /= nlen; } else { nx = 0.0; ny = 0.0; nz = 1.0; }
-            let m_center = [nx * oc.rigid_wall_offset_mm, ny * oc.rigid_wall_offset_mm, nz * oc.rigid_wall_offset_mm];
+            let study_bounds = study.mesh_data.as_ref().and_then(|m| {
+                let mut min = [f64::INFINITY; 3];
+                let mut max = [f64::NEG_INFINITY; 3];
+                for n in &m.nodes {
+                    min[0] = min[0].min(n[0]);
+                    min[1] = min[1].min(n[1]);
+                    min[2] = min[2].min(n[2]);
+                    max[0] = max[0].max(n[0]);
+                    max[1] = max[1].max(n[1]);
+                    max[2] = max[2].max(n[2]);
+                }
+                if min[0].is_finite() {
+                    Some([min[0], min[1], min[2], max[0], max[1], max[2]])
+                } else {
+                    None
+                }
+            }).or_else(|| {
+                study.cad_links.iter().filter(|l| l.included).find_map(|l| l.bounds)
+            });
+
+            let part_center = study_bounds.map(|b| [
+                (b[0] + b[3]) * 0.5,
+                (b[1] + b[4]) * 0.5,
+                (b[2] + b[5]) * 0.5,
+            ]).unwrap_or([0.0, 0.0, 0.0]);
+
+            let dist = part_center[0] * nx + part_center[1] * ny + part_center[2] * nz - oc.rigid_wall_offset_mm;
+            let m_center = [
+                part_center[0] - dist * nx,
+                part_center[1] - dist * ny,
+                part_center[2] - dist * nz,
+            ];
 
             let u_dir = if nx.abs() < 0.9 {
                 let u_raw = [0.0, nz, -ny];

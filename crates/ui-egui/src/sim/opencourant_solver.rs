@@ -103,121 +103,7 @@ fn conwep_overpressure_kpa(standoff_m: f64, tnt_kg: f64, model: BlastEquationMod
 
 /// Write an OpenCourant explicit dynamic starter + engine ASCII input deck (`opencourant_0000.rad`).
 pub fn write_opencourant_deck(study: &SimulationStudy) -> String {
-    let mut out = String::new();
-    let cfg = &study.explicit_settings;
-    let est = courant_stability_estimate(study);
-    let mat = study.materials.first();
-    let rho_mm = mat.map(|m| m.density_kg_m3 * 1.0e-12).unwrap_or(7.85e-9);
-    let e_mpa = mat.map(|m| m.youngs_modulus_mpa).unwrap_or(210_000.0);
-    let nu = mat.map(|m| m.poissons_ratio).unwrap_or(0.3);
-    let sig_y = mat.map(|m| if m.yield_strength_mpa > 0.0 { m.yield_strength_mpa } else { 250.0 }).unwrap_or(250.0);
-
-    let _ = writeln!(out, "#RADIOSS STARTER / OPENCOURANT EXPLICIT DECK");
-    let _ = writeln!(out, "/BEGIN");
-    let _ = writeln!(out, "TANIT_OPENCOURANT_{}", study.name);
-    let _ = writeln!(out, "      2026         0");
-    let _ = writeln!(out, "                  kg                  mm                  ms");
-    let _ = writeln!(out, "# Event: {}", cfg.event_kind.label());
-    let _ = writeln!(
-        out,
-        "# Courant Estimate: c={:.1} m/s, L_min={:.3} mm, dt_crit={:.4} us",
-        est.wave_speed_ms, est.min_elem_size_mm, est.critical_dt_us
-    );
-    let _ = writeln!(out, "/UNIT/1\nSI_MM_MS\n                  kg                  mm                  ms");
-
-    let _ = writeln!(out, "/MAT/PLAS_JOHNS/1\n{}", mat.map(|m| m.name.as_str()).unwrap_or("Structural_Steel"));
-    let _ = writeln!(out, "{:.6e}", rho_mm);
-    let _ = writeln!(out, "{:.3} {:.4}", e_mpa, nu);
-    let _ = writeln!(out, "{:.3} {:.3} 1.0 {:.4}", sig_y, sig_y * 0.45, cfg.erosion_strain_limit);
-
-    let _ = writeln!(out, "/DT/NODA/CST\n{:.4} {:.6e}", cfg.cfl_safety_factor, est.effective_dt_us * 1.0e-3);
-    let _ = writeln!(out, "/RUN/{}/1/\n{:.4}", study.name, cfg.end_time_ms);
-    let _ = writeln!(out, "/ANIM/DT\n0.0 {:.4}", (cfg.end_time_ms / f64::from(cfg.output_frames.max(1))).max(1e-4));
-
-    if let Some(m) = &study.mesh_data {
-        let _ = writeln!(out, "/NODE");
-        for (i, n) in m.nodes.iter().enumerate() {
-            let _ = writeln!(out, "{:10}{:20.6}{:20.6}{:20.6}", i + 1, n[0], n[1], n[2]);
-        }
-        if !m.tetrahedra.is_empty() {
-            let _ = writeln!(out, "/TETRA4/1");
-            for (i, t) in m.tetrahedra.iter().enumerate() {
-                let _ = writeln!(out, "{:10}{:10}{:10}{:10}{:10}", i + 1, t[0] + 1, t[1] + 1, t[2] + 1, t[3] + 1);
-            }
-        } else if !m.surface_tris.is_empty() {
-            let _ = writeln!(out, "/SH3N/1");
-            for (i, t) in m.surface_tris.iter().enumerate() {
-                let _ = writeln!(out, "{:10}{:10}{:10}{:10}", i + 1, t[0] + 1, t[1] + 1, t[2] + 1);
-            }
-        }
-    }
-
-    if matches!(
-        cfg.event_kind,
-        DynamicEventKind::CrashImpact | DynamicEventKind::ProjectileImpact | DynamicEventKind::CrushBuckling
-    ) {
-        let mut nx = f64::from(cfg.rigid_wall_normal[0]);
-        let mut ny = f64::from(cfg.rigid_wall_normal[1]);
-        let mut nz = f64::from(cfg.rigid_wall_normal[2]);
-        let nlen = (nx * nx + ny * ny + nz * nz).sqrt();
-        if nlen > 1e-6 {
-            nx /= nlen;
-            ny /= nlen;
-            nz /= nlen;
-        } else {
-            nx = 0.0;
-            ny = 0.0;
-            nz = 1.0;
-        }
-        let off = cfg.rigid_wall_offset_mm;
-        let m_pt = [nx * off, ny * off, nz * off];
-        let m1_pt = [m_pt[0] + nx, m_pt[1] + ny, m_pt[2] + nz];
-
-        let _ = writeln!(out, "/IMPVEL/1\n{:.3} {:.3} {:.3}", cfg.initial_velocity_ms[0], cfg.initial_velocity_ms[1], cfg.initial_velocity_ms[2]);
-        let _ = writeln!(out, "/GRNOD/NODE/1\nALL_NODES");
-        if let Some(m) = &study.mesh_data {
-            let mut col = 0usize;
-            for i in 0..m.nodes.len() {
-                let _ = write!(out, "{:10}", i + 1);
-                col += 1;
-                if col == 10 {
-                    let _ = writeln!(out);
-                    col = 0;
-                }
-            }
-            if col > 0 {
-                let _ = writeln!(out);
-            }
-        }
-        let _ = writeln!(out, "/RWALL/PLANE/1\nRigidWall");
-        let _ = writeln!(out, "{:10}{:10}{:10}{:10}{:20.6}{:20.6}", 1, 0, 0, 1, cfg.contact_friction, 2.0);
-        let _ = writeln!(out, "{:20.6}{:20.6}{:20.6}", m_pt[0], m_pt[1], m_pt[2]);
-        let _ = writeln!(out, "{:20.6}{:20.6}{:20.6}", m1_pt[0], m1_pt[1], m1_pt[2]);
-    } else {
-        let standoff_m = ((cfg.blast_origin_mm[0] * cfg.blast_origin_mm[0]
-            + cfg.blast_origin_mm[1] * cfg.blast_origin_mm[1]
-            + cfg.blast_origin_mm[2] * cfg.blast_origin_mm[2])
-            .sqrt()
-            * 0.001)
-            .max(0.25);
-        let peak_kpa = conwep_overpressure_kpa(f64::from(standoff_m), cfg.blast_tnt_kg, cfg.blast_model);
-        let _ = writeln!(out, "# CONWEP/JWL Reference Peak Overpressure: {:.2} kPa", peak_kpa);
-        let _ = writeln!(
-            out,
-            "/BLAST/{}/1\n{:.3} {:.3} {:.3} {:.4}",
-            match cfg.blast_model {
-                BlastEquationModel::ConwepAirBlast => "CONWEP",
-                BlastEquationModel::JwlDetonation => "JWL",
-                BlastEquationModel::LoadCurvePulse => "PULSE",
-            },
-            cfg.blast_origin_mm[0],
-            cfg.blast_origin_mm[1],
-            cfg.blast_origin_mm[2],
-            cfg.blast_tnt_kg
-        );
-    }
-    let _ = writeln!(out, "/END");
-    out
+    write_openradioss_starter_deck(study)
 }
 
 /// Write a strict OpenRadioss Starter deck (`opencourant_0000.rad`) compatible with OpenRadioss
@@ -226,10 +112,21 @@ pub fn write_openradioss_starter_deck(study: &SimulationStudy) -> String {
     let mut out = String::new();
     let cfg = &study.explicit_settings;
     let mat = study.materials.first();
+    let selected_mat_name = mat.map(|m| m.name.as_str()).unwrap_or("");
+    let cat_entry = crate::sim::materials::catalog().iter().find(|m| m.name == selected_mat_name || m.id == selected_mat_name)
+        .or_else(|| crate::sim::materials::match_cad_material(selected_mat_name));
+
     let rho_kg_mm3 = mat.map(|m| m.density_kg_m3 * 1.0e-9).unwrap_or(7.85e-6);
     let e_gpa = mat.map(|m| m.youngs_modulus_mpa * 1.0e-3).unwrap_or(210.0);
     let nu = mat.map(|m| m.poissons_ratio).unwrap_or(0.3);
     let sig_y_gpa = mat.map(|m| if m.yield_strength_mpa > 0.0 { m.yield_strength_mpa * 1.0e-3 } else { 0.25 }).unwrap_or(0.25);
+
+    let jc_a_gpa = cat_entry.and_then(|m| m.johnson_cook.as_ref()).map(|jc| jc.a_mpa * 1.0e-3).unwrap_or(sig_y_gpa);
+    let jc_b_gpa = cat_entry.and_then(|m| m.johnson_cook.as_ref()).map(|jc| jc.b_mpa * 1.0e-3).unwrap_or(sig_y_gpa * 0.45);
+    let jc_n = cat_entry.and_then(|m| m.johnson_cook.as_ref()).map(|jc| jc.n).unwrap_or(1.0);
+    let jc_c = cat_entry.and_then(|m| m.johnson_cook.as_ref()).map(|jc| jc.c).unwrap_or(0.002);
+    let jc_m = cat_entry.and_then(|m| m.johnson_cook.as_ref()).map(|jc| jc.m).unwrap_or(1.0);
+    let jc_tm = cat_entry.and_then(|m| m.johnson_cook.as_ref()).map(|jc| jc.melting_temperature_k).unwrap_or(1793.0);
 
     let _ = writeln!(out, "#RADIOSS STARTER");
     let _ = writeln!(out, "/BEGIN");
@@ -237,11 +134,13 @@ pub fn write_openradioss_starter_deck(study: &SimulationStudy) -> String {
     let _ = writeln!(out, "      2021         0");
     let _ = writeln!(out, "                  kg                  mm                  ms");
     let _ = writeln!(out, "                  kg                  mm                  ms");
-    let _ = writeln!(out, "/PROP/SOLID/1\nSolidProp\n         0         0         0         0");
+    let _ = writeln!(out, "/PROP/SOLID/1\nSolidProp\n{:10}{:10}\n{:10}{:10}{:10}", 1, 0, 0, 0, 0);
     let _ = writeln!(out, "/MAT/PLAS_JOHNS/1\n{}", mat.map(|m| m.name.as_str()).unwrap_or("Structural_Steel"));
     let _ = writeln!(out, "{:20.6e}", rho_kg_mm3);
-    let _ = writeln!(out, "{:20.6e}{:20.6}", e_gpa, nu);
-    let _ = writeln!(out, "{:20.6}{:20.6}{:20.6}{:20.6}", sig_y_gpa, sig_y_gpa * 0.45, 1.0, cfg.erosion_strain_limit);
+    let _ = writeln!(out, "{:20.6e}{:20.6e}", e_gpa, nu);
+    let _ = writeln!(out, "{:20.6e}{:20.6e}{:20.6e}{:20.6e}{:20.6e}", jc_a_gpa, jc_b_gpa, jc_n, cfg.erosion_strain_limit, 1.0e20);
+    let _ = writeln!(out, "{:20.6e}{:20.6e}{:20.6e}{:20.6e}{:20.6e}", jc_c, 1.0, jc_tm, jc_m, 0.0);
+    let _ = writeln!(out, "{:20.6e}\n", 293.15);
     let _ = writeln!(out, "/PART/1\nMainPart\n         1         1");
 
     if let Some(m) = &study.mesh_data {
@@ -278,8 +177,10 @@ pub fn write_openradioss_starter_deck(study: &SimulationStudy) -> String {
             }
         }
 
-        // 2. Emit surface segment group 1 (/SURF/SEG/1) if surface triangles exist.
-        if !m.surface_tris.is_empty() {
+        // 2. Emit surface group 1 (/SURF/PART/EXT/1 or /SURF/SEG/1) for part exterior.
+        if !m.tetrahedra.is_empty() {
+            let _ = writeln!(out, "/SURF/PART/EXT/1\nEXT_SURFACE\n{:10}", 1);
+        } else if !m.surface_tris.is_empty() {
             let _ = writeln!(out, "/SURF/SEG/1\nEXT_SURFACE");
             for tri in &m.surface_tris {
                 let _ = writeln!(out, "{:10}{:10}{:10}", tri[0] + 1, tri[1] + 1, tri[2] + 1);
@@ -295,9 +196,9 @@ pub fn write_openradioss_starter_deck(study: &SimulationStudy) -> String {
         ) && (v_mag_sq > 1e-8 || matches!(cfg.event_kind, DynamicEventKind::CrashImpact | DynamicEventKind::ProjectileImpact));
 
         if needs_inivel && !m.nodes.is_empty() {
-            // /INIVEL/TRA format: vx(20) vy(20) vz(20) grnod_id(10) skew_id(10) (1 m/s = 1.0 mm/ms)
+            // /INIVEL/TRA format: vx(20.6e) vy(20.6e) vz(20.6e) grnod_id(10) skew_id(10) (1 m/s = 1.0 mm/ms)
             let _ = writeln!(out, "/INIVEL/TRA/1\nImpactVel");
-            let _ = writeln!(out, "{:20.6}{:20.6}{:20.6}{:10}{:10}", v[0], v[1], v[2], 1, 0);
+            let _ = writeln!(out, "{:20.6e}{:20.6e}{:20.6e}{:10}{:10}", v[0], v[1], v[2], 1, 0);
         }
 
         // 4. Add rigid wall impact plane for crash/impact/crush events.
@@ -323,12 +224,12 @@ pub fn write_openradioss_starter_deck(study: &SimulationStudy) -> String {
             let m1_pt = [m_pt[0] + nx, m_pt[1] + ny, m_pt[2] + nz];
 
             let _ = writeln!(out, "/RWALL/PLANE/1\nRigidWall");
-            // Line 3: grnod_id(10) surf_id(10) skew_id(10) ifric(10) fric(20.6) dsearch(20.6)
-            let _ = writeln!(out, "{:10}{:10}{:10}{:10}{:20.6}{:20.6}", 1, 0, 0, 1, cfg.contact_friction, 2.0);
-            // Line 4: M base point (M = wall_normal * wall_offset)
-            let _ = writeln!(out, "{:20.6}{:20.6}{:20.6}", m_pt[0], m_pt[1], m_pt[2]);
-            // Line 5: M1 point (M1 = M + wall_normal)
-            let _ = writeln!(out, "{:20.6}{:20.6}{:20.6}", m1_pt[0], m1_pt[1], m1_pt[2]);
+            // Line 2: node_ID(10) Slide(10) grnod_ID1(10)
+            let _ = writeln!(out, "{:10}{:10}{:10}", 0, 0, 1);
+            // Line 3: M base point (M = wall_normal * wall_offset)
+            let _ = writeln!(out, "{:20.6e}{:20.6e}{:20.6e}", m_pt[0], m_pt[1], m_pt[2]);
+            // Line 4: M1 point (M1 = M + wall_normal)
+            let _ = writeln!(out, "{:20.6e}{:20.6e}{:20.6e}", m1_pt[0], m1_pt[1], m1_pt[2]);
         }
 
         // 5. Add Blast / Pressure load cards for Explosion/Blast & Shock Impulse events.
@@ -347,37 +248,67 @@ pub fn write_openradioss_starter_deck(study: &SimulationStudy) -> String {
             let _ = writeln!(out, "/PLOAD/1\nBlastPressure\n{:10}{:10}{:20.6e}", 1, 1, peak_gpa);
         }
 
-        // 6. Add Fixed boundary conditions (/BCS/1) if fixed constraints exist.
-        let bc_groups = crate::sim::solver::resolve_constraint_nodes(study, m);
-        let mut fixed_nodes = std::collections::BTreeSet::new();
-        for (nids, kind, _, _) in &bc_groups {
-            if matches!(kind, tanit_engine::doc::sim_study::ConstraintKind::Fixed | tanit_engine::doc::sim_study::ConstraintKind::Pin | tanit_engine::doc::sim_study::ConstraintKind::Displacement) {
-                for &nid in nids {
-                    fixed_nodes.insert(nid);
-                }
+        // 5b. Add Gravity load cards if present in study.loads (acceleration in mm/ms^2 = m/s^2 * 1e-3).
+        let grav_loads: Vec<&tanit_engine::doc::sim_study::LoadCondition> = study
+            .loads
+            .iter()
+            .filter(|l| l.kind == tanit_engine::doc::sim_study::LoadKind::Gravity && l.magnitude.abs() > 0.0)
+            .collect();
+        if !grav_loads.is_empty() && !m.nodes.is_empty() {
+            let mut grav_id = 10usize;
+            for l in &grav_loads {
+                let mag_mm_ms2 = l.magnitude * 1.0e-3; // 9.81 m/s² -> 0.00981 mm/ms²
+                let dir = [f64::from(l.direction[0]), f64::from(l.direction[1]), f64::from(l.direction[2])];
+                let dlen = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt().max(1e-6);
+                let gx = (dir[0] / dlen) * mag_mm_ms2;
+                let gy = (dir[1] / dlen) * mag_mm_ms2;
+                let gz = (dir[2] / dlen) * mag_mm_ms2;
+                let _ = writeln!(out, "/FUNCT/{}", grav_id);
+                let _ = writeln!(out, "GravityCurve");
+                let _ = writeln!(out, "                 0.0                 1.0");
+                let _ = writeln!(out, "              1000.0                 1.0");
+                let _ = writeln!(out, "/GRAV/{}", grav_id);
+                let _ = writeln!(out, "GravityLoad");
+                let _ = writeln!(out, "{:10}{:10}", grav_id, 1);
+                let _ = writeln!(out, "{:20.6e}{:20.6e}{:20.6e}", gx, gy, gz);
+                grav_id += 1;
             }
         }
-        if !fixed_nodes.is_empty() {
-            let _ = writeln!(out, "/GRNOD/NODE/2\nFIXED_NODES");
-            let mut col = 0usize;
-            for nid in &fixed_nodes {
-                let _ = write!(out, "{:10}", nid);
-                col += 1;
-                if col == 10 {
-                    let _ = writeln!(out);
-                    col = 0;
+
+        // 6. Add Fixed boundary conditions (/BCS/1) if explicit fixed constraints exist in study.constraints.
+        if !study.constraints.is_empty() {
+            let bc_groups = crate::sim::solver::resolve_constraint_nodes(study, m);
+            let mut fixed_nodes = std::collections::BTreeSet::new();
+            for (nids, kind, _, _) in &bc_groups {
+                if matches!(kind, tanit_engine::doc::sim_study::ConstraintKind::Fixed | tanit_engine::doc::sim_study::ConstraintKind::Pin | tanit_engine::doc::sim_study::ConstraintKind::Displacement) {
+                    for &nid in nids {
+                        fixed_nodes.insert(nid);
+                    }
                 }
             }
-            if col > 0 {
-                let _ = writeln!(out);
+            if !fixed_nodes.is_empty() {
+                let _ = writeln!(out, "/GRNOD/NODE/2\nFIXED_NODES");
+                let mut col = 0usize;
+                for nid in &fixed_nodes {
+                    let _ = write!(out, "{:10}", nid);
+                    col += 1;
+                    if col == 10 {
+                        let _ = writeln!(out);
+                        col = 0;
+                    }
+                }
+                if col > 0 {
+                    let _ = writeln!(out);
+                }
+                let _ = writeln!(out, "/BCS/1\nFixedBC\n{:10}{:10}{:10}", 111111, 0, 2);
             }
-            let _ = writeln!(out, "/BCS/1\nFixedBC\n111111{:10}", 2);
         }
 
         // 7. Add self-contact interface (/INTER/TYPE7/1) when enabled.
-        if cfg.self_contact || matches!(cfg.event_kind, DynamicEventKind::CrashImpact | DynamicEventKind::CrushBuckling) {
+        if (cfg.self_contact || matches!(cfg.event_kind, DynamicEventKind::CrashImpact | DynamicEventKind::CrushBuckling)) && (!m.surface_tris.is_empty() || !m.tetrahedra.is_empty()) {
             let _ = writeln!(out, "/INTER/TYPE7/1\nSelfContact");
-            let _ = writeln!(out, "{:10}{:10}{:10}{:10}{:20.6}{:20.6}", 1, 1, 2, 2, cfg.contact_friction, 0.5);
+            let _ = writeln!(out, "{:10}{:10}{:10}{:10}{:10}{:10}{:10}{:10}", 1, 1, 2, 2, 0, 0, 0, 0);
+            let _ = writeln!(out, "{:20.6e}{:20.6e}{:20.6e}\n", 1.0, cfg.contact_friction, 0.5);
         }
     }
     let _ = writeln!(out, "/END");

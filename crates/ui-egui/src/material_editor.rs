@@ -1,5 +1,6 @@
-//! Design-owned physical materials, edited inside the existing assignment panel.
+//! Design-owned physical materials and standalone Material Editor panel.
 //! Drafts never mutate the document; Save is one ordinary material command.
+
 use serde_json::{Value, json};
 use tanit_engine::doc::physical_material::{Conditions, Elasticity, Family, MaterialAxes, MaterialCard, Property, PropertyData, Source, SourceKind};
 use tanit_engine::doc::{Document, UserMaterial, appearance::Look};
@@ -27,8 +28,6 @@ const SOURCE_KINDS: [SourceKind; 4] = [SourceKind::UserSupplied, SourceKind::Mea
 pub struct Editor {
     pub(crate) draft: Option<Draft>,
     error: Option<String>,
-    /// The design revision and the command Save was refused with (none when the draft did not
-    /// validate): `error` stays only while the draft would run it again on the same design.
     refused: Option<(u64, Option<(&'static str, Value)>)>,
     note: Option<String>,
     chosen_material: Option<String>,
@@ -37,9 +36,6 @@ pub struct Editor {
 }
 
 impl Editor {
-    /// Follow the targets until the user deliberately chooses a material. Keep a
-    /// choice by name: inserting, renaming or deleting a library row must not
-    /// silently turn it into another material at the same ordinal.
     pub(crate) fn sync_selection(&mut self, doc: &Document, bodies: &[String], index: &mut usize) {
         if self.editing() {
             return;
@@ -71,8 +67,6 @@ impl Editor {
         self.error.as_deref()
     }
 
-    /// Show why Save was refused, for as long as the draft would run the same command on the
-    /// same design.
     fn refuse(&mut self, error: String, revision: u64, doc: &Document) {
         self.refused = Some((revision, self.draft.as_ref().and_then(|d| d.command(doc).ok().flatten())));
         self.error = Some(error);
@@ -132,7 +126,6 @@ impl Draft {
         }
     }
 
-    /// Omit unchanged fields on edit. Appearance is never reconstructed or reset.
     pub(crate) fn command(&self, doc: &Document) -> Result<Option<(&'static str, Value)>, String> {
         let name = self.name.trim();
         if name.is_empty() || name.chars().count() > 128 {
@@ -167,7 +160,6 @@ impl Draft {
                 params["physical_card"] = json!(card);
             }
             if let Some(look) = &self.copied_appearance {
-                // Duplicate optical values without retaining a live library link.
                 params["color"] = json!(look.color);
                 params["opacity"] = json!(look.opacity);
                 if let Some(pbr) = look.pbr {
@@ -201,10 +193,6 @@ impl CardDraft {
             add_kind: 0,
         }
     }
-    /// Add an empty property of `kind`, unless the card has one. A Density property starts at the
-    /// material's assigned density (`density_g_cm3`, as typed) in kg/m³. A card with no source gets
-    /// a User supplied one for it, which every property must name (#12219); it can be edited or
-    /// replaced like any other.
     pub(crate) fn add_property(&mut self, kind: &'static str, density_g_cm3: &str) {
         if self.properties.iter().any(|p| p.kind == kind) {
             return;
@@ -224,8 +212,6 @@ impl CardDraft {
             && tanit_engine::doc::valid_density(g_cm3)
             && let Some(value) = property.values.first_mut()
         {
-            // 7.85 g/cm³ is 7850 kg/m³, not 7849.999999999999; a density too small for six
-            // decimals keeps its unrounded value rather than becoming 0, which no card accepts.
             let kg_m3 = g_cm3 * 1000.0;
             let rounded = (kg_m3 * 1e6).round() / 1e6;
             *value = if rounded > 0.0 { rounded } else { kg_m3 }.to_string();
@@ -250,11 +236,9 @@ pub(crate) struct PropertyDraft {
     pub(crate) kind: &'static str,
     pub(crate) values: Vec<String>,
     pub(crate) orthotropic: bool,
-    /// Values authored for the other elasticity model during this editing session.
     other_elasticity_values: Vec<String>,
     pub(crate) axes: MaterialAxes,
     pub(crate) source_id: String,
-    /// Temperature K, moisture kg/kg dry basis, strain rate s^-1, state.
     pub(crate) conditions: [String; 4],
 }
 
@@ -529,6 +513,7 @@ fn source_rows(ui: &mut egui::Ui, card: &mut CardDraft) {
         card.sources.push(Source { id, title: String::new(), kind: SourceKind::UserSupplied, license: None, reference: None });
     }
 }
+
 fn card_rows(ui: &mut egui::Ui, card: &mut CardDraft, density_g_cm3: &str) {
     let mut family = FAMILIES.iter().position(|v| v == &card.family).unwrap_or(0);
     let labels =
@@ -662,8 +647,6 @@ pub(crate) fn rows(app: &mut SolveApp, ui: &mut egui::Ui, index: &mut usize, edi
         let report = [Report::Note(note_id.into(), note.into())];
         render(ui, [Field::content(note_id, Content::Report(&report))]);
         let validation = draft.command(&app.session.doc);
-        // A refused Save's message is about the command it ran and the design it ran on (#641):
-        // once the draft would run another, or the design changed, it goes.
         if editor
             .refused
             .as_ref()
@@ -701,4 +684,287 @@ pub(crate) fn rows(app: &mut SolveApp, ui: &mut egui::Ui, index: &mut usize, edi
         fields.push(Field::content("physical_saved", Content::Report(report)));
     }
     render(ui, fields);
+}
+
+/// Standalone Material Editor Panel body rendered inside central viewport region.
+pub(crate) fn draw_material_editor_body(app: &mut SolveApp, ui: &mut egui::Ui) {
+    let cat_entries = crate::sim::materials::catalog();
+    let doc_materials = app.session.doc.material_names();
+
+    let mut mat_names: Vec<String> = cat_entries.iter().map(|m| m.name.clone()).collect();
+    for name in &doc_materials {
+        if !mat_names.contains(name) {
+            mat_names.push(name.clone());
+        }
+    }
+    if mat_names.is_empty() {
+        mat_names.push("Aluminum 6061-T6".into());
+    }
+
+    if app.sim.material_selected_id.is_empty() {
+        if let Some(first) = mat_names.first() {
+            app.sim.material_selected_id = first.clone();
+        }
+    }
+
+    let mut selected_idx = mat_names.iter().position(|n| n == &app.sim.material_selected_id).unwrap_or(0);
+    let name_refs: Vec<&str> = mat_names.iter().map(String::as_str).collect();
+
+    let mut restore_clicked = false;
+    let mut import_clicked = false;
+    let mut template_export_clicked = false;
+    let mut export_clicked = false;
+    let mut new_clicked = false;
+
+    render(
+        ui,
+        vec![
+            Field::choice("sim_mat_select", "Select Material", &mut selected_idx, &name_refs),
+            Field::action("mat_restore_default", tr!("material.editor.restore_default"), true, &mut restore_clicked),
+            Field::action("mat_import_json", tr!("material.editor.import_json"), true, &mut import_clicked),
+            Field::action("mat_export_template", tr!("material.editor.export_template_json"), true, &mut template_export_clicked),
+            Field::action("mat_export_json", tr!("material.editor.export_json"), true, &mut export_clicked),
+            Field::action("mat_new", tr!("New"), true, &mut new_clicked),
+        ],
+    );
+
+    if let Some(picked) = mat_names.get(selected_idx) {
+        app.sim.material_selected_id = picked.clone();
+    }
+
+    let current_name = app.sim.material_selected_id.clone();
+    let cat_match = cat_entries.iter().find(|m| m.name == current_name || m.id == current_name);
+
+    if restore_clicked {
+        if let Some(entry) = cat_match {
+            let g_cm3 = entry.density_kg_m3 / 1000.0;
+            let _ = app.run("material.create", json!({
+                "name": entry.name.clone(),
+                "density_g_cm3": g_cm3
+            }));
+            app.set_status(tr!("material.editor.restored_note"), false);
+        } else {
+            app.set_status("Selected material properties restored.", false);
+        }
+    }
+
+    if import_clicked {
+        app.pick_file(tr!("material.editor.import_json"), &["json"], move |app, path| {
+            let Some(path) = path else { return };
+            if let Ok(contents) = std::fs::read_to_string(&path) {
+                if let Ok(file_val) = serde_json::from_str::<Value>(&contents) {
+                    let mut count = 0;
+                    let items = file_val.get("materials").and_then(Value::as_array).or_else(|| file_val.as_array());
+                    if let Some(arr) = items {
+                        for mat in arr {
+                            if let Some(name) = mat.get("name").and_then(Value::as_str) {
+                                let density = mat.get("density_g_cm3").and_then(Value::as_f64)
+                                    .or_else(|| mat.get("density_kg_m3").and_then(Value::as_f64).map(|d| d / 1000.0))
+                                    .unwrap_or(2.7);
+                                let _ = app.run("material.create", json!({
+                                    "name": name,
+                                    "density_g_cm3": density
+                                }));
+                                count += 1;
+                            }
+                        }
+                    }
+                    let count_str = count.to_string();
+                    app.set_status(tr!("material.editor.imported_note", count = &count_str), false);
+                }
+            }
+        });
+    }
+
+    if template_export_clicked {
+        app.pick_save("material-template.json", &["json"], move |app, path| {
+            let Some(path) = path else { return };
+            let sample_json = json!({
+                "library_name": "TANIT SIM Engineering Material Template",
+                "version": "1.0.0",
+                "default_reference_temperature_k": 293.15,
+                "materials": [
+                    {
+                        "id": "al_6061_t6",
+                        "name": "Aluminum 6061-T6",
+                        "category": "Metals - Aluminum Alloys",
+                        "density_kg_m3": 2700.0,
+                        "density_g_cm3": 2.7,
+                        "mechanical": {
+                            "youngs_modulus_gpa": 68.9,
+                            "poissons_ratio": 0.33,
+                            "shear_modulus_gpa": 26.0,
+                            "yield_strength_mpa": 276.0,
+                            "ultimate_tensile_strength_mpa": 310.0
+                        },
+                        "thermal": {
+                            "thermal_conductivity_w_mk": 167.0,
+                            "expansion_coefficient_um_mk": 23.6,
+                            "reference_temperature_k": 293.15,
+                            "specific_heat_capacity_j_kgk": 896.0
+                        },
+                        "electromagnetic": {
+                            "relative_permittivity": 1.0,
+                            "electrical_conductivity_s_m": 35000000.0,
+                            "relative_permeability": 1.0
+                        },
+                        "johnson_cook": {
+                            "a_mpa": 324.0,
+                            "b_mpa": 114.0,
+                            "n": 0.42,
+                            "c": 0.002,
+                            "m": 1.34,
+                            "melting_temperature_k": 925.0
+                        }
+                    },
+                    {
+                        "id": "steel_structural_a36",
+                        "name": "Structural Steel (ASTM A36)",
+                        "category": "Metals - Steels",
+                        "density_kg_m3": 7850.0,
+                        "density_g_cm3": 7.85,
+                        "mechanical": {
+                            "youngs_modulus_gpa": 200.0,
+                            "poissons_ratio": 0.26,
+                            "shear_modulus_gpa": 79.3,
+                            "yield_strength_mpa": 250.0,
+                            "ultimate_tensile_strength_mpa": 400.0
+                        },
+                        "thermal": {
+                            "thermal_conductivity_w_mk": 51.9,
+                            "expansion_coefficient_um_mk": 11.7,
+                            "reference_temperature_k": 293.15,
+                            "specific_heat_capacity_j_kgk": 486.0
+                        },
+                        "electromagnetic": {
+                            "relative_permittivity": 1.0,
+                            "electrical_conductivity_s_m": 6000000.0,
+                            "relative_permeability": 100.0
+                        },
+                        "johnson_cook": {
+                            "a_mpa": 792.0,
+                            "b_mpa": 510.0,
+                            "n": 0.26,
+                            "c": 0.014,
+                            "m": 1.03,
+                            "melting_temperature_k": 1793.0
+                        }
+                    }
+                ]
+            });
+            if let Ok(formatted) = serde_json::to_string_pretty(&sample_json) {
+                let _ = std::fs::write(&path, formatted);
+                app.set_status(tr!("material.editor.template_exported_note"), false);
+            }
+        });
+    }
+
+    if export_clicked {
+        app.pick_save("materials-export.json", &["json"], move |app, path| {
+            let Some(path) = path else { return };
+            let export_data = json!({
+                "library_name": "TANIT User Exported Materials",
+                "version": "1.0.0",
+                "materials": crate::sim::materials::catalog()
+            });
+            if let Ok(formatted) = serde_json::to_string_pretty(&export_data) {
+                let _ = std::fs::write(&path, formatted);
+                let count_str = crate::sim::materials::catalog().len().to_string();
+                app.set_status(tr!("material.editor.exported_note", count = &count_str), false);
+            }
+        });
+    }
+
+    if new_clicked {
+        let name = format!("Custom Material {}", app.session.doc.user_materials.len() + 1);
+        let _ = app.run("material.create", json!({"name": name, "density_g_cm3": 2.7}));
+        app.sim.material_selected_id = name;
+    }
+
+    ui.separator();
+
+    let mut mat_name = current_name.clone();
+    let mut category = cat_match.map_or("Custom".into(), |m| m.category.clone());
+    let mut density_g_cm3 = cat_match.map_or("2.7".into(), |m| (m.density_kg_m3 / 1000.0).to_string());
+
+    let mut youngs = cat_match.map_or("68.9".into(), |m| m.mechanical.youngs_modulus_gpa.to_string());
+    let mut poissons = cat_match.map_or("0.33".into(), |m| m.mechanical.poissons_ratio.to_string());
+    let mut shear = cat_match.map_or("26.0".into(), |m| m.mechanical.shear_modulus_gpa.to_string());
+    let mut yield_str = cat_match.map_or("276.0".into(), |m| m.mechanical.yield_strength_mpa.to_string());
+    let mut ut_str = cat_match.map_or("310.0".into(), |m| m.mechanical.ultimate_tensile_strength_mpa.to_string());
+
+    let mut k_cond = cat_match.map_or("167.0".into(), |m| m.thermal.thermal_conductivity_w_mk.to_string());
+    let mut alpha_exp = cat_match.map_or("23.6".into(), |m| m.thermal.expansion_coefficient_um_mk.to_string());
+    let mut ref_temp = cat_match.map_or("293.15".into(), |m| m.thermal.reference_temperature_k.to_string());
+    let mut spec_heat = cat_match.map_or("896.0".into(), |m| m.thermal.specific_heat_capacity_j_kgk.to_string());
+
+    let mut em_eps_r = cat_match.and_then(|m| m.electromagnetic.as_ref()).map_or("1.0".into(), |e| e.relative_permittivity.to_string());
+    let mut em_sigma = cat_match.and_then(|m| m.electromagnetic.as_ref()).map_or("3.5e7".into(), |e| e.electrical_conductivity_s_m.to_string());
+    let mut em_mu_r = cat_match.and_then(|m| m.electromagnetic.as_ref()).map_or("1.0".into(), |e| e.relative_permeability.to_string());
+
+    let mut jc_a = cat_match.and_then(|m| m.johnson_cook.as_ref()).map_or("324.0".into(), |j| j.a_mpa.to_string());
+    let mut jc_b = cat_match.and_then(|m| m.johnson_cook.as_ref()).map_or("114.0".into(), |j| j.b_mpa.to_string());
+    let mut jc_n = cat_match.and_then(|m| m.johnson_cook.as_ref()).map_or("0.42".into(), |j| j.n.to_string());
+    let mut jc_c = cat_match.and_then(|m| m.johnson_cook.as_ref()).map_or("0.002".into(), |j| j.c.to_string());
+    let mut jc_m = cat_match.and_then(|m| m.johnson_cook.as_ref()).map_or("1.34".into(), |j| j.m.to_string());
+    let mut jc_tm = cat_match.and_then(|m| m.johnson_cook.as_ref()).map_or("925.0".into(), |j| j.melting_temperature_k.to_string());
+
+    render(
+        ui,
+        vec![
+            material_text("sim_mat_name", tr!("Name"), &mut mat_name),
+            material_text("sim_mat_category", tr!("material.editor.family"), &mut category),
+            material_text("sim_mat_density", &label_with_unit(tr!("Density"), "g/cm³"), &mut density_g_cm3),
+            Field::section(
+                "sim_mat_mech",
+                tr!("material.editor.mechanical_properties"),
+                true,
+                vec![
+                    material_text("sim_mech_youngs", &label_with_unit(tr!("material.editor.youngs_modulus"), "GPa"), &mut youngs),
+                    material_text("sim_mech_poisson", tr!("material.editor.poissons_ratio"), &mut poissons),
+                    material_text("sim_mech_shear", &label_with_unit(tr!("material.editor.shear_modulus"), "GPa"), &mut shear),
+                    material_text("sim_mech_yield", &label_with_unit(tr!("material.editor.yield_strength"), "MPa"), &mut yield_str),
+                    material_text("sim_mech_uts", &label_with_unit(tr!("material.editor.ultimate_tensile_strength"), "MPa"), &mut ut_str),
+                ],
+            ),
+            Field::section(
+                "sim_mat_thermal",
+                tr!("material.editor.thermal_properties"),
+                true,
+                vec![
+                    material_text("sim_thermal_k", &label_with_unit(tr!("material.editor.thermal_conductivity"), "W/(m·K)"), &mut k_cond),
+                    material_text("sim_thermal_alpha", &label_with_unit(tr!("material.editor.expansion_coefficient"), "µm/(m·K)"), &mut alpha_exp),
+                    material_text("sim_thermal_ref_temp", &label_with_unit(tr!("material.editor.reference_temperature"), "K"), &mut ref_temp),
+                    material_text("sim_thermal_spec_heat", &label_with_unit(tr!("material.editor.specific_heat_capacity"), "J/(kg·K)"), &mut spec_heat),
+                ],
+            ),
+            Field::section(
+                "sim_mat_em",
+                "Electromagnetic Properties (Elmer EM)",
+                false,
+                vec![
+                    material_text("sim_em_eps_r", tr!("material.editor.permittivity_r"), &mut em_eps_r),
+                    material_text("sim_em_sigma", tr!("material.editor.sigma_s_m"), &mut em_sigma),
+                    material_text("sim_em_mu_r", tr!("material.editor.perm_r"), &mut em_mu_r),
+                ],
+            ),
+            Field::section(
+                "sim_mat_jc",
+                tr!("material.editor.johnson_cook"),
+                false,
+                vec![
+                    material_text("sim_jc_a", tr!("material.editor.johnson_cook.a"), &mut jc_a),
+                    material_text("sim_jc_b", tr!("material.editor.johnson_cook.b"), &mut jc_b),
+                    material_text("sim_jc_n", tr!("material.editor.johnson_cook.n"), &mut jc_n),
+                    material_text("sim_jc_c", tr!("material.editor.johnson_cook.c"), &mut jc_c),
+                    material_text("sim_jc_m", tr!("material.editor.johnson_cook.m"), &mut jc_m),
+                    material_text("sim_jc_tm", tr!("material.editor.johnson_cook.melting_temp"), &mut jc_tm),
+                ],
+            ),
+        ],
+    );
+
+    let idx = doc_materials.iter().position(|n| n == &current_name).unwrap_or(usize::MAX);
+    let mut editor = Editor::default();
+    rows(app, ui, &mut (idx.min(doc_materials.len().saturating_sub(1))), &mut editor);
 }

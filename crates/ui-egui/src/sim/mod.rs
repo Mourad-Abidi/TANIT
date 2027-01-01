@@ -358,6 +358,15 @@ impl ResultComponent {
     }
 }
 
+/// The three material ribbon groups for filtering catalog materials.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SimMaterialGroup {
+    #[default]
+    Solid,
+    NonLinear,
+    Reinforced,
+}
+
 /// Active simulation UI and viewport overlay state stored on [`SolveApp`].
 #[derive(Clone, Debug)]
 pub struct SimState {
@@ -385,6 +394,7 @@ pub struct SimState {
     pub legend_offset: egui::Vec2,
     pub legend_size: egui::Vec2,
     /// Material picker panel state.
+    pub material_group: SimMaterialGroup,
     pub material_category_idx: usize,
     pub material_selected_id: String,
     pub material_search: String,
@@ -450,6 +460,7 @@ impl Default for SimState {
             solid_mesh_display: false,
             legend_offset: egui::Vec2::ZERO,
             legend_size: egui::Vec2::ZERO,
+            material_group: SimMaterialGroup::default(),
             material_category_idx: 0,
             material_selected_id: String::new(),
             material_search: String::new(),
@@ -2792,7 +2803,52 @@ pub fn handle_command(app: &mut SolveApp, cmd_id: &str) -> bool {
             }
             true
         }
-        "sim.solid_material" | "sim.non_linear_mechanical_material" | "sim.reinforced_material" | "sim.material_editor" => {
+        "sim.solid_material" => {
+            if active_study_mut(app).is_none() {
+                create_new_analysis(app, to_doc_workspace(app.sim_workspace), None);
+            }
+            app.sim.material_group = SimMaterialGroup::Solid;
+            if app.sim.material_selected_id.is_empty()
+                && let Some(first) = materials::catalog().first()
+            {
+                app.sim.material_selected_id = first.id.clone();
+            }
+            app.sim.material_use_cad = !cad_assigned_materials(app).is_empty();
+            app.sim.open_panel = Some(panels::SimTaskPanel::Material);
+            app.set_status("Select a solid linear material and click Apply or OK.", false);
+            true
+        }
+        "sim.non_linear_mechanical_material" => {
+            if active_study_mut(app).is_none() {
+                create_new_analysis(app, to_doc_workspace(app.sim_workspace), None);
+            }
+            app.sim.material_group = SimMaterialGroup::NonLinear;
+            if app.sim.material_selected_id.is_empty()
+                && let Some(first) = materials::catalog().first()
+            {
+                app.sim.material_selected_id = first.id.clone();
+            }
+            app.sim.material_use_cad = !cad_assigned_materials(app).is_empty();
+            app.sim.open_panel = Some(panels::SimTaskPanel::Material);
+            app.set_status("Select a non-linear / elastomeric / plastic material and click Apply or OK.", false);
+            true
+        }
+        "sim.reinforced_material" => {
+            if active_study_mut(app).is_none() {
+                create_new_analysis(app, to_doc_workspace(app.sim_workspace), None);
+            }
+            app.sim.material_group = SimMaterialGroup::Reinforced;
+            if app.sim.material_selected_id.is_empty()
+                && let Some(first) = materials::catalog().first()
+            {
+                app.sim.material_selected_id = first.id.clone();
+            }
+            app.sim.material_use_cad = !cad_assigned_materials(app).is_empty();
+            app.sim.open_panel = Some(panels::SimTaskPanel::Material);
+            app.set_status("Select a reinforced / composite / concrete material and click Apply or OK.", false);
+            true
+        }
+        "sim.material_editor" => {
             if active_study_mut(app).is_none() {
                 create_new_analysis(app, to_doc_workspace(app.sim_workspace), None);
             }
@@ -2801,10 +2857,8 @@ pub fn handle_command(app: &mut SolveApp, cmd_id: &str) -> bool {
             {
                 app.sim.material_selected_id = first.id.clone();
             }
-            // Default to CAD model material tab when CAD bodies already have materials assigned.
-            app.sim.material_use_cad = !cad_assigned_materials(app).is_empty();
-            app.sim.open_panel = Some(panels::SimTaskPanel::Material);
-            app.set_status("Select a material and click Apply or OK.", false);
+            app.sim.open_panel = Some(panels::SimTaskPanel::MaterialEditor);
+            app.set_status("Material Editor: Edit properties, restore defaults, or import/export JSON.", false);
             true
         }
         "sim.fixed_bc" => {
